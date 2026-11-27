@@ -6,6 +6,8 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+export const DEFAULT_EDGE = 24;
+
 export const COLORS = [
   '#1f2937',
   '#1a9fff',

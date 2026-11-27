@@ -273,8 +273,9 @@ textarea.input {
   scroll-snap-stop: always;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  /* top: room for the edit-mode corner badges, the same in both modes */
-  padding: 14px 20px 10px;
+  /* Edge spacing is a layout setting (--edge); at least 14px on top for the
+     edit-mode corner badges, the same in both modes. */
+  padding: max(14px, var(--edge, 24px)) var(--edge, 24px) var(--edge, 24px);
 }
 
 /* Tile size from container width: square cells, any number of columns. */
@@ -953,18 +954,12 @@ textarea.input {
   .sheet-foot .btn.icon-text {
     padding: 11px 13px;
   }
-  .page {
-    padding: 14px 12px 8px;
-  }
 }
 
 /* Phones in landscape: little height, so slimmer bars and a smaller editor preview. */
 @media (max-height: 500px) {
   :root {
     --gap: 10px;
-  }
-  .page {
-    padding: 12px 16px 6px;
   }
   .bottombar {
     height: 40px;

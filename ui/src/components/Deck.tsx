@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
+import { DEFAULT_EDGE, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
 import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
@@ -242,7 +242,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const current = layout.pages[Math.min(pageIdx, layout.pages.length - 1)];
 
   return (
-    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground}>
+    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px` } as React.CSSProperties}>
       <main className="pages" ref={pagesRef} onScroll={onScroll}>
         {layout.pages.map((page, i) => (
           <section className="page" key={page.id}>
@@ -315,6 +315,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         <PageEditor
           page={pageEdit}
           canDelete={layout.pages.length > 1}
+          edge={layout.edge ?? DEFAULT_EDGE}
+          onEdge={(edge) => update((l) => ({ ...l, edge }))}
           onSave={(p) => {
             savePage(p);
             setPageEdit(null);

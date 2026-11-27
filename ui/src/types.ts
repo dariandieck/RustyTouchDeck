@@ -45,6 +45,8 @@ export interface Page {
 export interface Layout {
   version: 1;
   pages: Page[];
+  /** Space between the tiles and the screen edges in px, for all pages. Missing = DEFAULT_EDGE. */
+  edge?: number;
 }
 
 export interface AudioState {
