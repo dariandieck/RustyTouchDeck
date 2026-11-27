@@ -4,6 +4,7 @@ import { api } from '../api';
 import { ACTIVE_COLORS, COLORS } from '../layout';
 import type { Action, Catalog, Page, RgbEffect, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
+import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
 import { TileView } from './TileView';
 
@@ -74,13 +75,15 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       footer={
         <>
           {!isNew && (
-            <button className="btn danger" onClick={onDelete}>
-              Delete
+            <button className="btn danger icon-text" onClick={onDelete} aria-label="Delete">
+              <TrashIcon />
+              <span className="btn-text">Delete</span>
             </button>
           )}
           {!isNew && (
-            <button className="btn ghost" onClick={() => onDuplicate(draft)}>
-              Duplicate
+            <button className="btn ghost icon-text" onClick={() => onDuplicate(draft)} aria-label="Duplicate">
+              <CopyIcon />
+              <span className="btn-text">Duplicate</span>
             </button>
           )}
           <span className="spacer" />

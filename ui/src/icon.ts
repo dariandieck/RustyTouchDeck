@@ -33,15 +33,23 @@ export function tileRandom(id: string, salt: number): number {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-/** Each tile wiggles with its own speed, phase, amplitude and direction. */
+/**
+ * iOS-style jiggle per tile: rotation of about ±1° every 0.12–0.15 s plus a 1–1.5 px drift,
+ * each with its own random phase so tiles don't rock in unison.
+ */
 export function wiggleStyle(id: string, w: number, h: number): Record<string, string> {
-  const dur = 0.11 + tileRandom(id, 1) * 0.07;
-  // Big tiles move further at their edges, so they rotate less.
-  const amp = (1.7 + tileRandom(id, 3) * 0.9) / Math.sqrt(w * h);
+  const dur = 0.12 + tileRandom(id, 1) * 0.03;
+  const drift = 0.26 + tileRandom(id, 5) * 0.1;
+  // Our tiles are larger than iOS icons and big tiles move further at their edges,
+  // so the angle is smaller than iOS' ±2° and shrinks with tile size.
+  const amp = (1 + tileRandom(id, 3) * 0.4) / Math.sqrt(w * h);
   return {
     '--wd': `${dur.toFixed(3)}s`,
-    '--wdl': `${(-tileRandom(id, 2) * dur).toFixed(3)}s`,
+    '--wdl': `${(-tileRandom(id, 2) * dur * 2).toFixed(3)}s`,
     '--wa': `${amp.toFixed(2)}deg`,
-    '--wdir': tileRandom(id, 4) < 0.5 ? 'alternate' : 'alternate-reverse',
+    '--wm': `${drift.toFixed(3)}s`,
+    '--wml': `${(-tileRandom(id, 6) * drift).toFixed(3)}s`,
+    '--wx': `${(1 + tileRandom(id, 7) * 0.5).toFixed(2)}px`,
+    '--wy': `${(1 + tileRandom(id, 8) * 0.5).toFixed(2)}px`,
   };
 }

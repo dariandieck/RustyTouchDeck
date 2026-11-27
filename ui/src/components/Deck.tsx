@@ -7,7 +7,7 @@ import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { LayoutSheet } from './LayoutSheet';
 import { TileEditor } from './TileEditor';
-import { PlusIcon, SettingsIcon } from './Icons';
+import { PlusIcon } from './Icons';
 import { MainMenu } from './MainMenu';
 
 const PAGE_KEY = 'rtd.page';
@@ -15,6 +15,23 @@ const STATE_POLL_MS = 4000;
 const SAVE_DELAY_MS = 400;
 
 type Toast = { id: number; text: string; kind: 'error' | 'info' };
+
+const DOT_SPACING = 18;
+const PILL_WIDTH = 16;
+
+/**
+ * Page indicator follows the scroll position continuously ("worm"): the leading edge
+ * runs ahead in the first half of a swipe, the trailing edge catches up in the second.
+ */
+function movePill(el: HTMLElement | null, pos: number) {
+  if (!el) return;
+  const i = Math.floor(pos);
+  const f = pos - i;
+  const lead = i + Math.min(1, f * 2);
+  const trail = i + Math.max(0, f * 2 - 1);
+  el.style.transform = `translateX(${trail * DOT_SPACING + (DOT_SPACING - PILL_WIDTH) / 2}px)`;
+  el.style.width = `${(lead - trail) * DOT_SPACING + PILL_WIDTH}px`;
+}
 
 function readStoredPage(): number {
   try {
@@ -36,6 +53,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [toast, setToast] = useState<Toast | null>(null);
 
   const pagesRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
   const pageIdxRef = useRef(0);
   const saveTimer = useRef<number | undefined>(undefined);
 
@@ -118,6 +136,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const onScroll = () => {
     const el = pagesRef.current;
     if (!el) return;
+    movePill(pillRef.current, el.scrollLeft / el.clientWidth);
     const i = Math.round(el.scrollLeft / el.clientWidth);
     if (i !== pageIdxRef.current) {
       pageIdxRef.current = i;
@@ -249,30 +268,21 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       {/* Fixed height in both modes, so entering edit mode doesn't move the tiles. */}
       <footer className="bottombar">
         <div className="bar-side">
-          {editing && current && (
-            <>
-              <button className="icon-btn" onClick={() => setPageEdit(current)} aria-label={`Edit page ${current.name}`}>
-                <SettingsIcon />
-              </button>
-              <button className="icon-btn" onClick={addPage} aria-label="Add page">
-                <PlusIcon />
-              </button>
-            </>
+          {editing && (
+            <button className="icon-btn" onClick={addPage} aria-label="Add page">
+              <PlusIcon />
+            </button>
           )}
         </div>
-        <nav className="dots">
+        <nav className="dots" style={{ '--dot-count': layout.pages.length } as React.CSSProperties}>
           {layout.pages.map((p, i) => (
-            <button key={p.id} className={`dot${i === pageIdx ? ' active' : ''}`} onClick={() => goTo(i)} aria-label={p.name} />
+            <button key={p.id} className="dot" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === pageIdx} />
           ))}
+          <span className="dot-pill" ref={(el) => { pillRef.current = el; movePill(el, pageIdxRef.current); }} />
         </nav>
         <div className="bar-side right">
-          {editing && (
-            <>
-              <button className="btn small primary" onClick={() => setEditing(false)}>
-                Done
-              </button>
-              <MainMenu onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
-            </>
+          {editing && current && (
+            <MainMenu onEditPage={() => setPageEdit(current)} onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
           )}
         </div>
       </footer>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { actionDef } from '../actions';
+import { useGrabSlider } from '../grabSlider';
 import { wiggleStyle } from '../icon';
 import type { Action, AudioState, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
@@ -54,6 +55,8 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
     const press = async () => {
       if (editing || !tile.action) return;
       const ok = await onRun(tile.action);
+      // Toggles show their state with the active border; a green flash would hide it.
+      if (ok && def?.active) return;
       setFlash(ok ? 'ok' : 'err');
       window.setTimeout(() => setFlash(null), 450);
     };
@@ -84,8 +87,8 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
 const SEND_INTERVAL_MS = 80;
 
 /**
- * Volume slider: the whole tile is the track. Touching anywhere jumps there and
- * dragging follows the finger (like a video timeline).
+ * Volume slider: the whole tile is the track. Rest the finger briefly anywhere on it,
+ * then the value jumps there and follows (like a video timeline).
  */
 function SliderTile({
   tile,
@@ -104,7 +107,6 @@ function SliderTile({
 }) {
   // While dragging, the local value wins; afterwards the server state again.
   const [local, setLocal] = useState<number | null>(null);
-  const dragging = useRef(false);
   const lastSent = useRef(0);
   const trailing = useRef<number | undefined>(undefined);
   const release = useRef<number | undefined>(undefined);
@@ -129,50 +131,21 @@ function SliderTile({
     release.current = window.setTimeout(() => setLocal(null), 1500);
   }
 
-  function fromPointer(e: React.PointerEvent<HTMLDivElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    change(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 100));
-  }
-
-  const pointer = editing
-    ? {}
-    : {
-        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            /* pointer already gone */
-          }
-          dragging.current = true;
-          fromPointer(e);
-        },
-        onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-          if (dragging.current) fromPointer(e);
-        },
-        onPointerUp: () => {
-          dragging.current = false;
-        },
-        onPointerCancel: () => {
-          dragging.current = false;
-        },
-      };
+  const { ref, grabbed, handlers } = useGrabSlider({ value, min: 0, max: 100, step: 1, disabled: editing, onChange: change });
 
   return (
-    <div
-      className={className}
-      style={style}
-      role="slider"
-      aria-label={tile.label || 'Volume'}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(value)}
-      tabIndex={editing ? -1 : 0}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') change(Math.min(100, value + 2));
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') change(Math.max(0, value - 2));
-      }}
-    >
-      <div className="slider-track" {...pointer}>
+    <div className={`${className}${grabbed ? ' grabbed' : ''}`} style={style}>
+      <div
+        ref={ref}
+        className="slider-track"
+        role="slider"
+        aria-label={tile.label || 'Volume'}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(value)}
+        tabIndex={editing ? -1 : 0}
+        {...handlers}
+      >
         <div className="slider-fill" style={{ width: `${value}%` }} />
         <span className="slider-icon">{audio?.muted ? '🔇' : tile.icon}</span>
         <span className="slider-value">{Math.round(value)}%</span>

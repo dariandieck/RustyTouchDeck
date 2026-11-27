@@ -151,6 +151,15 @@ textarea.input {
   border-color: rgba(239, 68, 68, 0.35);
   color: #fca5a5;
 }
+.btn.icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn.icon-text svg {
+  width: 18px;
+  height: 18px;
+}
 .btn.small {
   padding: 8px 14px;
   font-size: 0.9rem;
@@ -211,13 +220,14 @@ textarea.input {
   justify-content: flex-end;
 }
 .dots {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
 }
-/* Each dot has a larger invisible touch area. */
+/* Fixed spacing (DOT_SPACING in Deck.tsx); each dot has a larger invisible touch area. */
 .dot {
-  width: 22px;
+  width: 18px;
   height: 36px;
   padding: 0;
   border: none;
@@ -228,18 +238,22 @@ textarea.input {
 }
 .dot::before {
   content: '';
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.22);
-  transition: width 0.25s, background 0.25s;
+  background: rgba(255, 255, 255, 0.25);
 }
-.dot.active {
-  width: 38px;
-}
-.dot.active::before {
-  width: 24px;
+/* Active indicator, positioned from the scroll position by movePill(). */
+.dot-pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 99px;
   background: var(--accent);
+  pointer-events: none;
+  will-change: transform, width;
 }
 
 .pages {
@@ -399,17 +413,35 @@ textarea.input {
   }
 }
 
-/* Speed, phase, amplitude and direction come per tile from wiggleStyle(). */
+/* iOS-style jiggle: fast small rotation plus a slower, slight drift, with per-tile
+   speed, phase and amplitude from wiggleStyle(), so tiles don't move in unison. */
 .wiggle {
   touch-action: none;
-  animation: wiggle var(--wd, 0.14s) ease-in-out var(--wdl, 0s) infinite var(--wdir, alternate);
+  animation:
+    jiggle-rotate var(--wd, 0.13s) ease-in-out var(--wdl, 0s) infinite alternate,
+    jiggle-drift var(--wm, 0.3s) linear var(--wml, 0s) infinite;
 }
-@keyframes wiggle {
+@keyframes jiggle-rotate {
   from {
-    rotate: calc(-1 * var(--wa, 2deg));
+    rotate: calc(-1 * var(--wa, 1deg));
   }
   to {
-    rotate: var(--wa, 2deg);
+    rotate: var(--wa, 1deg);
+  }
+}
+@keyframes jiggle-drift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: var(--wx, 1px) calc(-1 * var(--wy, 1px));
+  }
+  50% {
+    translate: 0 var(--wy, 1px);
+  }
+  75% {
+    translate: calc(-1 * var(--wx, 1px)) 0;
   }
 }
 .tile-dragging {
@@ -442,6 +474,15 @@ textarea.input {
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   touch-action: manipulation;
+}
+/* Larger invisible touch area, extended towards the tile so it doesn't reach the neighbour. */
+.corner-btn::before {
+  content: '';
+  position: absolute;
+  inset: -8px -6px -14px -14px;
+}
+.corner-delete::before {
+  inset: -8px -12px -12px -6px;
 }
 .corner-btn:active {
   transform: scale(0.9);
@@ -500,8 +541,34 @@ textarea.input {
   font-variant-numeric: tabular-nums;
   font-size: clamp(0.95rem, 20cqh, 1.8rem);
 }
+.tile-slider.grabbed {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.5),
+    0 10px 24px rgba(0, 0, 0, 0.35);
+}
 .tile-editing .slider-track {
   pointer-events: none;
+}
+
+/* Editor slider with the same grab behaviour as the volume tile. */
+.grab-range {
+  position: relative;
+  height: 34px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  transition: box-shadow 0.12s;
+}
+.grab-range.grabbed {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.grab-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  border-right: 3px solid white;
 }
 
 .range {
@@ -878,6 +945,13 @@ textarea.input {
 @media (max-width: 700px) {
   :root {
     --gap: 10px;
+  }
+  /* Narrow sheets: secondary footer buttons become icon-only so Save stays on screen. */
+  .sheet-foot .btn-text {
+    display: none;
+  }
+  .sheet-foot .btn.icon-text {
+    padding: 11px 13px;
   }
   .page {
     padding: 14px 12px 8px;
