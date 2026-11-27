@@ -11,12 +11,9 @@ interface Props {
   onDelete: () => void;
   onShift: (dir: -1 | 1) => void;
   onClose: () => void;
-  /** Global for all pages, applied immediately. */
-  edge: number;
-  onEdge: (edge: number) => void;
 }
 
-export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose, edge, onEdge }: Props) {
+export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose}: Props) {
   const [draft, setDraft] = useState(page);
   const set = (patch: Partial<Page>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -85,8 +82,6 @@ export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose
           </button>
         </div>
       </div>
-
-      <RangeField label="Edge spacing (all pages)" min={4} max={64} value={edge} format={(v) => `${v} px`} onChange={onEdge} />
     </Sheet>
   );
 }

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { DEFAULT_EDGE, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
+import { usePager } from '../pager';
+import { DEFAULT_EDGE, DEFAULT_GAP, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
 import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
+import { GlobalSheet } from './GlobalSheet';
 import { LayoutSheet } from './LayoutSheet';
 import { TileEditor } from './TileEditor';
 import { PlusIcon } from './Icons';
@@ -50,9 +52,9 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [tileEdit, setTileEdit] = useState<{ pageId: string; tile: Tile; isNew: boolean } | null>(null);
   const [pageEdit, setPageEdit] = useState<Page | null>(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [globalOpen, setGlobalOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const pagesRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const pageIdxRef = useRef(0);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -63,10 +65,14 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2800);
   }, []);
 
-  const goTo = useCallback((i: number, smooth = true) => {
-    const el = pagesRef.current;
-    if (!el) return;
-    el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+  const goTo = useCallback((i: number) => {
+    pageIdxRef.current = i;
+    setPageIdx(i);
+    try {
+      localStorage.setItem(PAGE_KEY, String(i));
+    } catch {
+      /* private mode */
+    }
   }, []);
 
   // --- Load & save ---------------------------------------------------------------------
@@ -82,7 +88,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       .then((l) => {
         setLayout(l);
         const start = Math.min(readStoredPage(), l.pages.length - 1);
-        requestAnimationFrame(() => goTo(start, false));
+        goTo(Math.max(0, start));
       })
       .catch((e) => notify(`Could not load layout: ${e.message}`, 'error'));
     api.catalog().then(setCatalog).catch(() => {});
@@ -132,29 +138,13 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     [notify],
   );
 
-  // --- Page switching by swipe (CSS scroll-snap) --------------------------------------
-  const onScroll = () => {
-    const el = pagesRef.current;
-    if (!el) return;
-    movePill(pillRef.current, el.scrollLeft / el.clientWidth);
-    const i = Math.round(el.scrollLeft / el.clientWidth);
-    if (i !== pageIdxRef.current) {
-      pageIdxRef.current = i;
-      setPageIdx(i);
-      try {
-        localStorage.setItem(PAGE_KEY, String(i));
-      } catch {
-        /* private mode */
-      }
-    }
-  };
-
-  // Stay on the current page when the tablet is rotated.
-  useEffect(() => {
-    const onResize = () => goTo(pageIdxRef.current, false);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [goTo]);
+  // --- Page switching by swipe ---------------------------------------------------------
+  const pager = usePager({
+    count: layout?.pages.length ?? 1,
+    index: pageIdx,
+    onIndex: goTo,
+    onProgress: (pos) => movePill(pillRef.current, pos),
+  });
 
   // --- Editing -------------------------------------------------------------------------
   const startEditing = useCallback(() => {
@@ -242,8 +232,9 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const current = layout.pages[Math.min(pageIdx, layout.pages.length - 1)];
 
   return (
-    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px` } as React.CSSProperties}>
-      <main className="pages" ref={pagesRef} onScroll={onScroll}>
+    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--gap': `${layout.gap ?? DEFAULT_GAP}px` } as React.CSSProperties}>
+      <main className="pages" {...pager.handlers}>
+        <div className="pages-track" ref={pager.trackRef}>
         {layout.pages.map((page, i) => (
           <section className="page" key={page.id}>
             {page.kind === 'clipboard' ? (
@@ -263,6 +254,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             )}
           </section>
         ))}
+        </div>
       </main>
 
       {/* Fixed height in both modes, so entering edit mode doesn't move the tiles. */}
@@ -282,7 +274,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         </nav>
         <div className="bar-side right">
           {editing && current && (
-            <MainMenu onEditPage={() => setPageEdit(current)} onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
+            <MainMenu onEditPage={() => setPageEdit(current)} onGlobal={() => setGlobalOpen(true)} onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
           )}
         </div>
       </footer>
@@ -315,8 +307,6 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         <PageEditor
           page={pageEdit}
           canDelete={layout.pages.length > 1}
-          edge={layout.edge ?? DEFAULT_EDGE}
-          onEdge={(edge) => update((l) => ({ ...l, edge }))}
           onSave={(p) => {
             savePage(p);
             setPageEdit(null);
@@ -327,6 +317,15 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           }}
           onShift={(dir) => shiftPage(pageEdit.id, dir)}
           onClose={() => setPageEdit(null)}
+        />
+      )}
+
+      {globalOpen && (
+        <GlobalSheet
+          edge={layout.edge ?? DEFAULT_EDGE}
+          gap={layout.gap ?? DEFAULT_GAP}
+          onChange={(patch) => update((l) => ({ ...l, ...patch }))}
+          onClose={() => setGlobalOpen(false)}
         />
       )}
 

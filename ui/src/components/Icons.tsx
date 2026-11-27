@@ -87,3 +87,10 @@ export const CopyIcon = () => (
     <path d="M5 15V6a2 2 0 0 1 2-2h8" />
   </svg>
 );
+
+export const PageIcon = () => (
+  <svg {...base}>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M4 9h16" />
+  </svg>
+);

@@ -84,6 +84,8 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, onChange }:
         onPointerMove: (e: React.PointerEvent) => {
           last.current.x = e.clientX;
           if (grabbedRef.current) {
+            // A grabbed slider owns the gesture; the page pager must not swipe.
+            e.stopPropagation();
             setFrom(e.clientX);
           } else if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > MOVE_TOLERANCE_PX) {
             release();
