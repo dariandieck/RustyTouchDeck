@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isLayout } from '../layout';
 import type { Layout } from '../types';
+import { DownloadIcon } from './Icons';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -14,6 +15,19 @@ interface Props {
 export function LayoutSheet({ layout, onImport, onReset, onClose }: Props) {
   const [json, setJson] = useState(() => JSON.stringify(layout, null, 2));
   const [error, setError] = useState('');
+
+  /** Saves the current layout as a .json file (iOS: Files app / share sheet). */
+  function download() {
+    const blob = new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rustytouchdeck-layout-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   function apply() {
     try {
@@ -36,6 +50,10 @@ export function LayoutSheet({ layout, onImport, onReset, onClose }: Props) {
             Default layout
           </button>
           <span className="spacer" />
+          <button className="btn icon-text" onClick={download} aria-label="Download">
+            <DownloadIcon />
+            <span className="btn-text">Download</span>
+          </button>
           <button className="btn primary" onClick={apply}>
             Apply JSON
           </button>

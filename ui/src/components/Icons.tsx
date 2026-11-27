@@ -94,3 +94,9 @@ export const PageIcon = () => (
     <path d="M4 9h16" />
   </svg>
 );
+
+export const DownloadIcon = () => (
+  <svg {...base}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </svg>
+);

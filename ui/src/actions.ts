@@ -77,7 +77,7 @@ export const ACTIONS: ActionDef[] = [
     group: 'Input',
     label: 'Paste text',
     icon: '📋',
-    fields: [{ key: 'text', label: 'Text', type: 'textarea', help: 'Via the clipboard + Ctrl+V. Faster for long texts.' }],
+    fields: [{ key: 'text', label: 'Text', type: 'textarea', help: 'Via the clipboard. Faster for long texts.' }],
   },
 
   { type: 'media.play_pause', group: 'Media', label: 'Play / Pause', icon: '⏯️' },
@@ -103,7 +103,7 @@ export const ACTIONS: ActionDef[] = [
     type: 'audio.volume_set',
     group: 'Audio',
     label: 'Set volume',
-    icon: '🎚️',
+    icon: '🔈',
     fields: [{ key: 'value', label: 'Volume (%)', type: 'number', min: 0, max: 100, default: 30 }],
   },
   { type: 'audio.mute_toggle', group: 'Audio', label: 'Mute on/off', icon: '🔇', active: (s) => s.muted },

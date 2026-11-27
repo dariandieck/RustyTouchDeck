@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { haptic } from './haptic';
 
-/** How long a finger must rest before the slider takes over (swipes pass through). */
-const HOLD_MS = 160;
+/** Volume tile: how long a finger must rest before the slider takes over (swipes pass through). */
+export const VOLUME_HOLD_MS = 160;
 const MOVE_TOLERANCE_PX = 8;
 
 interface Options {
@@ -11,16 +11,18 @@ interface Options {
   max: number;
   step?: number;
   disabled?: boolean;
+  /** Rest time before a touch grabs; 0 = grab on touch down. */
+  holdMs?: number;
   onChange: (v: number) => void;
 }
 
 /**
  * Slider behaviour shared by the volume tile and the editor sliders: touch anywhere on
- * the track, rest briefly, then the value jumps there and follows the finger.
- * Moving away before that is treated as a page swipe/scroll and ignored.
- * A mouse grabs immediately.
+ * the track and the value jumps there and follows the finger. With `holdMs` the finger
+ * must rest first; moving away before that is treated as a page swipe and ignored.
+ * A mouse always grabs immediately.
  */
-export function useGrabSlider({ value, min, max, step = 1, disabled, onChange }: Options) {
+export function useGrabSlider({ value, min, max, step = 1, disabled, holdMs = 0, onChange }: Options) {
   const ref = useRef<HTMLDivElement>(null);
   const [grabbed, setGrabbed] = useState(false);
   const grabbedRef = useRef(false);
@@ -58,7 +60,7 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, onChange }:
     } catch {
       /* pointer already gone */
     }
-    haptic(8);
+    if (holdMs > 0) haptic(8);
     setFrom(last.current.x);
   }
 
@@ -75,12 +77,12 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, onChange }:
         onPointerDown: (e: React.PointerEvent) => {
           if (e.button > 0) return;
           last.current.x = e.clientX;
-          if (e.pointerType === 'mouse') {
+          if (e.pointerType === 'mouse' || holdMs === 0) {
             grab(e.pointerId);
             return;
           }
           const id = e.pointerId;
-          start.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => grab(id), HOLD_MS) };
+          start.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => grab(id), holdMs) };
         },
         onPointerMove: (e: React.PointerEvent) => {
           last.current.x = e.clientX;

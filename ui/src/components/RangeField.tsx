@@ -10,10 +10,10 @@ interface Props {
   onChange: (v: number) => void;
 }
 
-/** Labeled slider: touch anywhere on the bar, rest briefly, then drag. */
+/** Labeled slider: touch anywhere on the bar and drag; no hold needed. */
 export function RangeField({ label, value, min, max, step = 1, format = String, onChange }: Props) {
   const { ref, grabbed, handlers } = useGrabSlider({ value, min, max, step, onChange });
-  const pct = ((value - min) / (max - min)) * 100;
+  const ratio = Math.min(1, Math.max(0, (value - min) / (max - min)));
   return (
     <div className="field">
       <span className="field-head">
@@ -31,7 +31,8 @@ export function RangeField({ label, value, min, max, step = 1, format = String, 
         tabIndex={0}
         {...handlers}
       >
-        <div className="grab-fill" style={{ width: `${pct}%` }} />
+        <div className="grab-fill" style={{ '--p': ratio } as React.CSSProperties} />
+        <div className="grab-thumb" style={{ '--p': ratio } as React.CSSProperties} />
       </div>
     </div>
   );

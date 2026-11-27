@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { actionDef } from '../actions';
-import { useGrabSlider } from '../grabSlider';
+import { VOLUME_HOLD_MS, useGrabSlider } from '../grabSlider';
 import { wiggleStyle } from '../icon';
 import type { Action, AudioState, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
@@ -131,7 +131,7 @@ function SliderTile({
     release.current = window.setTimeout(() => setLocal(null), 1500);
   }
 
-  const { ref, grabbed, handlers } = useGrabSlider({ value, min: 0, max: 100, step: 1, disabled: editing, onChange: change });
+  const { ref, grabbed, handlers } = useGrabSlider({ value, min: 0, max: 100, step: 1, disabled: editing, holdMs: VOLUME_HOLD_MS, onChange: change });
 
   return (
     <div className={`${className}${grabbed ? ' grabbed' : ''}`} style={style}>
