@@ -1,0 +1,56 @@
+// Release builds run without a console window. Debug builds keep the console for logging.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod actions;
+mod app;
+mod config;
+mod http;
+mod log;
+mod platform;
+
+use std::sync::Arc;
+
+use anyhow::Result;
+
+fn main() {
+    if let Err(e) = run() {
+        log::error(&format!("{e:#}"));
+        platform::message_box("RustyTouchDeck – Error", &format!("{e:#}"));
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
+    let Some(_instance) = platform::single_instance() else {
+        // Already running: do nothing (e.g. autostart + manual start).
+        return Ok(());
+    };
+
+    let paths = config::Paths::resolve()?;
+    log::init(paths.log.clone());
+    let first_run_password = config::ensure_default(&paths.config)?;
+
+    let app = Arc::new(app::App::new(paths)?);
+    actions::clipboard::set_max_entries(app.config.get().clipboard_history);
+    http::start(app.clone())?;
+
+    if let Some(password) = first_run_password {
+        // On first run, enable autostart and show the credentials.
+        if let Err(e) = platform::autostart::set(true) {
+            log::error(&format!("{e:#}"));
+        }
+        let url = platform::tablet_url(&app.config.get().bind);
+        let info = format!(
+            "RustyTouchDeck is running in the background (tray icon).\n\n\
+             Open on your tablet:  {url}\n\
+             Password:  {password}\n\n\
+             Change password and actions in:\n{}\n\n\
+             Start with Windows is enabled (can be turned off in the tray menu).\n\
+             If Windows Firewall asks: allow access on private networks.",
+            app.paths.config.display()
+        );
+        std::thread::spawn(move || platform::message_box("RustyTouchDeck", &info));
+    }
+
+    platform::window::run(app)
+}

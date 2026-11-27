@@ -1,0 +1,384 @@
+import { useEffect, useState } from 'react';
+import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
+import { api } from '../api';
+import { COLORS, EMOJIS } from '../layout';
+import type { Action, Catalog, Page, RgbEffect, Span, Tile } from '../types';
+import { Sheet } from './Sheet';
+import { TileView } from './TileView';
+
+interface Props {
+  tile: Tile;
+  isNew: boolean;
+  pageId: string;
+  pages: Page[];
+  catalog: Catalog | null;
+  onSave: (tile: Tile, targetPageId: string) => void;
+  onDelete: () => void;
+  onDuplicate: (tile: Tile) => void;
+  onTest: (action: Action) => void;
+  onClose: () => void;
+}
+
+const SIZES: { w: Span; h: Span; label: string }[] = [
+  { w: 1, h: 1, label: '1×1' },
+  { w: 2, h: 1, label: '2×1' },
+  { w: 1, h: 2, label: '1×2' },
+  { w: 2, h: 2, label: '2×2' },
+];
+
+export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDelete, onDuplicate, onTest, onClose }: Props) {
+  const [draft, setDraft] = useState<Tile>(tile);
+  const [target, setTarget] = useState(pageId);
+  const def = actionDef(draft.action?.type);
+  const set = (patch: Partial<Tile>) => setDraft((d) => ({ ...d, ...patch }));
+
+  /** Update label/icon automatically as long as the user hasn't changed them. */
+  function autoFill(d: Tile, prev: { label?: string; icon?: string }, next: { label?: string; icon?: string | null }): Tile {
+    const labelAuto = !d.label || d.label === prev.label || d.label === 'New';
+    const iconAuto = !d.icon || d.icon === prev.icon || d.icon === '➕';
+    return {
+      ...d,
+      label: labelAuto && next.label ? next.label : d.label,
+      icon: iconAuto && next.icon ? next.icon : d.icon,
+    };
+  }
+
+  function changeType(type: string) {
+    const next = actionDef(type);
+    setDraft((d) => autoFill({ ...d, action: newAction(type) }, def ?? {}, next ?? {}));
+  }
+
+  function setParam(key: string, value: unknown) {
+    setDraft((d) => ({ ...d, action: { ...(d.action as Action), [key]: value } }));
+  }
+
+  function pickProgram(id: string) {
+    const prev = catalog?.actions.find((a) => a.id === draft.action?.id);
+    const next = catalog?.actions.find((a) => a.id === id);
+    setDraft((d) =>
+      autoFill(
+        { ...d, action: { ...(d.action as Action), id } },
+        { label: prev?.name ?? def?.label, icon: prev?.icon ?? def?.icon },
+        { label: next?.name, icon: next?.icon },
+      ),
+    );
+  }
+
+  const canSave = draft.kind === 'slider' || !!draft.action;
+
+  return (
+    <Sheet
+      title={isNew ? 'New button' : 'Edit button'}
+      onClose={onClose}
+      footer={
+        <>
+          {!isNew && (
+            <button className="btn danger" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          {!isNew && (
+            <button className="btn ghost" onClick={() => onDuplicate(draft)}>
+              Duplicate
+            </button>
+          )}
+          <span className="spacer" />
+          {draft.action && (
+            <button className="btn ghost" onClick={() => onTest(draft.action!)}>
+              Test
+            </button>
+          )}
+          <button className="btn primary" disabled={!canSave} onClick={() => onSave(draft, target)}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <div className="editor-preview">
+        <div className="grid preview-grid" style={{ '--cols': 2 } as React.CSSProperties}>
+          <TileView tile={draft} columns={2} editing={false} audio={null} onRun={async () => true} />
+        </div>
+      </div>
+
+      <div className="field">
+        <span>Type</span>
+        <div className="segmented">
+          <button className={draft.kind === 'button' ? 'on' : ''} onClick={() => set({ kind: 'button' })}>
+            Button
+          </button>
+          <button
+            className={draft.kind === 'slider' ? 'on' : ''}
+            onClick={() =>
+              setDraft((d) => ({
+                ...d,
+                kind: 'slider',
+                slider: 'volume',
+                action: undefined,
+                w: 2,
+                label: d.label === 'New' ? 'Volume' : d.label,
+                icon: d.icon === '➕' ? '🎚️' : d.icon,
+              }))
+            }
+          >
+            Volume slider
+          </button>
+        </div>
+      </div>
+
+      {draft.kind === 'button' && (
+        <>
+          <label className="field">
+            <span>Action</span>
+            <select className="input" value={draft.action?.type ?? ''} onChange={(e) => changeType(e.target.value)}>
+              <option value="" disabled>
+                Please choose …
+              </option>
+              {GROUPS.map((g) => (
+                <optgroup key={g} label={g}>
+                  {ACTIONS.filter((a) => a.group === g).map((a) => (
+                    <option key={a.type} value={a.type}>
+                      {a.icon} {a.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          {def?.fields?.map((f) => (
+            <FieldInput
+              key={f.key}
+              field={f}
+              value={draft.action?.[f.key]}
+              catalog={catalog}
+              onChange={(v) => (f.type === 'program' ? pickProgram(v as string) : setParam(f.key, v))}
+            />
+          ))}
+        </>
+      )}
+
+      <label className="field">
+        <span>Label</span>
+        <input className="input" value={draft.label} onChange={(e) => set({ label: e.target.value })} />
+      </label>
+
+      <div className="field">
+        <span>Icon</span>
+        <div className="row">
+          <input className="input icon-input" value={draft.icon} onChange={(e) => set({ icon: e.target.value })} />
+          <span className="muted small">Emoji or short text</span>
+        </div>
+        <div className="emoji-grid">
+          {EMOJIS.map((e) => (
+            <button key={e} className={draft.icon === e ? 'on' : ''} onClick={() => set({ icon: e })}>
+              {e}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field">
+        <span>Color</span>
+        <div className="swatches">
+          {COLORS.map((c) => (
+            <button
+              key={c}
+              className={draft.color === c ? 'on' : ''}
+              style={{ background: c }}
+              onClick={() => set({ color: c })}
+              aria-label={c}
+            />
+          ))}
+          <input type="color" value={draft.color} onChange={(e) => set({ color: e.target.value })} aria-label="Custom color" />
+        </div>
+      </div>
+
+      <div className="field">
+        <span>Size</span>
+        <div className="segmented">
+          {SIZES.map((s) => (
+            <button key={s.label} className={draft.w === s.w && draft.h === s.h ? 'on' : ''} onClick={() => set({ w: s.w, h: s.h })}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {pages.filter((p) => p.kind === 'grid').length > 1 && (
+        <label className="field">
+          <span>Page</span>
+          <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+            {pages
+              .filter((p) => p.kind === 'grid')
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+    </Sheet>
+  );
+}
+
+function FieldInput({ field, value, catalog, onChange }: { field: Field; value: unknown; catalog: Catalog | null; onChange: (v: unknown) => void }) {
+  const help = field.help && <small className="muted">{field.help}</small>;
+
+  switch (field.type) {
+    case 'program':
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
+            <option value="" disabled>
+              {catalog?.actions.length ? 'Please choose …' : 'No actions in config.toml'}
+            </option>
+            {catalog?.actions.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.icon ?? ''} {a.name} ({a.kind})
+              </option>
+            ))}
+          </select>
+          <small className="muted">Programs and scripts are defined on the PC in config.toml (tray icon → Edit configuration).</small>
+        </label>
+      );
+
+    case 'output':
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
+            <option value="" disabled>
+              Please choose …
+            </option>
+            {catalog?.outputs.map((d) => (
+              <option key={d.id} value={d.name}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+
+    case 'outputs': {
+      const selected = new Set((value as string[]) ?? []);
+      const toggle = (name: string) => {
+        const next = new Set(selected);
+        if (next.has(name)) next.delete(name);
+        else next.add(name);
+        onChange([...next]);
+      };
+      return (
+        <div className="field">
+          <span>{field.label}</span>
+          <div className="checklist">
+            {catalog?.outputs.map((d) => (
+              <label key={d.id} className="check">
+                <input type="checkbox" checked={selected.has(d.name)} onChange={() => toggle(d.name)} />
+                {d.name}
+              </label>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'rgbEffect':
+      return <RgbEffectInput field={field} value={(value as string) ?? ''} onChange={onChange} />;
+
+    case 'json':
+      return <JsonInput field={field} value={value} onChange={onChange} />;
+
+    case 'number':
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={field.min}
+            max={field.max}
+            value={(value as number) ?? ''}
+            onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+          />
+          {help}
+        </label>
+      );
+
+    case 'textarea':
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <textarea className="input" rows={3} placeholder={field.placeholder} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
+          {help}
+        </label>
+      );
+
+    default:
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <input
+            className="input"
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder={field.placeholder}
+            value={(value as string) ?? ''}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {help}
+        </label>
+      );
+  }
+}
+
+function RgbEffectInput({ field, value, onChange }: { field: Field; value: string; onChange: (v: unknown) => void }) {
+  const [effects, setEffects] = useState<RgbEffect[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api
+      .rgbEffects()
+      .then(setEffects)
+      .catch((e) => setError(e.message));
+  }, []);
+
+  return (
+    <label className="field">
+      <span>{field.label}</span>
+      <input className="input" list="rgb-effects" placeholder="Effect name" value={value} onChange={(e) => onChange(e.target.value)} />
+      <datalist id="rgb-effects">
+        {effects?.map((e) => (
+          <option key={e.id} value={e.name} />
+        ))}
+      </datalist>
+      <small className="muted">
+        {error ? `Effect list unavailable (${error}). Enter the name manually; the URL scheme will be used.` : `${effects?.length ?? '…'} effects found`}
+      </small>
+    </label>
+  );
+}
+
+function JsonInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
+  const [text, setText] = useState(() => JSON.stringify(value ?? field.default ?? null, null, 2));
+  const [error, setError] = useState('');
+
+  function commit(t: string) {
+    setText(t);
+    try {
+      onChange(JSON.parse(t));
+      setError('');
+    } catch {
+      setError('Invalid JSON');
+    }
+  }
+
+  return (
+    <label className="field">
+      <span>{field.label}</span>
+      <textarea className="input mono" rows={6} value={text} onChange={(e) => commit(e.target.value)} />
+      {error ? <p className="error">{error}</p> : field.help && <small className="muted">{field.help}</small>}
+    </label>
+  );
+}

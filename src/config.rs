@@ -1,0 +1,262 @@
+//! Paths and PC-side configuration (`config.toml`).
+//!
+//! The configuration's modification time is checked on every access and the file is
+//! reloaded when needed, so changes take effect without a restart.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use std::time::SystemTime;
+
+use anyhow::{Context, Result};
+use serde::Deserialize;
+
+pub const APP_NAME: &str = "RustyTouchDeck";
+
+/// All file paths. The data folder can be overridden with the env var `RTD_DATA_DIR`,
+/// otherwise `%APPDATA%\RustyTouchDeck`.
+pub struct Paths {
+    pub data_dir: PathBuf,
+    pub config: PathBuf,
+    pub layout: PathBuf,
+    pub sessions: PathBuf,
+    pub log: PathBuf,
+}
+
+impl Paths {
+    pub fn resolve() -> Result<Self> {
+        let data_dir = match std::env::var_os("RTD_DATA_DIR") {
+            Some(dir) => PathBuf::from(dir),
+            None => PathBuf::from(std::env::var_os("APPDATA").context("APPDATA not set")?).join(APP_NAME),
+        };
+        std::fs::create_dir_all(&data_dir)
+            .with_context(|| format!("Cannot create data folder {}", data_dir.display()))?;
+        Ok(Self {
+            config: data_dir.join("config.toml"),
+            layout: data_dir.join("layout.json"),
+            sessions: data_dir.join("sessions.json"),
+            log: data_dir.join("rustytouchdeck.log"),
+            data_dir,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Config {
+    pub password: String,
+    #[serde(default = "default_bind")]
+    pub bind: String,
+    #[serde(default = "default_clipboard_history")]
+    pub clipboard_history: usize,
+    #[serde(default)]
+    pub signalrgb: SignalRgbConfig,
+    /// Predefined programs/scripts. Key = ID referenced by the tablet.
+    #[serde(default)]
+    pub actions: BTreeMap<String, ActionDef>,
+}
+
+fn default_bind() -> String {
+    "0.0.0.0:8420".into()
+}
+fn default_clipboard_history() -> usize {
+    30
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SignalRgbConfig {
+    #[serde(default = "default_signalrgb_url")]
+    pub url: String,
+}
+
+impl Default for SignalRgbConfig {
+    fn default() -> Self {
+        Self { url: default_signalrgb_url() }
+    }
+}
+
+fn default_signalrgb_url() -> String {
+    "http://127.0.0.1:16038".into()
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ActionDef {
+    pub name: Option<String>,
+    pub icon: Option<String>,
+    #[serde(flatten)]
+    pub kind: ActionKind,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ActionKind {
+    /// Starts an .exe directly.
+    Program {
+        path: String,
+        #[serde(default)]
+        args: Vec<String>,
+        cwd: Option<String>,
+    },
+    /// Opens a file, folder, shortcut or URL (also steam://, discord:// ...) like a double-click.
+    Open { target: String },
+    /// Runs a script with an interpreter.
+    Script {
+        shell: Shell,
+        file: Option<String>,
+        inline: Option<String>,
+        #[serde(default)]
+        args: Vec<String>,
+        cwd: Option<String>,
+        #[serde(default = "yes")]
+        hidden: bool,
+    },
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Shell {
+    Powershell,
+    Pwsh,
+    Cmd,
+    Python,
+    Node,
+    Bash,
+}
+
+/// Holds the current configuration and reloads it as soon as the file changes.
+pub struct ConfigStore {
+    path: PathBuf,
+    inner: RwLock<(Arc<Config>, Option<SystemTime>)>,
+}
+
+impl ConfigStore {
+    pub fn load(path: PathBuf) -> Result<Self> {
+        let mtime = modified(&path);
+        let cfg = read(&path)?;
+        Ok(Self { path, inner: RwLock::new((Arc::new(cfg), mtime)) })
+    }
+
+    /// Returns the current configuration. If the new file is invalid, the old one stays active.
+    pub fn get(&self) -> Arc<Config> {
+        let mtime = modified(&self.path);
+        {
+            let guard = self.inner.read().unwrap();
+            if guard.1 == mtime {
+                return guard.0.clone();
+            }
+        }
+        let mut guard = self.inner.write().unwrap();
+        guard.1 = mtime;
+        match read(&self.path) {
+            Ok(cfg) => {
+                crate::log::info("Configuration reloaded");
+                guard.0 = Arc::new(cfg);
+            }
+            Err(e) => crate::log::error(&format!("Invalid configuration, keeping the old one: {e:#}")),
+        }
+        guard.0.clone()
+    }
+}
+
+fn modified(path: &PathBuf) -> Option<SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+fn read(path: &PathBuf) -> Result<Config> {
+    let text = std::fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))?;
+    toml::from_str(&text).with_context(|| format!("{} is invalid", path.display()))
+}
+
+/// On first run, creates a commented example configuration with a random password.
+/// Returns the password if the file was newly created.
+pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
+    if path.exists() {
+        return Ok(None);
+    }
+    let password = random_password();
+    std::fs::write(path, DEFAULT_CONFIG.replace("{PASSWORD}", &password))?;
+    Ok(Some(password))
+}
+
+fn random_password() -> String {
+    const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+    let mut bytes = [0u8; 10];
+    getrandom::fill(&mut bytes).expect("Random source unavailable");
+    bytes.iter().map(|b| ALPHABET[*b as usize % ALPHABET.len()] as char).collect()
+}
+
+const DEFAULT_CONFIG: &str = r#"# RustyTouchDeck configuration
+# Changes take effect immediately, no restart needed.
+
+# Password for the tablet.
+password = "{PASSWORD}"
+
+# Address and port. 0.0.0.0 = reachable from the whole LAN. Changes require a restart.
+bind = "0.0.0.0:8420"
+
+# Number of remembered clipboard entries (RAM only).
+clipboard_history = 30
+
+[signalrgb]
+# Local SignalRGB API (Settings > enable HTTP API). Most endpoints require Pro.
+url = "http://127.0.0.1:16038"
+
+# ---------------------------------------------------------------------------
+# Actions: programs and scripts the tablet is allowed to trigger.
+# The name in [actions.<id>] is the ID you select in the tablet editor.
+#
+# kind = "program"  -> start an .exe directly (path, args, cwd)
+# kind = "open"     -> open a file, folder, .lnk or URL (target)
+# kind = "script"   -> run a script (shell, file OR inline, args, cwd, hidden)
+#                      shell: powershell | pwsh | cmd | python | node | bash
+# Put paths in 'single quotes', then backslashes are no problem.
+# ---------------------------------------------------------------------------
+
+[actions.notepad]
+name = "Notepad"
+icon = "📝"
+kind = "program"
+path = 'C:\Windows\System32\notepad.exe'
+
+[actions.explorer]
+name = "Downloads"
+icon = "📁"
+kind = "open"
+target = '%USERPROFILE%\Downloads'
+
+[actions.taskmanager]
+name = "Task Manager"
+icon = "📊"
+kind = "program"
+path = 'C:\Windows\System32\Taskmgr.exe'
+
+# [actions.spotify]
+# name = "Spotify"
+# icon = "🎵"
+# kind = "program"
+# path = 'C:\Users\YOURNAME\AppData\Roaming\Spotify\Spotify.exe'
+
+# [actions.steam_game]
+# name = "Game"
+# icon = "🎮"
+# kind = "open"
+# target = "steam://rungameid/570"
+
+# [actions.lock]
+# name = "Lock"
+# icon = "🔒"
+# kind = "script"
+# shell = "cmd"
+# inline = "rundll32.exe user32.dll,LockWorkStation"
+
+# [actions.backup]
+# name = "Backup"
+# icon = "💾"
+# kind = "script"
+# shell = "powershell"
+# file = 'C:\Scripts\backup.ps1'
+# hidden = true
+"#;

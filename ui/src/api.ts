@@ -1,0 +1,51 @@
+import type { Action, AudioState, Catalog, Layout, RgbEffect } from './types';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+let onUnauthorized: (() => void) | null = null;
+
+/** Called as soon as the server returns 401 (session expired, password changed). */
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    // The server requires JSON for writing requests (CSRF protection).
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401 && path !== '/api/login') onUnauthorized?.();
+    throw new ApiError(data?.error ?? res.statusText, res.status);
+  }
+  return data as T;
+}
+
+export const api = {
+  session: () => request<{ authenticated: boolean }>('GET', '/api/session'),
+  login: (password: string) => request<{ ok: true }>('POST', '/api/login', { password }),
+  logout: () => request<{ ok: true }>('POST', '/api/logout', {}),
+
+  layout: () => request<Layout | null>('GET', '/api/layout'),
+  saveLayout: (layout: Layout) => request<{ ok: true }>('PUT', '/api/layout', layout),
+
+  action: (action: Action) => request<{ ok: true; state: AudioState | null }>('POST', '/api/action', action),
+  state: () => request<AudioState>('GET', '/api/state'),
+  catalog: () => request<Catalog>('GET', '/api/catalog'),
+
+  clipboard: () => request<string[]>('GET', '/api/clipboard'),
+  clearClipboard: () => request<{ ok: true }>('DELETE', '/api/clipboard', {}),
+
+  rgbEffects: (refresh = false) => request<RgbEffect[]>('GET', `/api/rgb/effects${refresh ? '?refresh=1' : ''}`),
+};

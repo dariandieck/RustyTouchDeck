@@ -1,0 +1,35 @@
+# Rebuilds UI + server and restarts the running instance, so changes show up on the tablet.
+# Usage: .\restart.ps1   (or in VS Code: Ctrl+Shift+B)
+# Afterwards reload the page on the tablet.
+
+$exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
+
+# The running server locks the .exe, so cargo can't replace it.
+$running = Get-Process rustytouchdeck -ErrorAction SilentlyContinue
+if ($running) {
+    Write-Host 'Stopping running server ...'
+    $running | Stop-Process -Force
+    $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
+}
+
+$ok = $true
+try {
+    & (Join-Path $PSScriptRoot 'build.ps1')
+} catch {
+    $ok = $false
+    Write-Host "`nBUILD FAILED: $_" -ForegroundColor Red
+}
+
+# On a compile error cargo leaves the old .exe untouched, so the tablet keeps working with it.
+if (Test-Path $exe) {
+    Start-Process -FilePath $exe -WorkingDirectory $PSScriptRoot
+    if ($ok) {
+        Write-Host "`nServer restarted with the new build. Reload the page on the tablet." -ForegroundColor Green
+    } else {
+        Write-Host 'Old server started again.' -ForegroundColor Yellow
+    }
+} else {
+    Write-Host 'No .exe found, server not started.' -ForegroundColor Red
+}
+
+if (-not $ok) { exit 1 }

@@ -1,0 +1,210 @@
+//! Invisible background window. It receives clipboard changes
+//! and provides the tray icon with its menu. Runs on the main thread.
+
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::{Arc, OnceLock};
+
+use anyhow::Result;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::System::DataExchange::AddClipboardFormatListener;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, PCWSTR, w};
+
+use crate::actions::{clipboard, process};
+use crate::app::App;
+use crate::log;
+
+const WM_TRAY: u32 = WM_APP + 1;
+const WM_CLIPBOARDUPDATE: u32 = 0x031D;
+const CLIPBOARD_TIMER: usize = 1;
+const CLIPBOARD_DELAY_MS: u32 = 80;
+
+const ID_OPEN: usize = 1;
+const ID_CONFIG: usize = 2;
+const ID_FOLDER: usize = 3;
+const ID_LOG: usize = 4;
+const ID_AUTOSTART: usize = 5;
+const ID_QUIT: usize = 6;
+
+static HWND_RAW: AtomicIsize = AtomicIsize::new(0);
+static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+static APP: OnceLock<Arc<App>> = OnceLock::new();
+
+pub fn hwnd() -> Option<HWND> {
+    match HWND_RAW.load(Ordering::Acquire) {
+        0 => None,
+        raw => Some(HWND(raw as *mut c_void)),
+    }
+}
+
+/// Creates the window and tray icon and blocks in the message loop until "Quit".
+pub fn run(app: Arc<App>) -> Result<()> {
+    let _ = APP.set(app);
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let class = w!("RustyTouchDeckWindow");
+        RegisterClassW(&WNDCLASSW {
+            lpfnWndProc: Some(wndproc),
+            hInstance: instance.into(),
+            lpszClassName: class,
+            ..Default::default()
+        });
+        let hwnd = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            class,
+            w!("RustyTouchDeck"),
+            WS_OVERLAPPED,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+        HWND_RAW.store(hwnd.0 as isize, Ordering::Release);
+        TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::Relaxed);
+
+        if let Err(e) = AddClipboardFormatListener(hwnd) {
+            log::error(&format!("Clipboard monitoring unavailable: {e}"));
+        }
+        add_tray_icon(hwnd);
+
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        remove_tray_icon(hwnd);
+    }
+    Ok(())
+}
+
+fn tray_data(hwnd: HWND) -> NOTIFYICONDATAW {
+    NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: 1,
+        ..Default::default()
+    }
+}
+
+unsafe fn add_tray_icon(hwnd: HWND) {
+    let mut data = tray_data(hwnd);
+    data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    data.uCallbackMessage = WM_TRAY;
+    data.hIcon = super::icon::create().unwrap_or_else(|| unsafe { LoadIconW(None, IDI_APPLICATION).unwrap_or_default() });
+    let tip: Vec<u16> = format!("RustyTouchDeck – {}", url()).encode_utf16().collect();
+    let len = tip.len().min(data.szTip.len() - 1);
+    data.szTip[..len].copy_from_slice(&tip[..len]);
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_ADD, &data);
+    }
+}
+
+unsafe fn remove_tray_icon(hwnd: HWND) {
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_DELETE, &tray_data(hwnd));
+    }
+}
+
+fn url() -> String {
+    APP.get().map(|app| super::tablet_url(&app.config.get().bind)).unwrap_or_default()
+}
+
+unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    unsafe {
+        match msg {
+            // Don't read immediately: the writing program often opens the clipboard
+            // several times in a row and would otherwise fail because of our access.
+            WM_CLIPBOARDUPDATE => {
+                SetTimer(Some(hwnd), CLIPBOARD_TIMER, CLIPBOARD_DELAY_MS, None);
+                LRESULT(0)
+            }
+            WM_TIMER if wparam.0 == CLIPBOARD_TIMER => {
+                let _ = KillTimer(Some(hwnd), CLIPBOARD_TIMER);
+                clipboard::on_clipboard_changed(hwnd);
+                LRESULT(0)
+            }
+            WM_TRAY => {
+                match (lparam.0 & 0xFFFF) as u32 {
+                    WM_RBUTTONUP | WM_CONTEXTMENU => show_menu(hwnd),
+                    WM_LBUTTONDBLCLK => open_browser(),
+                    _ => {}
+                }
+                LRESULT(0)
+            }
+            WM_DESTROY => {
+                PostQuitMessage(0);
+                LRESULT(0)
+            }
+            // Explorer was restarted: re-add the tray icon.
+            m if m != 0 && m == TASKBAR_CREATED.load(Ordering::Relaxed) => {
+                add_tray_icon(hwnd);
+                LRESULT(0)
+            }
+            _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        }
+    }
+}
+
+fn open_browser() {
+    let local = APP.get().map(|app| {
+        let port = app.config.get().bind.rsplit(':').next().unwrap_or("8420").to_string();
+        format!("http://localhost:{port}")
+    });
+    if let Some(u) = local {
+        let _ = process::open(&u);
+    }
+}
+
+unsafe fn show_menu(hwnd: HWND) {
+    let Some(app) = APP.get() else { return };
+    unsafe {
+        let Ok(menu) = CreatePopupMenu() else { return };
+        let item = |id: usize, text: &str, flags: MENU_ITEM_FLAGS| {
+            let _ = AppendMenuW(menu, MF_STRING | flags, id, &HSTRING::from(text));
+        };
+        item(ID_OPEN, &format!("Open in browser   {}", url()), MF_ENABLED);
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        item(ID_CONFIG, "Edit configuration (password, actions)", MF_ENABLED);
+        item(ID_FOLDER, "Open data folder", MF_ENABLED);
+        item(ID_LOG, "Open log", MF_ENABLED);
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        let checked = if super::autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
+        item(ID_AUTOSTART, "Start with Windows", checked);
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        item(ID_QUIT, "Quit", MF_ENABLED);
+
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        // Without foreground, the menu doesn't close when clicking elsewhere.
+        let _ = SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, Some(0), hwnd, None);
+        let _ = DestroyMenu(menu);
+
+        let paths = &app.paths;
+        let result = match cmd.0 as usize {
+            ID_OPEN => {
+                open_browser();
+                Ok(())
+            }
+            ID_CONFIG => std::process::Command::new("notepad.exe").arg(&paths.config).spawn().map(|_| ()).map_err(Into::into),
+            ID_FOLDER => process::open(&paths.data_dir.to_string_lossy()),
+            ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
+            ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
+            ID_QUIT => {
+                let _ = DestroyWindow(hwnd);
+                Ok(())
+            }
+            _ => Ok(()),
+        };
+        if let Err(e) = result {
+            log::error(&format!("Tray action: {e:#}"));
+        }
+    }
+}
