@@ -1,7 +1,17 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
-/** Modal panel that slides in from the bottom. */
+let openSheets = 0;
+
+/** Modal panel that slides in from the bottom. The page behind it can't scroll while open. */
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => {
+    openSheets++;
+    document.documentElement.classList.add('modal-open');
+    return () => {
+      if (--openSheets === 0) document.documentElement.classList.remove('modal-open');
+    };
+  }, []);
+
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>

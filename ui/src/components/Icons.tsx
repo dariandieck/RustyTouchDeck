@@ -31,9 +31,33 @@ export const FullscreenIcon = () => (
   </svg>
 );
 
-export const SettingsIcon = () => (
+export const EditIcon = () => (
   <svg {...base}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z" />
+    <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-4-4L4 16v4z" />
+    <path d="M13.5 6.5l4 4" />
+  </svg>
+);
+
+export const LayoutIcon = () => (
+  <svg {...base}>
+    <path d="M8 4H6a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-2" />
+  </svg>
+);
+
+export const LogoutIcon = () => (
+  <svg {...base}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+  </svg>
+);
+
+export const CloseIcon = ({ size = 22 }: { size?: number }) => (
+  <svg {...base} width={size} height={size} strokeWidth={3}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const PencilIcon = ({ size = 22 }: { size?: number }) => (
+  <svg {...base} width={size} height={size} strokeWidth={2.5}>
+    <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-4-4L4 16v4z" />
   </svg>
 );

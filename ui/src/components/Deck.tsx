@@ -5,7 +5,7 @@ import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
-import { SettingsSheet } from './SettingsSheet';
+import { LayoutSheet } from './LayoutSheet';
 import { TileEditor } from './TileEditor';
 import { TopMenu } from './TopMenu';
 
@@ -31,7 +31,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [tileEdit, setTileEdit] = useState<{ pageId: string; tile: Tile; isNew: boolean } | null>(null);
   const [pageEdit, setPageEdit] = useState<Page | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
 
   const pagesRef = useRef<HTMLDivElement>(null);
@@ -137,10 +137,10 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   }, [goTo]);
 
   // --- Editing -------------------------------------------------------------------------
-  function toggleEditing() {
-    if (!editing) api.catalog().then(setCatalog).catch(() => {});
-    setEditing(!editing);
-  }
+  const startEditing = useCallback(() => {
+    api.catalog().then(setCatalog).catch(() => {});
+    setEditing(true);
+  }, []);
 
   function saveTile(sourcePageId: string, tile: Tile, targetPageId: string) {
     update((l) => ({
@@ -206,6 +206,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   }
 
   async function logout() {
+    if (!confirm('Sign out on this device?')) return;
     await api.logout().catch(() => {});
     onLogout();
   }
@@ -216,30 +217,29 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   return (
     <div className={`deck${editing ? ' editing' : ''}`}>
       <header className="topbar">
-        <div className="topbar-title">
-          <span>{current?.name}</span>
-          {editing && current && (
-            <button className="icon-btn small" onClick={() => setPageEdit(current)} aria-label="Edit page">
-              ⚙
+        {editing && current && (
+          <>
+            <button className="btn small" onClick={() => setPageEdit(current)}>
+              ⚙ {current.name}
             </button>
-          )}
-        </div>
-        <nav className="dots">
-          {layout.pages.map((p, i) => (
-            <button key={p.id} className={`dot${i === pageIdx ? ' active' : ''}`} onClick={() => goTo(i)} aria-label={p.name} />
-          ))}
-        </nav>
-        <div className="topbar-actions">
-          {editing && (
             <button className="btn small" onClick={addPage}>
               ＋ Page
             </button>
-          )}
-          <button className={`btn small${editing ? ' primary' : ''}`} onClick={toggleEditing}>
-            {editing ? 'Done' : 'Edit'}
+          </>
+        )}
+        <span className="spacer" />
+        {editing && (
+          <button className="btn small primary" onClick={() => setEditing(false)}>
+            Done
           </button>
-          <TopMenu onSettings={() => setSettingsOpen(true)} notify={notify} />
-        </div>
+        )}
+        <TopMenu
+          editing={editing}
+          onEdit={startEditing}
+          onLayout={() => setLayoutOpen(true)}
+          onLogout={logout}
+          notify={notify}
+        />
       </header>
 
       <main className="pages" ref={pagesRef} onScroll={onScroll}>
@@ -255,12 +255,20 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
                 onRun={run}
                 onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
                 onAddTile={() => setTileEdit({ pageId: page.id, tile: makeTile(undefined), isNew: true })}
+                onDeleteTile={(tile) => confirm(`Delete “${tile.label || 'button'}”?`) && deleteTile(page.id, tile.id)}
+                onLongPress={startEditing}
                 onMoveTile={(from, to) => moveTile(page.id, from, to)}
               />
             )}
           </section>
         ))}
       </main>
+
+      <nav className="dots">
+        {layout.pages.map((p, i) => (
+          <button key={p.id} className={`dot${i === pageIdx ? ' active' : ''}`} onClick={() => goTo(i)} aria-label={p.name} />
+        ))}
+      </nav>
 
       {tileEdit && (
         <TileEditor
@@ -303,13 +311,12 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         />
       )}
 
-      {settingsOpen && (
-        <SettingsSheet
+      {layoutOpen && (
+        <LayoutSheet
           layout={layout}
           onImport={(l) => update(() => l)}
           onReset={() => update(() => defaultLayout())}
-          onLogout={logout}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => setLayoutOpen(false)}
         />
       )}
 
