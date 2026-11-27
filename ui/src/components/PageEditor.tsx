@@ -11,9 +11,12 @@ interface Props {
   onDelete: () => void;
   onShift: (dir: -1 | 1) => void;
   onClose: () => void;
+  /** 1-based position of the page and number of pages. */
+  position: number;
+  total: number;
 }
 
-export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose}: Props) {
+export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose, position, total }: Props) {
   const [draft, setDraft] = useState(page);
   const set = (patch: Partial<Page>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -72,12 +75,17 @@ export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose
       )}
 
       <div className="field">
-        <span>Position</span>
+        <span className="field-head">
+          Position
+          <b>
+            {position}/{total}
+          </b>
+        </span>
         <div className="row">
-          <button className="btn" onClick={() => onShift(-1)}>
+          <button className="btn" disabled={position <= 1} onClick={() => onShift(-1)}>
             ◀ Move left
           </button>
-          <button className="btn" onClick={() => onShift(1)}>
+          <button className="btn" disabled={position >= total} onClick={() => onShift(1)}>
             Move right ▶
           </button>
         </div>

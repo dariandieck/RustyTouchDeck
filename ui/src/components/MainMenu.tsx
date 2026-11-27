@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { canFullscreen, hardReload, toggleFullscreen } from '../device';
-import { FullscreenIcon, LayoutIcon, LogoutIcon, MenuIcon, PageIcon, ReloadIcon, SettingsIcon } from './Icons';
+import { FullscreenIcon, LayoutIcon, LogoutIcon, MenuIcon, PlusIcon, ReloadIcon, SettingsIcon } from './Icons';
 
 interface Props {
-  onEditPage: () => void;
+  onNewPage: () => void;
   onGlobal: () => void;
   onLayout: () => void;
   onLogout: () => void;
@@ -11,7 +11,7 @@ interface Props {
 }
 
 /** Burger menu in the bottom bar (edit mode only); opens upwards. */
-export function MainMenu({ onEditPage, onGlobal, onLayout, onLogout, notify }: Props) {
+export function MainMenu({ onNewPage, onGlobal, onLayout, onLogout, notify }: Props) {
   const [open, setOpen] = useState(false);
 
   function pick(fn: () => void) {
@@ -28,8 +28,8 @@ export function MainMenu({ onEditPage, onGlobal, onLayout, onLogout, notify }: P
         <>
           <div className="menu-backdrop" onClick={() => setOpen(false)} />
           <div className="menu" role="menu">
-            <button role="menuitem" onClick={() => pick(onEditPage)}>
-              <PageIcon /> Current page
+            <button role="menuitem" onClick={() => pick(onNewPage)}>
+              <PlusIcon /> New Page
             </button>
             <button role="menuitem" onClick={() => pick(onGlobal)}>
               <SettingsIcon /> Global UI

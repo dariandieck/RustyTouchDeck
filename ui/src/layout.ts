@@ -7,7 +7,9 @@ export function uid(): string {
 }
 
 export const DEFAULT_EDGE = 24;
-export const DEFAULT_GAP = 12;
+export const DEFAULT_SPACING = 10;
+/** Lower limit, so the page can't be dimmed into unusable darkness. */
+export const MIN_BRIGHTNESS = 15;
 
 export const COLORS = [
   '#1f2937',

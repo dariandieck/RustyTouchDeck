@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { usePager } from '../pager';
-import { DEFAULT_EDGE, DEFAULT_GAP, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
+import { DEFAULT_EDGE, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
 import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
@@ -9,7 +9,7 @@ import { PageEditor } from './PageEditor';
 import { GlobalSheet } from './GlobalSheet';
 import { LayoutSheet } from './LayoutSheet';
 import { TileEditor } from './TileEditor';
-import { PlusIcon } from './Icons';
+import { PageIcon } from './Icons';
 import { MainMenu } from './MainMenu';
 
 const PAGE_KEY = 'rtd.page';
@@ -35,6 +35,18 @@ function movePill(el: HTMLElement | null, pos: number) {
   el.style.width = `${(lead - trail) * DOT_SPACING + PILL_WIDTH}px`;
 }
 
+const BRIGHTNESS_KEY = 'rtd.brightness';
+
+/** Brightness is per device (phone vs. tablet), so it lives in localStorage, not in the layout. */
+function readBrightness(): number {
+  try {
+    const v = Number(localStorage.getItem(BRIGHTNESS_KEY));
+    return v >= MIN_BRIGHTNESS && v <= 100 ? v : 100;
+  } catch {
+    return 100;
+  }
+}
+
 function readStoredPage(): number {
   try {
     return Number(localStorage.getItem(PAGE_KEY)) || 0;
@@ -53,6 +65,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [pageEdit, setPageEdit] = useState<Page | null>(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [globalOpen, setGlobalOpen] = useState(false);
+  const [brightness, setBrightness] = useState(readBrightness);
   const [toast, setToast] = useState<Toast | null>(null);
 
   const pillRef = useRef<HTMLSpanElement>(null);
@@ -137,6 +150,15 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     },
     [notify],
   );
+
+  function changeBrightness(v: number) {
+    setBrightness(v);
+    try {
+      localStorage.setItem(BRIGHTNESS_KEY, String(v));
+    } catch {
+      /* private mode */
+    }
+  }
 
   // --- Page switching by swipe ---------------------------------------------------------
   const pager = usePager({
@@ -232,7 +254,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const current = layout.pages[Math.min(pageIdx, layout.pages.length - 1)];
 
   return (
-    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--gap': `${layout.gap ?? DEFAULT_GAP}px` } as React.CSSProperties}>
+    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
       <main className="pages" {...pager.handlers}>
         <div className="pages-track" ref={pager.trackRef}>
         {layout.pages.map((page, i) => (
@@ -260,9 +282,9 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       {/* Fixed height in both modes, so entering edit mode doesn't move the tiles. */}
       <footer className="bottombar">
         <div className="bar-side">
-          {editing && (
-            <button className="icon-btn" onClick={addPage} aria-label="Add page">
-              <PlusIcon />
+          {editing && current && (
+            <button className="icon-btn" onClick={() => setPageEdit(current)} aria-label={`Current page: ${current.name}`}>
+              <PageIcon />
             </button>
           )}
         </div>
@@ -274,7 +296,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         </nav>
         <div className="bar-side right">
           {editing && current && (
-            <MainMenu onEditPage={() => setPageEdit(current)} onGlobal={() => setGlobalOpen(true)} onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
+            <MainMenu onNewPage={addPage} onGlobal={() => setGlobalOpen(true)} onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
           )}
         </div>
       </footer>
@@ -316,6 +338,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             setPageEdit(null);
           }}
           onShift={(dir) => shiftPage(pageEdit.id, dir)}
+          position={layout.pages.findIndex((p) => p.id === pageEdit.id) + 1}
+          total={layout.pages.length}
           onClose={() => setPageEdit(null)}
         />
       )}
@@ -323,7 +347,9 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       {globalOpen && (
         <GlobalSheet
           edge={layout.edge ?? DEFAULT_EDGE}
-          gap={layout.gap ?? DEFAULT_GAP}
+          spacing={layout.spacing ?? DEFAULT_SPACING}
+          brightness={brightness}
+          onBrightness={changeBrightness}
           onChange={(patch) => update((l) => ({ ...l, ...patch }))}
           onClose={() => setGlobalOpen(false)}
         />
@@ -337,6 +363,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           onClose={() => setLayoutOpen(false)}
         />
       )}
+
+      {brightness < 100 && <div className="dimmer" style={{ opacity: 1 - brightness / 100 }} />}
 
       {toast && (
         <div key={toast.id} className={`toast ${toast.kind}`}>

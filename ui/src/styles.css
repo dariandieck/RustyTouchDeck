@@ -10,7 +10,6 @@
   --accent-2: #0b7fd6;
   --danger: #ef4444;
   --ok: #22c55e;
-  --gap: 14px;
   --radius: 20px;
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -285,13 +284,17 @@ textarea.input {
   container-type: inline-size;
   min-height: 100%;
 }
+/* Gap, corner radius, padding and badges are fractions of the cell size (--cell), so
+   tiles keep their proportions with any column count.
+   With gap = cell * spacing: width = cols * cell + (cols - 1) * cell * spacing. */
 .grid {
   --cols-now: var(--cols);
+  --cell: calc(100cqi / (var(--cols-now) + (var(--cols-now) - 1) * var(--spacing, 0.1)));
   display: grid;
   grid-template-columns: repeat(var(--cols-now), 1fr);
-  grid-auto-rows: calc((100cqi - (var(--cols-now) - 1) * var(--gap)) / var(--cols-now));
+  grid-auto-rows: var(--cell);
   grid-auto-flow: dense;
-  gap: var(--gap);
+  gap: calc(var(--cell) * var(--spacing, 0.1));
 }
 @media (orientation: portrait) {
   .grid {
@@ -318,7 +321,7 @@ textarea.input {
   --c: #1f2937;
   position: relative;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: var(--radius);
+  border-radius: calc(var(--cell, 110px) * 0.18);
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 45%),
     linear-gradient(180deg, color-mix(in srgb, var(--c) 92%, white), color-mix(in srgb, var(--c) 78%, black));
@@ -330,7 +333,7 @@ textarea.input {
   align-items: center;
   justify-content: center;
   gap: 6%;
-  padding: 10px;
+  padding: calc(var(--cell, 110px) * 0.08);
   cursor: pointer;
   overflow: hidden;
   container-type: size;
@@ -458,16 +461,17 @@ textarea.input {
 .tile-drop {
   outline: 2px dashed var(--accent);
   outline-offset: 4px;
-  border-radius: var(--radius);
+  border-radius: calc(var(--cell, 110px) * 0.18);
 }
 
 /* Edit mode: delete (top left) and edit (top right) badges. */
 .corner-btn {
+  --badge: clamp(16px, calc(var(--cell, 110px) * 0.26), 26px);
   position: absolute;
-  top: -8px;
+  top: calc(var(--badge) * -0.3);
   z-index: 2;
-  width: 26px;
-  height: 26px;
+  width: var(--badge);
+  height: var(--badge);
   padding: 0;
   border-radius: 50%;
   border: 2px solid var(--bg);
@@ -491,19 +495,23 @@ textarea.input {
   transform: scale(0.9);
 }
 /* Slightly inside the tile edges, so badges of neighbouring tiles don't touch. */
+.corner-btn svg {
+  width: 55%;
+  height: 55%;
+}
 .corner-delete {
-  left: -4px;
+  left: calc(var(--badge) * -0.15);
   background: #4b5563;
 }
 .corner-edit {
-  right: -4px;
+  right: calc(var(--badge) * -0.15);
   background: var(--accent);
 }
 .tile-add {
   background: transparent;
   border: 2px dashed rgba(255, 255, 255, 0.18);
   box-shadow: none;
-  font-size: 2.2rem;
+  font-size: calc(var(--cell, 110px) * 0.3);
   color: var(--muted);
 }
 
@@ -798,9 +806,9 @@ textarea.input {
   background: var(--bg-2);
 }
 .preview-grid {
+  --cell: 125px;
   width: 260px;
-  --gap: 10px;
-  grid-auto-rows: 125px;
+  gap: 10px;
 }
 .preview-grid .tile {
   cursor: default;
@@ -927,6 +935,24 @@ textarea.input {
   place-items: center;
 }
 
+/* Page brightness: a black layer over the deck, below sheets and menus. */
+.dimmer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: black;
+  pointer-events: none;
+}
+
+/* Space below the last element of sheets without a footer (home indicator on iPhone). */
+.sheet-body:last-child {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+.field-group {
+  display: grid;
+  gap: 6px;
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -947,9 +973,6 @@ textarea.input {
 }
 
 @media (max-width: 700px) {
-  :root {
-    --gap: 10px;
-  }
   /* Narrow sheets: secondary footer buttons become icon-only so Save stays on screen. */
   .sheet-foot .btn-text {
     display: none;
@@ -961,9 +984,6 @@ textarea.input {
 
 /* Phones in landscape: little height, so slimmer bars and a smaller editor preview. */
 @media (max-height: 500px) {
-  :root {
-    --gap: 10px;
-  }
   .bottombar {
     height: 40px;
   }
@@ -991,7 +1011,7 @@ textarea.input {
     top: 0;
   }
   .preview-grid {
+    --cell: 88px;
     width: 180px;
-    grid-auto-rows: 88px;
   }
 }
