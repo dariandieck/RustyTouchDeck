@@ -61,3 +61,16 @@ export const PencilIcon = ({ size = 22 }: { size?: number }) => (
     <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-4-4L4 16v4z" />
   </svg>
 );
+
+export const PlusIcon = () => (
+  <svg {...base}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const SettingsIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+  </svg>
+);

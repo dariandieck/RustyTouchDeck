@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { api } from '../api';
-import { COLORS } from '../layout';
+import { ACTIVE_COLORS, COLORS } from '../layout';
 import type { Action, Catalog, Page, RgbEffect, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
 import { Sheet } from './Sheet';
@@ -158,27 +158,22 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       )}
 
       <label className="field">
-        <span>Label</span>
+        <span>Name</span>
         <input className="input" value={draft.label} onChange={(e) => set({ label: e.target.value })} />
       </label>
 
       <IconEditor tile={draft} set={set} />
 
-      <div className="field">
-        <span>Color</span>
-        <div className="swatches">
-          {COLORS.map((c) => (
-            <button
-              key={c}
-              className={draft.color === c ? 'on' : ''}
-              style={{ background: c }}
-              onClick={() => set({ color: c })}
-              aria-label={c}
-            />
-          ))}
-          <input type="color" value={draft.color} onChange={(e) => set({ color: e.target.value })} aria-label="Custom color" />
-        </div>
-      </div>
+      <ColorField label="Color" colors={COLORS} value={draft.color} onChange={(color) => set({ color })} />
+
+      {def?.active && (
+        <ColorField
+          label="Border when active"
+          colors={ACTIVE_COLORS}
+          value={draft.activeColor ?? ACTIVE_COLORS[0]}
+          onChange={(activeColor) => set({ activeColor })}
+        />
+      )}
 
       <div className="field">
         <span>Size</span>
@@ -368,5 +363,19 @@ function JsonInput({ field, value, onChange }: { field: Field; value: unknown; o
       <textarea className="input mono" rows={6} value={text} onChange={(e) => commit(e.target.value)} />
       {error ? <p className="error">{error}</p> : field.help && <small className="muted">{field.help}</small>}
     </label>
+  );
+}
+
+function ColorField({ label, colors, value, onChange }: { label: string; colors: string[]; value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <div className="swatches">
+        {colors.map((c) => (
+          <button key={c} className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={c} />
+        ))}
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: custom color`} />
+      </div>
+    </div>
   );
 }

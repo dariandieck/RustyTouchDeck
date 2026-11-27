@@ -123,7 +123,7 @@ export function IconEditor({ tile, set }: Props) {
       {tile.kind === 'button' && (
         <div className="field">
           <span className="field-head">
-            Icon position
+            Position in frame
             {adjusted && (
               <button className="link-btn" onClick={() => set({ iconScale: undefined, iconX: undefined, iconY: undefined })}>
                 Reset

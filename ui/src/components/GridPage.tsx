@@ -48,7 +48,7 @@ export function GridPage({ page, editing, audio, onRun, onEditTile, onAddTile, o
     : {
         onPointerDown: (e: React.PointerEvent) => {
           // Holding the volume slider still must not switch modes.
-          if ((e.target as HTMLElement).closest('input') || e.button > 0) return;
+          if ((e.target as HTMLElement).closest('input, .slider-track') || e.button > 0) return;
           cancelPress();
           const timer = window.setTimeout(() => {
             press.current = null;

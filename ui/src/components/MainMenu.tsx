@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { canFullscreen, hardReload, toggleFullscreen } from '../device';
-import { EditIcon, FullscreenIcon, LayoutIcon, LogoutIcon, MenuIcon, ReloadIcon } from './Icons';
+import { FullscreenIcon, LayoutIcon, LogoutIcon, MenuIcon, ReloadIcon } from './Icons';
 
 interface Props {
-  editing: boolean;
-  onEdit: () => void;
   onLayout: () => void;
   onLogout: () => void;
   notify: (text: string, kind?: 'error' | 'info') => void;
 }
 
-/** Burger menu at the top right. */
-export function TopMenu({ editing, onEdit, onLayout, onLogout, notify }: Props) {
+/** Burger menu in the bottom bar (edit mode only); opens upwards. */
+export function MainMenu({ onLayout, onLogout, notify }: Props) {
   const [open, setOpen] = useState(false);
 
   function pick(fn: () => void) {
@@ -28,11 +26,6 @@ export function TopMenu({ editing, onEdit, onLayout, onLogout, notify }: Props) 
         <>
           <div className="menu-backdrop" onClick={() => setOpen(false)} />
           <div className="menu" role="menu">
-            {!editing && (
-              <button role="menuitem" onClick={() => pick(onEdit)}>
-                <EditIcon /> Edit buttons
-              </button>
-            )}
             <button role="menuitem" onClick={() => pick(() => void hardReload())}>
               <ReloadIcon /> Reload UI
             </button>

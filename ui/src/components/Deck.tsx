@@ -7,7 +7,8 @@ import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { LayoutSheet } from './LayoutSheet';
 import { TileEditor } from './TileEditor';
-import { TopMenu } from './TopMenu';
+import { PlusIcon, SettingsIcon } from './Icons';
+import { MainMenu } from './MainMenu';
 
 const PAGE_KEY = 'rtd.page';
 const STATE_POLL_MS = 4000;
@@ -205,6 +206,13 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     setTimeout(() => goTo(j), 50);
   }
 
+  /** In edit mode, a tap on empty space (not on a tile or control) ends it. */
+  function leaveEditOnBackground(e: React.MouseEvent) {
+    if (!editing) return;
+    const target = e.target as Element;
+    if (!target.closest('button, input, select, textarea, a, .tile-wrap, .sheet-backdrop, .menu-wrap')) setEditing(false);
+  }
+
   async function logout() {
     if (!confirm('Sign out on this device?')) return;
     await api.logout().catch(() => {});
@@ -215,33 +223,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const current = layout.pages[Math.min(pageIdx, layout.pages.length - 1)];
 
   return (
-    <div className={`deck${editing ? ' editing' : ''}`}>
-      <header className="topbar">
-        {editing && current && (
-          <>
-            <button className="btn small" onClick={() => setPageEdit(current)}>
-              ⚙ {current.name}
-            </button>
-            <button className="btn small" onClick={addPage}>
-              ＋ Page
-            </button>
-          </>
-        )}
-        <span className="spacer" />
-        {editing && (
-          <button className="btn small primary" onClick={() => setEditing(false)}>
-            Done
-          </button>
-        )}
-        <TopMenu
-          editing={editing}
-          onEdit={startEditing}
-          onLayout={() => setLayoutOpen(true)}
-          onLogout={logout}
-          notify={notify}
-        />
-      </header>
-
+    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground}>
       <main className="pages" ref={pagesRef} onScroll={onScroll}>
         {layout.pages.map((page, i) => (
           <section className="page" key={page.id}>
@@ -264,11 +246,36 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         ))}
       </main>
 
-      <nav className="dots">
-        {layout.pages.map((p, i) => (
-          <button key={p.id} className={`dot${i === pageIdx ? ' active' : ''}`} onClick={() => goTo(i)} aria-label={p.name} />
-        ))}
-      </nav>
+      {/* Fixed height in both modes, so entering edit mode doesn't move the tiles. */}
+      <footer className="bottombar">
+        <div className="bar-side">
+          {editing && current && (
+            <>
+              <button className="icon-btn" onClick={() => setPageEdit(current)} aria-label={`Edit page ${current.name}`}>
+                <SettingsIcon />
+              </button>
+              <button className="icon-btn" onClick={addPage} aria-label="Add page">
+                <PlusIcon />
+              </button>
+            </>
+          )}
+        </div>
+        <nav className="dots">
+          {layout.pages.map((p, i) => (
+            <button key={p.id} className={`dot${i === pageIdx ? ' active' : ''}`} onClick={() => goTo(i)} aria-label={p.name} />
+          ))}
+        </nav>
+        <div className="bar-side right">
+          {editing && (
+            <>
+              <button className="btn small primary" onClick={() => setEditing(false)}>
+                Done
+              </button>
+              <MainMenu onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
+            </>
+          )}
+        </div>
+      </footer>
 
       {tileEdit && (
         <TileEditor

@@ -21,6 +21,8 @@ export interface Tile {
   iconX?: number;
   iconY?: number;
   color: string;
+  /** Border color while a toggle is active (e.g. muted). Missing = accent color. */
+  activeColor?: string;
   w: Span;
   h: Span;
   action?: Action;

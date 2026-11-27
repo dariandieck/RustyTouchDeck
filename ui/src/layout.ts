@@ -21,6 +21,9 @@ export const COLORS = [
   '#0f172a',
 ];
 
+/** Border colors for active toggles; the first one is the default (accent). */
+export const ACTIVE_COLORS = ['#1a9fff', '#ef4444', '#f97316', '#eab308', '#22c55e', '#a855f7', '#ec4899', '#ffffff'];
+
 export const EMOJIS = [
   '🔊', '🔉', '🔇', '🎤', '🎧', '🔈', '⏯️', '⏭️', '⏮️', '⏹️', '🎵', '🎶',
   '🚀', '🎮', '💬', '🌐', '📁', '📝', '📊', '⚙️', '🖥️', '💻', '🔒', '💾',
