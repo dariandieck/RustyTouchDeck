@@ -97,17 +97,12 @@ export function IconEditor({ tile, set }: Props) {
             />
             {error ? (
               <p className="error">{error}</p>
-            ) : (
-              <small className="muted">
-                {tile.image ? 'Image is stored on the PC.' : 'Without an image, a placeholder with the initials of the label is shown.'}
-              </small>
-            )}
+            ) : null}
           </>
         ) : (
           <>
             <div className="row">
               <input className="input icon-input" value={tile.icon} onChange={(e) => set({ icon: e.target.value })} />
-              <span className="muted small">Emoji or short text</span>
             </div>
             <div className="emoji-grid">
               {EMOJIS.map((e) => (
@@ -140,8 +135,8 @@ export function IconEditor({ tile, set }: Props) {
               format={(v) => `${v.toFixed(2)}×`}
               onChange={(v) => set({ iconScale: v })}
             />
-            <RangeField label="Offset X" min={-50} max={50} value={tile.iconX ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconX: v })} />
-            <RangeField label="Offset Y" min={-50} max={50} value={tile.iconY ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconY: v })} />
+            <RangeField label="Offset X" min={-100} max={100} value={tile.iconX ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconX: v })} />
+            <RangeField label="Offset Y" min={-100} max={100} value={tile.iconY ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconY: v })} />
           </div>
         </div>
       )}

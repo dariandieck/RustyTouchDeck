@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { haptic } from '../haptic';
 import { portraitColumns } from '../layout';
 import type { Action, AudioState, Page, Tile } from '../types';
 import { TileView } from './TileView';
@@ -9,77 +10,131 @@ interface Drag {
   y0: number;
   dx: number;
   dy: number;
-  moved: boolean;
+  lifted: boolean;
   over: string | null;
 }
 
-const DRAG_THRESHOLD_PX = 10;
-const LONG_PRESS_MS = 500;
-/** The click that ends a long press must not also trigger the button. */
-const SWALLOW_CLICK_MS = 800;
+const MOVE_TOLERANCE_PX = 8;
+/** Edit mode: a tile is lifted only after resting this long; quicker moves are page swipes. */
+const LIFT_MS = 300;
 
 interface Props {
   page: Page;
   editing: boolean;
   audio: AudioState | null;
+  /** Gap as fraction of the tile size (Layout.spacing / 100). */
+  spacing: number;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
   onEditTile: (tile: Tile) => void;
   onAddTile: () => void;
   onMoveTile: (fromId: string, toId: string) => void;
   onDeleteTile: (tile: Tile) => void;
-  /** Long press anywhere on the page enters edit mode. */
-  onLongPress: () => void;
 }
 
-/** Tile grid of a page. Long press = edit mode. In edit mode: tap = editor, drag = reorder. */
-export function GridPage({ page, editing, audio, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile, onLongPress }: Props) {
+/**
+ * Same placement as CSS grid with `grid-auto-flow: dense`, limited to `rows`:
+ * returns the tiles that fit and whether a free cell is left for the add button.
+ */
+function pack(tiles: Tile[], cols: number, rows: number) {
+  const used = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
+  const fits = (r: number, c: number, w: number, h: number) => {
+    if (r + h > rows || c + w > cols) return false;
+    for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (used[y][x]) return false;
+    return true;
+  };
+  const visible: Tile[] = [];
+  for (const tile of tiles) {
+    const w = Math.min(tile.w, cols);
+    const h = Math.min(tile.h, rows);
+    let placed = false;
+    for (let r = 0; r < rows && !placed; r++) {
+      for (let c = 0; c < cols && !placed; c++) {
+        if (!fits(r, c, w, h)) continue;
+        for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) used[y][x] = true;
+        placed = true;
+      }
+    }
+    if (placed) visible.push(tile);
+  }
+  return { visible, hasRoom: used.some((row) => row.includes(false)) };
+}
+
+/** Rows that fit into the page height: the page never scrolls. */
+function useGridSize(page: Page, spacing: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ cols: page.columns, rows: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const portrait = window.matchMedia('(orientation: portrait)').matches;
+      const cols = portrait ? portraitColumns(page) : page.columns;
+      const { width, height } = el.getBoundingClientRect();
+      if (width === 0) return;
+      // Same formula as --cell in styles.css.
+      const cell = width / (cols + (cols - 1) * spacing);
+      const gap = cell * spacing;
+      setSize({ cols, rows: Math.max(1, Math.floor((height + gap + 0.5) / (cell + gap))) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [page, spacing]);
+  return { ref, ...size };
+}
+
+/** Tile grid of a page. In edit mode: tap = editor, rest briefly then drag = reorder. */
+export function GridPage({ page, editing, audio, spacing, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
-  const longPressAt = useRef(0);
+  const liftTimer = useRef(0);
+  const grid = useGridSize(page, spacing);
+  const { visible, hasRoom } = useMemo(
+    () => (grid.rows ? pack(page.tiles, grid.cols, grid.rows) : { visible: [], hasRoom: false }),
+    [page.tiles, grid.cols, grid.rows],
+  );
+  const hidden = page.tiles.length - visible.length;
 
-  const cancelPress = () => {
-    if (press.current) window.clearTimeout(press.current.timer);
-    press.current = null;
+  const endDrag = () => {
+    window.clearTimeout(liftTimer.current);
+    dragRef.current = null;
+    setDrag(null);
   };
-
-  const longPressHandlers = editing
-    ? {}
-    : {
-        onPointerDown: (e: React.PointerEvent) => {
-          // Holding the volume slider still must not switch modes.
-          if ((e.target as HTMLElement).closest('input, .slider-track') || e.button > 0) return;
-          cancelPress();
-          const timer = window.setTimeout(() => {
-            press.current = null;
-            longPressAt.current = Date.now();
-            navigator.vibrate?.(15);
-            onLongPress();
-          }, LONG_PRESS_MS);
-          press.current = { x: e.clientX, y: e.clientY, timer };
-        },
-        onPointerMove: (e: React.PointerEvent) => {
-          const p = press.current;
-          if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_THRESHOLD_PX) cancelPress();
-        },
-        onPointerUp: cancelPress,
-        onPointerCancel: cancelPress,
-        onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-      };
 
   const dragHandlers = (tile: Tile) =>
     editing
       ? {
           onPointerDown: (e: React.PointerEvent) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            dragRef.current = { id: tile.id, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, over: null };
+            if (e.button > 0) return;
+            const el = e.currentTarget;
+            const id = e.pointerId;
+            dragRef.current = { id: tile.id, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, lifted: false, over: null };
+            liftTimer.current = window.setTimeout(() => {
+              const d = dragRef.current;
+              if (!d) return;
+              try {
+                el.setPointerCapture(id);
+              } catch {
+                /* pointer already gone */
+              }
+              haptic();
+              dragRef.current = { ...d, lifted: true };
+              setDrag(dragRef.current);
+            }, LIFT_MS);
           },
           onPointerMove: (e: React.PointerEvent) => {
             const d = dragRef.current;
             if (!d) return;
             const dx = e.clientX - d.x0;
             const dy = e.clientY - d.y0;
-            if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+            if (!d.lifted) {
+              // Moved before the tile was lifted: it's a page swipe, not a drag.
+              if (Math.hypot(dx, dy) > MOVE_TOLERANCE_PX) endDrag();
+              return;
+            }
+            // A lifted tile owns the gesture; the pager must not swipe.
+            e.stopPropagation();
             // The dragged tile itself is under the finger, so check all layers.
             const over =
               document
@@ -87,60 +142,49 @@ export function GridPage({ page, editing, audio, onRun, onEditTile, onAddTile, o
                 .map((el) => el.closest('[data-tile-id]'))
                 .find((el) => el && el.getAttribute('data-tile-id') !== d.id)
                 ?.getAttribute('data-tile-id') ?? null;
-            dragRef.current = { ...d, dx, dy, moved: true, over };
+            dragRef.current = { ...d, dx, dy, over };
             setDrag(dragRef.current);
           },
           onPointerUp: () => {
             const d = dragRef.current;
-            dragRef.current = null;
-            setDrag(null);
+            endDrag();
             if (!d) return;
-            if (!d.moved) onEditTile(tile);
+            if (!d.lifted) onEditTile(tile);
             else if (d.over) onMoveTile(d.id, d.over);
           },
-          onPointerCancel: () => {
-            dragRef.current = null;
-            setDrag(null);
-          },
+          onPointerCancel: endDrag,
         }
       : {};
 
   return (
-    <div
-      className="grid-wrap"
-      {...longPressHandlers}
-      onClickCapture={(e) => {
-        if (Date.now() - longPressAt.current < SWALLOW_CLICK_MS) {
-          longPressAt.current = 0;
-          e.stopPropagation();
-          e.preventDefault();
-        }
-      }}
-    >
+    <div className="grid-wrap" ref={grid.ref}>
       <div className="grid" style={{ '--cols': page.columns, '--cols-portrait': portraitColumns(page) } as React.CSSProperties}>
-        {page.tiles.map((tile) => (
+        {visible.map((tile) => (
           <TileView
             key={tile.id}
             tile={tile}
             editing={editing}
             audio={audio}
             onRun={onRun}
-            dragOffset={drag?.id === tile.id ? { x: drag.dx, y: drag.dy } : null}
+            dragOffset={drag?.id === tile.id && drag.lifted ? { x: drag.dx, y: drag.dy } : null}
             isDropTarget={drag?.over === tile.id}
             handlers={dragHandlers(tile)}
             onEdit={() => onEditTile(tile)}
             onDelete={() => onDeleteTile(tile)}
           />
         ))}
-        {editing && (
+        {editing && hasRoom && (
           <button className="tile tile-add" onClick={onAddTile} aria-label="Add tile">
             ＋
           </button>
         )}
       </div>
-      {!editing && page.tiles.length === 0 && (
-        <p className="empty-hint muted">Empty page. Press and hold to add buttons.</p>
+      {editing && hidden > 0 && (
+        <p className="grid-notice">
+          {hidden} {hidden === 1 ? 'button doesn’t' : 'buttons don’t'} fit in this orientation
+        </p>
       )}
+      {!editing && page.tiles.length === 0 && <p className="empty-hint muted">Empty page.</p>}
     </div>
   );
 }

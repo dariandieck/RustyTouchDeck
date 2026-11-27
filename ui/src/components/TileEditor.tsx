@@ -135,7 +135,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
             <span>Action</span>
             <select className="input" value={draft.action?.type ?? ''} onChange={(e) => changeType(e.target.value)}>
               <option value="" disabled>
-                Please choose …
+                Select ...
               </option>
               {GROUPS.map((g) => (
                 <optgroup key={g} label={g}>
@@ -217,7 +217,7 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
           <span>{field.label}</span>
           <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
             <option value="" disabled>
-              {catalog?.actions.length ? 'Please choose …' : 'No actions in config.toml'}
+              {catalog?.actions.length ? 'Select ...' : 'No actions in config.toml'}
             </option>
             {catalog?.actions.map((a) => (
               <option key={a.id} value={a.id}>
@@ -235,7 +235,7 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
           <span>{field.label}</span>
           <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
             <option value="" disabled>
-              Please choose …
+              Select ...
             </option>
             {catalog?.outputs.map((d) => (
               <option key={d.id} value={d.name}>

@@ -120,7 +120,7 @@ export const ACTIONS: ActionDef[] = [
     group: 'Audio',
     label: 'Cycle output device',
     icon: '🔁',
-    fields: [{ key: 'devices', label: 'Between these devices (empty = all)', type: 'outputs', default: [] }],
+    fields: [{ key: 'devices', label: 'Between these devices', type: 'outputs', default: [] }],
   },
 
   {

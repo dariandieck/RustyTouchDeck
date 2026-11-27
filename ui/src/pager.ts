@@ -11,7 +11,7 @@ const VELOCITY_WINDOW_MS = 100;
 /** Resistance when pulling past the first/last page. */
 const EDGE_RESISTANCE = 0.3;
 /** Elements that handle horizontal drags themselves. */
-const IGNORE = 'input, textarea, select, .wiggle, .grab-range';
+const IGNORE = 'input, textarea, select, .grab-range';
 
 interface Gesture {
   id: number;

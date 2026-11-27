@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { haptic } from '../haptic';
 import { usePager } from '../pager';
 import { DEFAULT_EDGE, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
 import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
@@ -13,6 +14,8 @@ import { PageIcon } from './Icons';
 import { MainMenu } from './MainMenu';
 
 const PAGE_KEY = 'rtd.page';
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
 const SAVE_DELAY_MS = 400;
 
@@ -138,7 +141,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
 
   const run = useCallback(
     async (action: Action, silent = false): Promise<boolean> => {
-      if (!silent) navigator.vibrate?.(8);
+      if (!silent) haptic(8);
       try {
         const res = await api.action(action);
         if (res.state) setAudio(res.state);
@@ -237,6 +240,46 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     setTimeout(() => goTo(j), 50);
   }
 
+  // --- Long press anywhere (tiles, background, edges, page dots) enters edit mode -------
+  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const longPressAt = useRef(0);
+  const cancelPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  };
+  const longPress = editing
+    ? {}
+    : {
+        onPointerDown: (e: React.PointerEvent) => {
+          // Not on controls that use holding themselves (sliders, text fields, menus).
+          if (e.button > 0 || (e.target as Element).closest(LONG_PRESS_IGNORE)) return;
+          cancelPress();
+          const timer = window.setTimeout(() => {
+            press.current = null;
+            longPressAt.current = Date.now();
+            haptic(15);
+            startEditing();
+          }, LONG_PRESS_MS);
+          press.current = { x: e.clientX, y: e.clientY, timer };
+        },
+        onPointerMove: (e: React.PointerEvent) => {
+          const p = press.current;
+          if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress();
+        },
+        onPointerUp: cancelPress,
+        onPointerCancel: cancelPress,
+        onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+      };
+  // Always attached (edit mode is already on when it fires): the click that ends a long
+  // press must neither press the button underneath nor end edit mode again.
+  const swallowLongPressClick = (e: React.MouseEvent) => {
+    if (Date.now() - longPressAt.current < 800) {
+      longPressAt.current = 0;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+
   /** In edit mode, a tap on empty space (not on a tile or control) ends it. */
   function leaveEditOnBackground(e: React.MouseEvent) {
     if (!editing) return;
@@ -254,7 +297,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const current = layout.pages[Math.min(pageIdx, layout.pages.length - 1)];
 
   return (
-    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
+    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} onClickCapture={swallowLongPressClick} {...longPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
       <main className="pages" {...pager.handlers}>
         <div className="pages-track" ref={pager.trackRef}>
         {layout.pages.map((page, i) => (
@@ -266,11 +309,11 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
                 page={page}
                 editing={editing}
                 audio={audio}
+                spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
                 onRun={run}
                 onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
                 onAddTile={() => setTileEdit({ pageId: page.id, tile: makeTile(undefined), isNew: true })}
                 onDeleteTile={(tile) => confirm(`Delete “${tile.label || 'button'}”?`) && deleteTile(page.id, tile.id)}
-                onLongPress={startEditing}
                 onMoveTile={(from, to) => moveTile(page.id, from, to)}
               />
             )}

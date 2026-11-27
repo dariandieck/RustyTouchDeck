@@ -46,7 +46,7 @@ export function LayoutSheet({ layout, onImport, onReset, onClose }: Props) {
         <span>Back up or transfer to another device</span>
         <textarea
           className="input mono"
-          rows={14}
+          rows={20}
           value={json}
           onChange={(e) => {
             setJson(e.target.value);

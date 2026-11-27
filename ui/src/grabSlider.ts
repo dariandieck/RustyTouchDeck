@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { haptic } from './haptic';
 
 /** How long a finger must rest before the slider takes over (swipes pass through). */
 const HOLD_MS = 160;
@@ -57,7 +58,7 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, onChange }:
     } catch {
       /* pointer already gone */
     }
-    navigator.vibrate?.(8);
+    haptic(8);
     setFrom(last.current.x);
   }
 

@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { CloseIcon } from './Icons';
 
 let openSheets = 0;
 
@@ -17,8 +18,8 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <header className="sheet-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ✕
+          <button className="icon-btn sheet-close" onClick={onClose} aria-label="Close">
+            <CloseIcon size={26} />
           </button>
         </header>
         <div className="sheet-body">{children}</div>

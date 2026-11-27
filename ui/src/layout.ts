@@ -24,6 +24,7 @@ export const COLORS = [
   '#0d9488',
   '#475569',
   '#0f172a',
+  '#ffffff',
 ];
 
 /** Border colors for active toggles; the first one is the default (accent). */
