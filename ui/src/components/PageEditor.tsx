@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { portraitColumns } from '../layout';
 import type { Page } from '../types';
+import { RangeField } from './RangeField';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -57,18 +59,16 @@ export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose
       </div>
 
       {draft.kind === 'grid' && (
-        <label className="field">
-          <span>Columns: {draft.columns}</span>
-          <input
-            type="range"
-            className="range"
-            min={3}
+        <>
+          <RangeField label="Columns (landscape)" min={3} max={8} value={draft.columns} onChange={(v) => set({ columns: v })} />
+          <RangeField
+            label="Columns (portrait)"
+            min={2}
             max={8}
-            value={draft.columns}
-            style={{ '--pct': `${((draft.columns - 3) / 5) * 100}%` } as React.CSSProperties}
-            onChange={(e) => set({ columns: Number(e.target.value) })}
+            value={portraitColumns(draft)}
+            onChange={(v) => set({ columnsPortrait: v })}
           />
-        </label>
+        </>
       )}
 
       <div className="field">

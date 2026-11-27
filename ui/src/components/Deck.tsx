@@ -7,6 +7,7 @@ import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { SettingsSheet } from './SettingsSheet';
 import { TileEditor } from './TileEditor';
+import { TopMenu } from './TopMenu';
 
 const PAGE_KEY = 'rtd.page';
 const STATE_POLL_MS = 4000;
@@ -204,11 +205,6 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     setTimeout(() => goTo(j), 50);
   }
 
-  function toggleFullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen?.().catch(() => notify('Fullscreen not available', 'error'));
-  }
-
   async function logout() {
     await api.logout().catch(() => {});
     onLogout();
@@ -242,12 +238,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           <button className={`btn small${editing ? ' primary' : ''}`} onClick={toggleEditing}>
             {editing ? 'Done' : 'Edit'}
           </button>
-          <button className="icon-btn" onClick={toggleFullscreen} aria-label="Fullscreen">
-            ⛶
-          </button>
-          <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Settings">
-            ⋯
-          </button>
+          <TopMenu onSettings={() => setSettingsOpen(true)} notify={notify} />
         </div>
       </header>
 

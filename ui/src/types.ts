@@ -4,12 +4,22 @@ export type Action = { type: string; [key: string]: unknown };
 export type TileKind = 'button' | 'slider';
 export type SliderBinding = 'volume';
 export type Span = 1 | 2;
+/** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
+export type IconMode = 'image' | 'emoji';
 
 export interface Tile {
   id: string;
   kind: TileKind;
   label: string;
+  /** Emoji or short text, shown in emoji mode (and on sliders). */
   icon: string;
+  iconMode?: IconMode;
+  /** Server path of an uploaded image (`/api/images/<name>`). */
+  image?: string;
+  /** Fine-tuning of the picture: scale factor and offset in % of the icon box. */
+  iconScale?: number;
+  iconX?: number;
+  iconY?: number;
   color: string;
   w: Span;
   h: Span;
@@ -23,7 +33,10 @@ export interface Page {
   id: string;
   name: string;
   kind: PageKind;
+  /** Columns in landscape orientation. */
   columns: number;
+  /** Columns in portrait orientation. Missing = derived from `columns`. */
+  columnsPortrait?: number;
   tiles: Tile[];
 }
 

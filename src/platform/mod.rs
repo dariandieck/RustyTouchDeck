@@ -4,13 +4,15 @@ pub mod autostart;
 mod icon;
 pub mod window;
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::net::UdpSocket;
+use std::path::Path;
 
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MessageBoxW};
-use windows::core::{HSTRING, w};
+use windows::core::HSTRING;
 
 /// Call once per thread before using audio functions.
 pub fn com_init() {
@@ -19,10 +21,14 @@ pub fn com_init() {
     }
 }
 
-/// Returns `None` if an instance is already running. The handle must live until exit.
-pub fn single_instance() -> Option<HANDLE> {
+/// Returns `None` if an instance with the same data folder is already running. The handle must
+/// live until exit. Per folder, so a test instance (`RTD_DATA_DIR`) can run alongside.
+pub fn single_instance(data_dir: &Path) -> Option<HANDLE> {
+    let mut h = DefaultHasher::new();
+    data_dir.to_string_lossy().to_lowercase().hash(&mut h);
+    let name = HSTRING::from(format!("Local\\RustyTouchDeck-{:016x}", h.finish()));
     unsafe {
-        let handle = CreateMutexW(None, true, w!("Local\\RustyTouchDeck")).ok()?;
+        let handle = CreateMutexW(None, true, &name).ok()?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return None;
         }

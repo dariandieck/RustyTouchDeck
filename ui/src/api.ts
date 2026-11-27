@@ -47,5 +47,17 @@ export const api = {
   clipboard: () => request<string[]>('GET', '/api/clipboard'),
   clearClipboard: () => request<{ ok: true }>('DELETE', '/api/clipboard', {}),
 
+  uploadImage: (data: string) => request<{ ok: true; url: string }>('POST', '/api/images', { data }),
+  /** The server downloads web images for us (CORS prevents the browser from reading them). */
+  fetchImage: async (url: string): Promise<Blob> => {
+    const res = await fetch(`/api/image-fetch?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) onUnauthorized?.();
+      throw new ApiError(data?.error ?? res.statusText, res.status);
+    }
+    return res.blob();
+  },
+
   rgbEffects: (refresh = false) => request<RgbEffect[]>('GET', `/api/rgb/effects${refresh ? '?refresh=1' : ''}`),
 };

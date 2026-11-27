@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { api } from '../api';
-import { COLORS, EMOJIS } from '../layout';
+import { COLORS } from '../layout';
 import type { Action, Catalog, Page, RgbEffect, Span, Tile } from '../types';
+import { IconEditor } from './IconEditor';
 import { Sheet } from './Sheet';
 import { TileView } from './TileView';
 
@@ -96,7 +97,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     >
       <div className="editor-preview">
         <div className="grid preview-grid" style={{ '--cols': 2 } as React.CSSProperties}>
-          <TileView tile={draft} columns={2} editing={false} audio={null} onRun={async () => true} />
+          <TileView tile={draft} editing={false} audio={null} onRun={async () => true} />
         </div>
       </div>
 
@@ -161,20 +162,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
         <input className="input" value={draft.label} onChange={(e) => set({ label: e.target.value })} />
       </label>
 
-      <div className="field">
-        <span>Icon</span>
-        <div className="row">
-          <input className="input icon-input" value={draft.icon} onChange={(e) => set({ icon: e.target.value })} />
-          <span className="muted small">Emoji or short text</span>
-        </div>
-        <div className="emoji-grid">
-          {EMOJIS.map((e) => (
-            <button key={e} className={draft.icon === e ? 'on' : ''} onClick={() => set({ icon: e })}>
-              {e}
-            </button>
-          ))}
-        </div>
-      </div>
+      <IconEditor tile={draft} set={set} />
 
       <div className="field">
         <span>Color</span>

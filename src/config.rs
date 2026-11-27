@@ -20,6 +20,7 @@ pub struct Paths {
     pub config: PathBuf,
     pub layout: PathBuf,
     pub sessions: PathBuf,
+    pub images: PathBuf,
     pub log: PathBuf,
 }
 
@@ -29,12 +30,14 @@ impl Paths {
             Some(dir) => PathBuf::from(dir),
             None => PathBuf::from(std::env::var_os("APPDATA").context("APPDATA not set")?).join(APP_NAME),
         };
-        std::fs::create_dir_all(&data_dir)
+        let images = data_dir.join("images");
+        std::fs::create_dir_all(&images)
             .with_context(|| format!("Cannot create data folder {}", data_dir.display()))?;
         Ok(Self {
             config: data_dir.join("config.toml"),
             layout: data_dir.join("layout.json"),
             sessions: data_dir.join("sessions.json"),
+            images,
             log: data_dir.join("rustytouchdeck.log"),
             data_dir,
         })

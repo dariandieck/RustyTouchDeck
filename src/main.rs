@@ -21,12 +21,12 @@ fn main() {
 }
 
 fn run() -> Result<()> {
-    let Some(_instance) = platform::single_instance() else {
+    let paths = config::Paths::resolve()?;
+    let Some(_instance) = platform::single_instance(&paths.data_dir) else {
         // Already running: do nothing (e.g. autostart + manual start).
         return Ok(());
     };
 
-    let paths = config::Paths::resolve()?;
     log::init(paths.log.clone());
     let first_run_password = config::ensure_default(&paths.config)?;
 

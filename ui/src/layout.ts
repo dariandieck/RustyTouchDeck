@@ -92,3 +92,8 @@ export function isLayout(value: unknown): value is Layout {
   const v = value as Layout;
   return !!v && Array.isArray(v.pages) && v.pages.length > 0 && v.pages.every((p) => typeof p.id === 'string' && Array.isArray(p.tiles));
 }
+
+/** Portrait screens are narrower, so fewer columns keep the tiles usable. */
+export function portraitColumns(page: Page): number {
+  return page.columnsPortrait ?? Math.max(2, Math.round(page.columns * 0.6));
+}

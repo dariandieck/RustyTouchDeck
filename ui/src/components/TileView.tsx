@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { actionDef } from '../actions';
 import type { Action, AudioState, Tile } from '../types';
+import { TileIcon } from './TileIcon';
 
 interface Props {
   tile: Tile;
-  columns: number;
   editing: boolean;
   audio: AudioState | null;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
@@ -15,12 +15,12 @@ interface Props {
 
 const VOLUME_BADGE = new Set(['audio.volume_up', 'audio.volume_down', 'audio.mute_toggle']);
 
-export function TileView({ tile, columns, editing, audio, onRun, dragOffset, isDropTarget, handlers = {} }: Props) {
+export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget, handlers = {} }: Props) {
   const [flash, setFlash] = useState<'ok' | 'err' | null>(null);
 
   const style = {
     '--c': tile.color,
-    gridColumn: `span ${Math.min(tile.w, columns)}`,
+    gridColumn: `span ${tile.w}`,
     gridRow: `span ${tile.h}`,
     transform: dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px) scale(1.05)` : undefined,
     zIndex: dragOffset ? 10 : undefined,
@@ -28,6 +28,7 @@ export function TileView({ tile, columns, editing, audio, onRun, dragOffset, isD
 
   const classes = [
     'tile',
+    tile.label ? '' : 'tile-nolabel',
     tile.w === 2 || tile.h === 2 ? 'tile-big' : '',
     editing ? 'tile-editing' : '',
     dragOffset ? 'tile-dragging' : '',
@@ -55,7 +56,7 @@ export function TileView({ tile, columns, editing, audio, onRun, dragOffset, isD
   return (
     <button className={`${classes}${active ? ' tile-active' : ''}`} style={style} data-tile-id={tile.id} onClick={press} {...handlers}>
       {badge && <span className="tile-badge">{badge}</span>}
-      <span className="tile-icon">{tile.icon}</span>
+      <TileIcon tile={tile} fallbackLabel={def?.label} />
       {tile.label && <span className="tile-label">{tile.label}</span>}
       {editing && <span className="tile-edit-mark">✎</span>}
     </button>

@@ -252,11 +252,17 @@ textarea.input {
   container-type: inline-size;
 }
 .grid {
+  --cols-now: var(--cols);
   display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
-  grid-auto-rows: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  grid-template-columns: repeat(var(--cols-now), 1fr);
+  grid-auto-rows: calc((100cqi - (var(--cols-now) - 1) * var(--gap)) / var(--cols-now));
   grid-auto-flow: dense;
   gap: var(--gap);
+}
+@media (orientation: portrait) {
+  .grid {
+    --cols-now: var(--cols-portrait, var(--cols));
+  }
 }
 .empty-hint {
   text-align: center;
@@ -294,13 +300,51 @@ textarea.input {
   transform: scale(0.94);
   filter: brightness(1.15);
 }
+/* Square icon box; image, placeholder and emoji all fill it, so they look equally large. */
 .tile-icon {
-  font-size: min(42cqh, 42cqw);
-  line-height: 1;
+  --size: min(50cqh, 50cqw);
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  container-type: size;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
 .tile-big .tile-icon {
-  font-size: min(36cqh, 30cqw);
+  --size: min(48cqh, 40cqw);
+}
+.tile-nolabel .tile-icon {
+  --size: min(66cqh, 66cqw);
+}
+.tile-icon-inner {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.icon-emoji {
+  font-size: 84cqh;
+  line-height: 1;
+}
+.icon-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 24%;
+  font-size: 40cqh;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: white;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 .tile-label {
   font-size: clamp(0.7rem, 11cqmin, 1.05rem);
@@ -429,6 +473,16 @@ textarea.input {
   touch-action: pan-y;
   margin: 0;
 }
+.range.thin {
+  height: 28px;
+  border-radius: 10px;
+}
+.range.thin::-webkit-slider-thumb {
+  height: 28px;
+}
+.range.thin::-moz-range-thumb {
+  height: 28px;
+}
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 10px;
@@ -512,7 +566,7 @@ textarea.input {
 }
 .sheet {
   width: min(720px, 100%);
-  max-height: 92%;
+  max-height: calc(100% - env(safe-area-inset-top) - 12px);
   background: var(--bg-2);
   border: 1px solid var(--border);
   border-bottom: none;
@@ -556,6 +610,40 @@ textarea.input {
   display: grid;
   gap: 8px;
 }
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.field-head b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.adjust {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface);
+  border-radius: 12px;
+}
+.adjust .field > span {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.link-btn {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.row.nowrap {
+  flex-wrap: nowrap;
+}
 .field > span {
   font-size: 0.85rem;
   font-weight: 600;
@@ -587,9 +675,15 @@ textarea.input {
   color: var(--text);
 }
 
+/* Stays visible while scrolling, so scale/offset changes are seen live. */
 .editor-preview {
   display: flex;
   justify-content: center;
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--bg-2);
 }
 .preview-grid {
   width: 260px;
@@ -664,6 +758,60 @@ textarea.input {
   accent-color: var(--accent);
 }
 
+/* --- Burger menu ----------------------------------------------------------------- */
+.menu-wrap {
+  position: relative;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 41;
+  min-width: 210px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 6px;
+  display: grid;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  animation: menu-in 0.14s ease-out;
+  transform-origin: top right;
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.menu button:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+.menu svg {
+  flex: none;
+  opacity: 0.85;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -683,17 +831,67 @@ textarea.input {
   color: #fecaca;
 }
 
+/* Phones in portrait: page dots move into their own row below the title. */
 @media (max-width: 700px) {
   :root {
     --gap: 10px;
   }
   .topbar {
+    height: auto;
     grid-template-columns: 1fr auto;
+    grid-template-areas: 'title actions' 'dots dots';
+    padding: 8px 12px 4px;
+    row-gap: 6px;
+  }
+  .topbar-title {
+    grid-area: title;
+  }
+  .topbar-actions {
+    grid-area: actions;
   }
   .dots {
-    display: none;
+    grid-area: dots;
+    justify-content: center;
   }
   .page {
-    padding: 4px 12px 16px;
+    padding: 6px 12px 16px;
+  }
+}
+
+/* Phones in landscape: little height, so a slimmer top bar and a smaller editor preview. */
+@media (max-height: 500px) {
+  :root {
+    --topbar: 50px;
+    --gap: 10px;
+  }
+  .page {
+    padding: 2px 16px 12px;
+  }
+  .sheet-head {
+    padding: 10px 20px 4px;
+  }
+  .sheet-foot {
+    padding-top: 10px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  /* Landscape phone: preview in its own column next to the form. */
+  /* row-gap 0: the preview spans many implicit rows, real gaps would add empty space */
+  .sheet-body:has(.editor-preview) {
+    grid-template-columns: 190px 1fr;
+    align-items: start;
+    row-gap: 0;
+  }
+  .sheet-body:has(.editor-preview) > * {
+    grid-column: 2;
+    margin-bottom: 18px;
+  }
+  .sheet-body > .editor-preview {
+    grid-column: 1;
+    grid-row: 1 / span 30;
+    top: 0;
+  }
+  .preview-grid {
+    width: 180px;
+    grid-auto-rows: 88px;
   }
 }

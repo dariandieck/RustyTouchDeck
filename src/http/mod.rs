@@ -3,6 +3,7 @@
 //! New API route: add it to the `match` in `route`.
 
 pub mod auth;
+mod images;
 mod static_files;
 
 use std::io::Read;
@@ -165,10 +166,13 @@ fn route(req: &mut Request, app: &App) -> Reply {
             };
             // Write to a temp file first, then rename: no half-written layout on crash.
             let tmp = app.paths.layout.with_extension("json.tmp");
-            let result = std::fs::write(&tmp, layout.to_string())
-                .and_then(|_| std::fs::rename(&tmp, &app.paths.layout));
+            let text = layout.to_string();
+            let result = std::fs::write(&tmp, &text).and_then(|_| std::fs::rename(&tmp, &app.paths.layout));
             match result {
-                Ok(()) => Reply::ok(),
+                Ok(()) => {
+                    images::cleanup(&app.paths.images, &text);
+                    Reply::ok()
+                }
                 Err(e) => Reply::error(500, e),
             }
         }
@@ -221,6 +225,37 @@ fn route(req: &mut Request, app: &App) -> Reply {
             Ok(list) => Reply::json(200, json!(list)),
             Err(e) => Reply::error(502, format!("{e:#}")),
         },
+
+        (Method::Post, "/api/images") => {
+            #[derive(Deserialize)]
+            struct Upload {
+                data: String,
+            }
+            let upload: Upload = match read_json(req) {
+                Ok(u) => u,
+                Err(r) => return r,
+            };
+            match images::store(&app.paths.images, &upload.data) {
+                Ok(url) => Reply::json(200, json!({ "ok": true, "url": url })),
+                Err(e) => Reply::error(400, format!("{e:#}")),
+            }
+        }
+        (Method::Get, "/api/image-fetch") => {
+            let Some(url) = images::query_param(query, "url") else {
+                return Reply::error(400, "Parameter 'url' missing");
+            };
+            match images::download(&app.paths.images, &url) {
+                Ok((bytes, mime)) => Reply::bytes(bytes, mime).header("Cache-Control", "no-store"),
+                Err(e) => Reply::error(502, format!("{e:#}")),
+            }
+        }
+        (Method::Get, p) if p.starts_with(images::URL_PREFIX) => {
+            match images::load(&app.paths.images, &p[images::URL_PREFIX.len()..]) {
+                // Content-hash names never change their content.
+                Some((bytes, mime)) => Reply::bytes(bytes, mime).header("Cache-Control", "private, max-age=31536000, immutable"),
+                None => Reply::error(404, "Image not found"),
+            }
+        }
 
         _ => Reply::error(404, "Unknown route"),
     }

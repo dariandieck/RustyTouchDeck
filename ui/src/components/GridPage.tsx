@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { portraitColumns } from '../layout';
 import type { Action, AudioState, Page, Tile } from '../types';
 import { TileView } from './TileView';
 
@@ -69,12 +70,11 @@ export function GridPage({ page, editing, audio, onRun, onEditTile, onAddTile, o
 
   return (
     <div className="grid-wrap">
-      <div className="grid" style={{ '--cols': page.columns } as React.CSSProperties}>
+      <div className="grid" style={{ '--cols': page.columns, '--cols-portrait': portraitColumns(page) } as React.CSSProperties}>
         {page.tiles.map((tile) => (
           <TileView
             key={tile.id}
             tile={tile}
-            columns={page.columns}
             editing={editing}
             audio={audio}
             onRun={onRun}
