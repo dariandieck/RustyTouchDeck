@@ -84,7 +84,6 @@ fn default_signalrgb_url() -> String {
 #[derive(Debug, Clone, Deserialize)]
 pub struct ActionDef {
     pub name: Option<String>,
-    pub icon: Option<String>,
     #[serde(flatten)]
     pub kind: ActionKind,
 }
@@ -220,44 +219,37 @@ url = "http://127.0.0.1:16038"
 
 [actions.notepad]
 name = "Notepad"
-icon = "📝"
 kind = "program"
 path = 'C:\Windows\System32\notepad.exe'
 
 [actions.explorer]
 name = "Downloads"
-icon = "📁"
 kind = "open"
 target = '%USERPROFILE%\Downloads'
 
 [actions.taskmanager]
 name = "Task Manager"
-icon = "📊"
 kind = "program"
 path = 'C:\Windows\System32\Taskmgr.exe'
 
 # [actions.spotify]
 # name = "Spotify"
-# icon = "🎵"
 # kind = "program"
 # path = 'C:\Users\YOURNAME\AppData\Roaming\Spotify\Spotify.exe'
 
 # [actions.steam_game]
 # name = "Game"
-# icon = "🎮"
 # kind = "open"
 # target = "steam://rungameid/570"
 
 # [actions.lock]
 # name = "Lock"
-# icon = "🔒"
 # kind = "script"
 # shell = "cmd"
 # inline = "rundll32.exe user32.dll,LockWorkStation"
 
 # [actions.backup]
 # name = "Backup"
-# icon = "💾"
 # kind = "script"
 # shell = "powershell"
 # file = 'C:\Scripts\backup.ps1'

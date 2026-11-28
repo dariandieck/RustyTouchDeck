@@ -67,7 +67,6 @@ export interface AudioState {
 export interface CatalogAction {
   id: string;
   name: string;
-  icon: string | null;
   kind: 'program' | 'open' | 'script';
 }
 

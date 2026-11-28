@@ -63,8 +63,8 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     setDraft((d) =>
       autoFill(
         { ...d, action: { ...(d.action as Action), id } },
-        { label: prev?.name ?? def?.label, icon: prev?.icon ?? def?.icon },
-        { label: next?.name, icon: next?.icon },
+        { label: prev?.name ?? def?.label },
+        { label: next?.name },
       ),
     );
   }
@@ -233,7 +233,7 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
             </option>
             {catalog?.actions.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.icon ?? ''} {a.name} ({a.kind})
+                {a.name} ({a.kind})
               </option>
             ))}
           </select>

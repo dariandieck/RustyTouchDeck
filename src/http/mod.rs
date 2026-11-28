@@ -206,7 +206,7 @@ fn route(req: &mut Request, app: &App) -> Reply {
                         crate::config::ActionKind::Open { .. } => "open",
                         crate::config::ActionKind::Script { .. } => "script",
                     };
-                    json!({ "id": id, "name": def.name.as_deref().unwrap_or(id), "icon": def.icon, "kind": kind })
+                    json!({ "id": id, "name": def.name.as_deref().unwrap_or(id), "kind": kind })
                 })
                 .collect();
             Reply::json(200, json!({ "actions": actions, "outputs": audio::outputs().unwrap_or_default() }))
