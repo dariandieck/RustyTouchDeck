@@ -397,6 +397,35 @@ textarea.input {
   line-height: 1;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
+.icon-svg {
+  width: 72%;
+  height: 72%;
+  color: white;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
+}
+/* Text uses a wider frame than the square picture frame. */
+.tile-icon.icon-text-frame {
+  width: 94cqw;
+  height: 80cqh;
+  border-radius: 12%;
+}
+.icon-text {
+  display: block;
+  width: 94%;
+  overflow: hidden;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: white;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.icon-text.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
 .icon-placeholder {
   background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%);
 }
@@ -869,6 +898,19 @@ textarea.input {
   background: var(--surface);
   font-size: 1.35rem;
   cursor: pointer;
+}
+.svg-grid button {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+.svg-grid svg {
+  width: 24px;
+  height: 24px;
+}
+.svg-group {
+  display: grid;
+  gap: 6px;
 }
 .emoji-grid button.on {
   border-color: var(--accent);

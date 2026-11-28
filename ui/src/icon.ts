@@ -53,3 +53,16 @@ export function wiggleStyle(id: string, w: number, h: number): Record<string, st
     '--wy': `${(1 + tileRandom(id, 8) * 0.5).toFixed(2)}px`,
   };
 }
+
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u;
+
+/**
+ * The emoji the user just typed into a field that held `previous`, or null if the input
+ * contains no new emoji (letters, deletions): the field accepts exactly one emoji.
+ */
+export function typedEmoji(input: string, previous: string): string | null {
+  const graphemes = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(input), (s) => s.segment);
+  const old = graphemes.indexOf(previous);
+  if (old >= 0) graphemes.splice(old, 1);
+  return graphemes.find((g) => EMOJI.test(g)) ?? null;
+}

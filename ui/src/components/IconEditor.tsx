@@ -1,16 +1,26 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { normalizeImage } from '../image';
+import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
-import type { Tile } from '../types';
+import { SVG_CATEGORIES, SVG_ICONS } from '../svgIcons';
+import type { IconMode, Tile } from '../types';
 import { RangeField } from './RangeField';
+import { SvgIcon } from './TileIcon';
+
+const MODES: { mode: IconMode; label: string }[] = [
+  { mode: 'image', label: 'Image' },
+  { mode: 'emoji', label: 'Emoji' },
+  { mode: 'svg', label: 'SVG' },
+  { mode: 'text', label: 'Text' },
+];
 
 interface Props {
   tile: Tile;
   set: (patch: Partial<Tile>) => void;
 }
 
-/** Picture of a button: image (or generated placeholder) vs. emoji, plus scale/offset. */
+/** Picture of a button: image (or generated placeholder), emoji, built-in SVG or text, plus scale/offset. */
 export function IconEditor({ tile, set }: Props) {
   const mode = tile.kind === 'slider' ? 'emoji' : (tile.iconMode ?? 'image');
   const [url, setUrl] = useState('');
@@ -41,16 +51,27 @@ export function IconEditor({ tile, set }: Props) {
         <span>Icon</span>
         {tile.kind === 'button' && (
           <div className="segmented">
-            <button className={mode === 'image' ? 'on' : ''} onClick={() => set({ iconMode: 'image' })}>
-              Image
-            </button>
-            <button className={mode === 'emoji' ? 'on' : ''} onClick={() => set({ iconMode: 'emoji' })}>
-              Emoji
-            </button>
+            {MODES.map((m) => (
+              <button key={m.mode} className={mode === m.mode ? 'on' : ''} onClick={() => set({ iconMode: m.mode })}>
+                {m.label}
+              </button>
+            ))}
           </div>
         )}
 
-        {mode === 'image' ? (
+        {mode === 'svg' && <SvgPicker value={tile.svg} onPick={(svg) => set({ svg })} />}
+
+        {mode === 'text' && (
+          <input
+            className="input"
+            placeholder="Text on the button"
+            maxLength={60}
+            value={tile.text ?? ''}
+            onChange={(e) => set({ text: e.target.value })}
+          />
+        )}
+
+        {mode === 'image' && (
           <>
             <form
               className="row nowrap"
@@ -99,10 +120,25 @@ export function IconEditor({ tile, set }: Props) {
               <p className="error">{error}</p>
             ) : null}
           </>
-        ) : (
+        )}
+
+        {mode === 'emoji' && (
           <>
             <div className="row">
-              <input className="input icon-input" value={tile.icon} onChange={(e) => set({ icon: e.target.value })} />
+              <input
+                className="input icon-input"
+                aria-label="Type an emoji"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={tile.icon}
+                onChange={(e) => {
+                  // Only a single emoji: picked below or typed with the emoji keyboard.
+                  const emoji = typedEmoji(e.target.value, tile.icon);
+                  if (emoji) set({ icon: emoji });
+                }}
+              />
+              <span className="muted small">Pick one or type an emoji</span>
             </div>
             <div className="emoji-grid">
               {EMOJIS.map((e) => (
@@ -140,6 +176,42 @@ export function IconEditor({ tile, set }: Props) {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+function SvgPicker({ value, onPick }: { value?: string; onPick: (name: string) => void }) {
+  const [query, setQuery] = useState('');
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const hits = SVG_ICONS.filter((i) => !q || i.name.includes(q) || i.category.toLowerCase().includes(q));
+    return SVG_CATEGORIES.map((c) => ({ category: c, icons: hits.filter((i) => i.category === c) })).filter((g) => g.icons.length);
+  }, [query]);
+
+  return (
+    <>
+      <input
+        className="input"
+        type="search"
+        autoCorrect="off"
+        autoCapitalize="off"
+        placeholder={`Search ${SVG_ICONS.length} icons`}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {groups.map((g) => (
+        <div key={g.category} className="svg-group">
+          <small className="muted">{g.category}</small>
+          <div className="emoji-grid svg-grid">
+            {g.icons.map((i) => (
+              <button key={i.name} className={value === i.name ? 'on' : ''} onClick={() => onPick(i.name)} aria-label={i.name} title={i.name}>
+                <SvgIcon markup={i.svg} />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {!groups.length && <small className="muted">No icon matches.</small>}
     </>
   );
 }

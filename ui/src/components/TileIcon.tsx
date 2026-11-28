@@ -1,24 +1,32 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { initials, placeholderColor } from '../icon';
+import { svgMarkup } from '../svgIcons';
 import type { Tile } from '../types';
 
 /**
- * The picture of a button: uploaded image, generated placeholder or emoji.
- * The frame is fixed in the middle of the tile and clips its content; scale and
- * offset only move the content inside the frame (like cropping).
+ * The picture of a button: uploaded image, generated placeholder, emoji, built-in SVG
+ * or text. The frame is fixed in the middle of the tile and clips its content; scale
+ * and offset only move the content inside the frame (like cropping).
  */
 export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
   const inner = {
     transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})`,
   };
+  const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : undefined;
+  const text = tile.iconMode === 'text' ? tile.text?.trim() : undefined;
 
   let content;
   let frameClass = 'tile-icon';
   let frameStyle: React.CSSProperties | undefined;
   if (tile.iconMode === 'emoji') {
     content = <span className="icon-emoji">{tile.icon}</span>;
-  } else if (tile.image && broken !== tile.image) {
+  } else if (svg) {
+    content = <SvgIcon markup={svg} className="icon-svg" />;
+  } else if (text) {
+    frameClass += ' icon-text-frame';
+    content = <TextIcon text={text} />;
+  } else if (tile.iconMode !== 'svg' && tile.iconMode !== 'text' && tile.image && broken !== tile.image) {
     content = <img className="icon-img" src={tile.image} alt="" draggable={false} onError={() => setBroken(tile.image!)} />;
   } else {
     frameClass += ' icon-placeholder';
@@ -31,6 +39,79 @@ export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: 
       <span className="tile-icon-inner" style={inner}>
         {content}
       </span>
+    </span>
+  );
+}
+
+export function SvgIcon({ markup, className }: { markup: string; className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      // Bundled markup from svgIcons.ts; layouts only store the icon name.
+      dangerouslySetInnerHTML={{ __html: markup }}
+    />
+  );
+}
+
+/** Font size relative to the frame height. */
+const TEXT_MAX = 0.5;
+const TEXT_MIN = 0.2;
+const MIN_PX = 11;
+const LINE_HEIGHT = 1.1;
+
+/**
+ * Text as picture: the largest font size at which the text fits the frame (words are not
+ * broken). Below the minimum size the text is cut with an ellipsis instead.
+ */
+function TextIcon({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const frame = el?.closest('.tile-icon') as HTMLElement | null;
+    if (!el || !frame) return;
+    const fit = () => {
+      const width = el.clientWidth;
+      const height = frame.clientHeight * 0.9;
+      if (!width || !height) return;
+      const fits = (px: number) => {
+        el.style.fontSize = `${px}px`;
+        return el.scrollWidth <= width + 0.5 && el.scrollHeight <= height + 0.5;
+      };
+      el.classList.remove('clamped');
+      el.style.removeProperty('-webkit-line-clamp');
+      const min = Math.max(MIN_PX, height * TEXT_MIN);
+      let lo = min;
+      let hi = Math.max(min, height * TEXT_MAX);
+      if (fits(hi)) return;
+      if (!fits(lo)) {
+        el.classList.add('clamped');
+        el.style.setProperty('-webkit-line-clamp', String(Math.max(1, Math.floor(height / (lo * LINE_HEIGHT)))));
+        return;
+      }
+      for (let i = 0; i < 8; i++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid;
+        else hi = mid;
+      }
+      el.style.fontSize = `${lo}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(frame);
+    return () => ro.disconnect();
+  }, [text]);
+
+  return (
+    <span ref={ref} className="icon-text" style={{ lineHeight: LINE_HEIGHT }}>
+      {text}
     </span>
   );
 }

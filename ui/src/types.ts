@@ -5,7 +5,7 @@ export type TileKind = 'button' | 'slider';
 export type SliderBinding = 'volume';
 export type Span = 1 | 2;
 /** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
-export type IconMode = 'image' | 'emoji';
+export type IconMode = 'image' | 'emoji' | 'svg' | 'text';
 
 export interface Tile {
   id: string;
@@ -14,6 +14,10 @@ export interface Tile {
   /** Emoji or short text, shown in emoji mode (and on sliders). */
   icon: string;
   iconMode?: IconMode;
+  /** Name of a built-in icon (`ui/src/svgIcons.ts`), shown in svg mode. */
+  svg?: string;
+  /** Shown in text mode; the font shrinks to fit, then it is cut with an ellipsis. */
+  text?: string;
   /** Server path of an uploaded image (`/api/images/<name>`). */
   image?: string;
   /** Fine-tuning of the picture: scale factor and offset in % of the icon box. */
