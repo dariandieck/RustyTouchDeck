@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { hasVariable, tileText } from '../appInfo';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { api } from '../api';
-import { ACTIVE_COLORS, COLORS } from '../layout';
+import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
 import type { Action, AudioState, Catalog, Page, RgbEffect, SliderBinding, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
@@ -188,6 +188,15 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       </label>
 
       <IconEditor tile={draft} set={set} />
+
+      {(draft.iconMode === 'svg' || draft.iconMode === 'text') && (
+        <ColorField
+          label={draft.iconMode === 'svg' ? 'Icon color' : 'Text color'}
+          colors={ICON_COLORS}
+          value={draft.iconColor ?? ICON_COLORS[0]}
+          onChange={(iconColor) => set({ iconColor })}
+        />
+      )}
 
       <ColorField label="Color" colors={COLORS} value={draft.color} onChange={(color) => set({ color })} />
 

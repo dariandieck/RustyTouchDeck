@@ -66,7 +66,7 @@ export function ClipboardPage({ active, onRun, notify }: Props) {
         </button>
       </div>
       {items.length === 0 ? (
-        <p className="muted">Nothing copied yet. Whatever you copy on the PC shows up here. Tap an entry to paste it on the PC.</p>
+        <p className="muted">Nothing copied yet.</p>
       ) : (
         <ul className="clip-list">
           {items.map((t, i) => (

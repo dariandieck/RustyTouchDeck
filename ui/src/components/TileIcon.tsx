@@ -25,10 +25,10 @@ export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: 
   if (tile.iconMode === 'emoji') {
     content = <span className="icon-emoji">{tile.icon}</span>;
   } else if (svg) {
-    content = <SvgIcon markup={svg} className="icon-svg" />;
+    content = <SvgIcon markup={svg} className="icon-svg" color={tile.iconColor} />;
   } else if (text) {
     frameClass += ' icon-text-frame';
-    content = <TextIcon text={text} />;
+    content = <TextIcon text={text} color={tile.iconColor} />;
   } else if (tile.iconMode !== 'svg' && tile.iconMode !== 'text' && tile.image && broken !== tile.image) {
     content = <img className="icon-img" src={tile.image} alt="" draggable={false} onError={() => setBroken(tile.image!)} />;
   } else {
@@ -46,10 +46,11 @@ export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: 
   );
 }
 
-export function SvgIcon({ markup, className }: { markup: string; className?: string }) {
+export function SvgIcon({ markup, className, color }: { markup: string; className?: string; color?: string }) {
   return (
     <svg
       className={className}
+      style={color ? { color } : undefined}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -73,7 +74,7 @@ const LINE_HEIGHT = 1.1;
  * Text as picture: the largest font size at which the text fits the frame (words are not
  * broken). Below the minimum size the text is cut with an ellipsis instead.
  */
-function TextIcon({ text }: { text: string }) {
+function TextIcon({ text, color }: { text: string; color?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
@@ -113,7 +114,7 @@ function TextIcon({ text }: { text: string }) {
   }, [text]);
 
   return (
-    <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT }}>
+    <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT, color }}>
       {text}
     </span>
   );
