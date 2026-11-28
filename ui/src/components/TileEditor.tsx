@@ -257,7 +257,7 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
           <span>{field.label}</span>
           <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
             <option value="" disabled>
-              {catalog?.actions.length ? 'Select ...' : 'No actions in config.toml'}
+              {catalog?.actions.length ? 'Select from config.toml ...' : 'No actions in config.toml'}
             </option>
             {catalog?.actions.map((a) => (
               <option key={a.id} value={a.id}>
@@ -265,7 +265,6 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
               </option>
             ))}
           </select>
-          <small className="muted">Programs and scripts are defined on the PC in config.toml (tray icon → Edit configuration).</small>
         </label>
       );
 

@@ -252,9 +252,9 @@ path = 'C:\Windows\System32\Taskmgr.exe'
 # path = 'C:\Users\YOURNAME\AppData\Roaming\Spotify\Spotify.exe'
 
 # [actions.steam_game]
-# name = "Game"
+# name = "Clustertruck"
 # kind = "open"
-# target = "steam://rungameid/570"
+# target = "steam://rungameid/397950"
 
 # [actions.lock]
 # name = "Lock"

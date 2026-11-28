@@ -43,41 +43,9 @@ export const ACTIONS: ActionDef[] = [
   {
     type: 'program.run',
     group: 'Programs',
-    label: 'Program / Script',
+    label: 'Start program',
     icon: '🚀',
-    fields: [{ key: 'id', label: 'Action from config.toml', type: 'program' }],
-  },
-
-  {
-    type: 'input.keys',
-    group: 'Input',
-    label: 'Key combination',
-    icon: '⌨️',
-    fields: [
-      {
-        key: 'combo',
-        label: 'Keys',
-        type: 'text',
-        placeholder: 'ctrl+shift+esc',
-        help: 'Join keys with +, separate multiple combinations with spaces. Names: ctrl, shift, alt, win, enter, esc, tab, space, f1–f24, up/down/left/right, home, end, pageup, del, printscreen, a–z, 0–9 …',
-      },
-    ],
-  },
-  {
-    type: 'input.type',
-    group: 'Input',
-    label: 'Type text',
-    icon: '🔤',
-    fields: [
-      { key: 'text', label: 'Text', type: 'textarea', placeholder: '¯\\_(ツ)_/¯', help: 'Typed character by character. Emojis and special characters work.' },
-    ],
-  },
-  {
-    type: 'input.paste',
-    group: 'Input',
-    label: 'Paste text',
-    icon: '📋',
-    fields: [{ key: 'text', label: 'Text', type: 'textarea', help: 'Via the clipboard. Faster for long texts.' }],
+    fields: [{ key: 'id', label: 'Run Program / Script', type: 'program' }],
   },
 
   { type: 'media.play_pause', group: 'Media', label: 'Play / Pause', icon: '⏯️' },
@@ -124,13 +92,6 @@ export const ACTIONS: ActionDef[] = [
   },
 
   {
-    type: 'rgb.effect',
-    group: 'RGB',
-    label: 'Set effect',
-    icon: '🌈',
-    fields: [{ key: 'name', label: 'Effect', type: 'rgbEffect' }],
-  },
-  {
     type: 'rgb.brightness',
     group: 'RGB',
     label: 'Brightness',
@@ -141,6 +102,35 @@ export const ACTIONS: ActionDef[] = [
   { type: 'rgb.next', group: 'RGB', label: 'Next effect', icon: '⏩' },
   { type: 'rgb.previous', group: 'RGB', label: 'Previous effect', icon: '⏪' },
   { type: 'rgb.shuffle', group: 'RGB', label: 'Random effect', icon: '🎲' },
+
+  {
+    type: 'input.keys',
+    group: 'Input',
+    label: 'Key combination',
+    icon: '⌨️',
+    fields: [
+      {
+        key: 'combo',
+        label: 'Keys',
+        type: 'text',
+        placeholder: 'ctrl+shift+esc',
+      },
+    ],
+  },
+  {
+    type: 'input.type',
+    group: 'Input',
+    label: 'Type text',
+    icon: '🔤',
+    fields: [{ key: 'text', label: 'Text', type: 'textarea', placeholder: 'Typed character by character...' }],
+  },
+  {
+    type: 'input.paste',
+    group: 'Input',
+    label: 'Paste text',
+    icon: '📋',
+    fields: [{ key: 'text', label: 'Text', type: 'textarea', placeholder: 'Pasted all at once via clipboard...' }],
+  },
 
   {
     type: 'sequence',
