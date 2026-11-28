@@ -10,7 +10,7 @@ interface Props {
   onChange: (v: number) => void;
 }
 
-/** Labeled slider: touch anywhere on the bar and drag; no hold needed. */
+/** Labeled slider: grab the thumb (generous hit area) and drag; the track itself ignores touches. */
 export function RangeField({ label, value, min, max, step = 1, format = String, onChange }: Props) {
   const { ref, grabbed, handlers } = useGrabSlider({ value, min, max, step, onChange });
   const ratio = Math.min(1, Math.max(0, (value - min) / (max - min)));

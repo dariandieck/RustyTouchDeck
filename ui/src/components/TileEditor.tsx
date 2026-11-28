@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { api } from '../api';
 import { ACTIVE_COLORS, COLORS } from '../layout';
-import type { Action, Catalog, Page, RgbEffect, Span, Tile } from '../types';
+import type { Action, AudioState, Catalog,Page, RgbEffect, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -20,6 +20,9 @@ interface Props {
   onTest: (action: Action) => void;
   onClose: () => void;
 }
+
+/** Sample state so the preview of a slider shows its fill color. */
+const PREVIEW_AUDIO: AudioState = { volume: 60, muted: false, mic_muted: false, output: null };
 
 const SIZES: { w: Span; h: Span; label: string }[] = [
   { w: 1, h: 1, label: '1×1' },
@@ -100,7 +103,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     >
       <div className="editor-preview">
         <div className="grid preview-grid" style={{ '--cols': 2 } as React.CSSProperties}>
-          <TileView tile={draft} editing={false} audio={null} onRun={async () => true} />
+          <TileView tile={draft} editing={false} audio={PREVIEW_AUDIO} onRun={async () => true} />
         </div>
       </div>
 
@@ -120,7 +123,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
                 action: undefined,
                 w: 2,
                 label: d.label === 'New' ? 'Volume' : d.label,
-                icon: d.icon === '➕' ? '🎚️' : d.icon,
+                icon: d.icon === '➕' ? '🔈' : d.icon,
               }))
             }
           >
@@ -175,6 +178,15 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
           colors={ACTIVE_COLORS}
           value={draft.activeColor ?? ACTIVE_COLORS[0]}
           onChange={(activeColor) => set({ activeColor })}
+        />
+      )}
+
+      {draft.kind === 'slider' && (
+        <ColorField
+          label="Slider fill"
+          colors={ACTIVE_COLORS}
+          value={draft.fillColor ?? ACTIVE_COLORS[0]}
+          onChange={(fillColor) => set({ fillColor })}
         />
       )}
 

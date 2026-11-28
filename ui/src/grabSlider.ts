@@ -4,6 +4,8 @@ import { haptic } from './haptic';
 /** Volume tile: how long a finger must rest before the slider takes over (swipes pass through). */
 export const VOLUME_HOLD_MS = 160;
 const MOVE_TOLERANCE_PX = 8;
+/** Thumb sliders: touch must land within this distance of the thumb centre (44 px target). */
+const THUMB_HIT_PX = 22;
 
 interface Options {
   value: number;
@@ -11,23 +13,30 @@ interface Options {
   max: number;
   step?: number;
   disabled?: boolean;
-  /** Rest time before a touch grabs; 0 = grab on touch down. */
+  /**
+   * 'thumb': only a touch near the thumb grabs, immediately.
+   * 'hold': a touch anywhere grabs after resting `holdMs`; moving earlier is a page swipe.
+   */
+  mode?: 'thumb' | 'hold';
   holdMs?: number;
   onChange: (v: number) => void;
 }
 
 /**
- * Slider behaviour shared by the volume tile and the editor sliders: touch anywhere on
- * the track and the value jumps there and follows the finger. With `holdMs` the finger
- * must rest first; moving away before that is treated as a page swipe and ignored.
- * A mouse always grabs immediately.
+ * Slider behaviour shared by the volume tile and the editor sliders. The value never
+ * jumps to the finger: once grabbed, horizontal movement changes it relatively
+ * (full track width = full range). A mouse in 'hold' mode grabs immediately.
  */
-export function useGrabSlider({ value, min, max, step = 1, disabled, holdMs = 0, onChange }: Options) {
+export function useGrabSlider({ value, min, max, step = 1, disabled, mode = 'thumb', holdMs = VOLUME_HOLD_MS, onChange }: Options) {
   const ref = useRef<HTMLDivElement>(null);
   const [grabbed, setGrabbed] = useState(false);
   const grabbedRef = useRef(false);
   const start = useRef<{ x: number; y: number; timer: number } | null>(null);
-  const last = useRef({ x: 0 });
+  const lastX = useRef(0);
+  // Unrounded value while dragging, so small moves add up and clamping re-anchors.
+  const exact = useRef(value);
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -43,25 +52,32 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, holdMs = 0,
     return () => el.removeEventListener('touchmove', block);
   }, []);
 
-  function setFrom(x: number) {
-    const r = ref.current?.getBoundingClientRect();
-    if (!r || r.width === 0) return;
-    const ratio = Math.min(1, Math.max(0, (x - r.left) / r.width));
-    const raw = min + ratio * (max - min);
-    const v = Math.round(raw / step) * step;
-    onChangeRef.current(Number(v.toFixed(4)));
+  function moveTo(x: number) {
+    const width = ref.current?.getBoundingClientRect().width;
+    if (!width) return;
+    exact.current = Math.min(max, Math.max(min, exact.current + ((x - lastX.current) / width) * (max - min)));
+    lastX.current = x;
+    const v = Number((Math.round(exact.current / step) * step).toFixed(4));
+    if (v !== valueRef.current) onChangeRef.current(v);
   }
 
   function grab(pointerId: number) {
     grabbedRef.current = true;
     setGrabbed(true);
+    exact.current = valueRef.current;
     try {
       ref.current?.setPointerCapture(pointerId);
     } catch {
       /* pointer already gone */
     }
-    if (holdMs > 0) haptic(8);
-    setFrom(last.current.x);
+    if (mode === 'hold') haptic(8);
+  }
+
+  function nearThumb(x: number) {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return false;
+    const ratio = (valueRef.current - min) / (max - min);
+    return Math.abs(x - (r.left + ratio * r.width)) <= THUMB_HIT_PX;
   }
 
   function release() {
@@ -76,8 +92,12 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, holdMs = 0,
     : {
         onPointerDown: (e: React.PointerEvent) => {
           if (e.button > 0) return;
-          last.current.x = e.clientX;
-          if (e.pointerType === 'mouse' || holdMs === 0) {
+          lastX.current = e.clientX;
+          if (mode === 'thumb') {
+            if (nearThumb(e.clientX)) grab(e.pointerId);
+            return;
+          }
+          if (e.pointerType === 'mouse') {
             grab(e.pointerId);
             return;
           }
@@ -85,14 +105,14 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, holdMs = 0,
           start.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => grab(id), holdMs) };
         },
         onPointerMove: (e: React.PointerEvent) => {
-          last.current.x = e.clientX;
           if (grabbedRef.current) {
             // A grabbed slider owns the gesture; the page pager must not swipe.
             e.stopPropagation();
-            setFrom(e.clientX);
-          } else if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > MOVE_TOLERANCE_PX) {
-            release();
+            moveTo(e.clientX);
+            return;
           }
+          lastX.current = e.clientX;
+          if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > MOVE_TOLERANCE_PX) release();
         },
         onPointerUp: release,
         onPointerCancel: release,

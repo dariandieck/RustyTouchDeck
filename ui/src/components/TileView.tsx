@@ -44,7 +44,7 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
   const classes = ['tile', tile.w === 2 || tile.h === 2 ? 'tile-big' : '', editing ? 'tile-editing' : '', flash ? `tile-${flash}` : '']
     .filter(Boolean)
     .join(' ');
-  const style = { '--c': tile.color, '--active': tile.activeColor } as React.CSSProperties;
+  const style = { '--c': tile.color, '--active': tile.activeColor, '--fill': tile.fillColor } as React.CSSProperties;
   const name = tile.label || def?.label || 'Button';
 
   let body;
@@ -88,7 +88,7 @@ const SEND_INTERVAL_MS = 80;
 
 /**
  * Volume slider: the whole tile is the track. Rest the finger briefly anywhere on it,
- * then the value jumps there and follows (like a video timeline).
+ * then sideways movement changes the value relatively; it never jumps to the finger.
  */
 function SliderTile({
   tile,
@@ -131,7 +131,7 @@ function SliderTile({
     release.current = window.setTimeout(() => setLocal(null), 1500);
   }
 
-  const { ref, grabbed, handlers } = useGrabSlider({ value, min: 0, max: 100, step: 1, disabled: editing, holdMs: VOLUME_HOLD_MS, onChange: change });
+  const { ref, grabbed, handlers } = useGrabSlider({ value, min: 0, max: 100, step: 1, disabled: editing, mode: 'hold', holdMs: VOLUME_HOLD_MS, onChange: change });
 
   return (
     <div className={`${className}${grabbed ? ' grabbed' : ''}`} style={style}>
