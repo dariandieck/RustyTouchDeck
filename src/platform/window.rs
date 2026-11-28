@@ -29,6 +29,7 @@ const ID_LOG: usize = 4;
 const ID_AUTOSTART: usize = 5;
 const ID_QUIT: usize = 6;
 const ID_LAYOUTS: usize = 7;
+const ID_RESTART: usize = 8;
 
 static HWND_RAW: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
@@ -153,6 +154,24 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
+/// `restart.ps1` of the source checkout, when this .exe is its build (`<repo>/target/release`).
+fn restart_script() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let script = exe.parent()?.parent()?.parent()?.join("restart.ps1");
+    script.exists().then_some(script)
+}
+
+/// Rebuilds and restarts in a visible PowerShell window; the script stops this process itself.
+fn restart(script: &std::path::Path) -> Result<()> {
+    std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(script)
+        .arg("-FromTray")
+        .current_dir(script.parent().unwrap_or(script))
+        .spawn()?;
+    Ok(())
+}
+
 fn open_browser() {
     let local = APP.get().map(|app| {
         let port = app.config.get().bind.rsplit(':').next().unwrap_or("8420").to_string();
@@ -170,16 +189,17 @@ unsafe fn show_menu(hwnd: HWND) {
         let item = |id: usize, text: &str, flags: MENU_ITEM_FLAGS| {
             let _ = AppendMenuW(menu, MF_STRING | flags, id, &HSTRING::from(text));
         };
-        item(ID_OPEN, &format!("Open in browser   {}", url()), MF_ENABLED);
+        item(ID_OPEN, &format!("Open in browser:  {}", url()), MF_ENABLED);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        item(ID_CONFIG, "Edit configuration (password, actions)", MF_ENABLED);
+        item(ID_CONFIG, "Edit configuration", MF_ENABLED);
         item(ID_FOLDER, "Open data folder", MF_ENABLED);
-        item(ID_LAYOUTS, "Open layouts folder (delete layouts here)", MF_ENABLED);
-        item(ID_LOG, "Open log", MF_ENABLED);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let checked = if super::autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
         item(ID_AUTOSTART, "Start with Windows", checked);
-        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        let script = restart_script();
+        if script.is_some() {
+            item(ID_RESTART, "Rebuild and restart", MF_ENABLED);
+        }
         item(ID_QUIT, "Quit", MF_ENABLED);
 
         let mut pt = POINT::default();
@@ -200,6 +220,10 @@ unsafe fn show_menu(hwnd: HWND) {
             ID_LAYOUTS => process::open(&paths.layouts.to_string_lossy()),
             ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
             ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
+            ID_RESTART => match &script {
+                Some(s) => restart(s),
+                None => Ok(()),
+            },
             ID_QUIT => {
                 let _ = DestroyWindow(hwnd);
                 Ok(())

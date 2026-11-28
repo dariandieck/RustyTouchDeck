@@ -9,7 +9,6 @@ import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { GlobalSheet } from './GlobalSheet';
-import { LayoutSheet } from './LayoutSheet';
 import { LayoutsSheet } from './LayoutsSheet';
 import { TileEditor } from './TileEditor';
 import { PageIcon } from './Icons';
@@ -96,7 +95,6 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [tileEdit, setTileEdit] = useState<{ pageId: string; tile: Tile; isNew: boolean } | null>(null);
   const [pageEdit, setPageEdit] = useState<Page | null>(null);
-  const [layoutOpen, setLayoutOpen] = useState(false);
   const [layoutsOpen, setLayoutsOpen] = useState(false);
   const [layoutId, setLayoutId] = useState(DEFAULT_LAYOUT_ID);
   const [globalOpen, setGlobalOpen] = useState(false);
@@ -416,7 +414,6 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
               onNewPage={addPage}
               onGlobal={() => setGlobalOpen(true)}
               onLayouts={() => setLayoutsOpen(true)}
-              onLayout={() => setLayoutOpen(true)}
               onLogout={logout}
               notify={notify}
             />
@@ -487,22 +484,16 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         />
       )}
 
-      {layoutOpen && (
-        <LayoutSheet
-          layout={layout}
-          onImport={(l) => update((cur) => ({ ...l, name: l.name ?? cur.name }))}
-          onReset={() => update((l) => ({ ...defaultLayout(), name: l.name }))}
-          onClose={() => setLayoutOpen(false)}
-        />
-      )}
-
       {layoutsOpen && (
         <LayoutsSheet
+          layout={layout}
           currentId={layoutId}
           currentName={layout.name ?? (layoutId === DEFAULT_LAYOUT_ID ? 'Default' : '')}
           onSelect={(id) => openLayout(id).catch((e) => notify(`Could not load layout: ${e.message}`, 'error'))}
           onRename={(name) => update((l) => ({ ...l, name }))}
           onCreate={createLayout}
+          onImport={(l) => update((cur) => ({ ...l, name: l.name ?? cur.name }))}
+          onReset={() => update((l) => ({ ...defaultLayout(), name: l.name }))}
           onClose={() => setLayoutsOpen(false)}
         />
       )}

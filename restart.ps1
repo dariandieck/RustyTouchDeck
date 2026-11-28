@@ -1,6 +1,8 @@
 # Rebuilds UI + server and restarts the running instance, so changes show up on the tablet.
 # Usage: .\restart.ps1   (or in VS Code: Ctrl+Shift+B)
 # Afterwards reload the page on the tablet.
+# -FromTray: started by the tray menu in its own window; keeps it open long enough to read.
+param([switch]$FromTray)
 
 $exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
 
@@ -32,4 +34,7 @@ if (Test-Path $exe) {
     Write-Host 'No .exe found, server not started.' -ForegroundColor Red
 }
 
+if ($FromTray) {
+    if ($ok) { Start-Sleep -Seconds 3 } else { Read-Host 'Press Enter to close' | Out-Null }
+}
 if (-not $ok) { exit 1 }

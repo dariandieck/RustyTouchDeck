@@ -197,14 +197,16 @@ textarea.input {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* At most 20 px of the bottom inset: the bar may sit next to the home indicator. The iPhone
+     inset is 21 px in landscape (looks right) but 34 px in portrait (bar too high). */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) min(env(safe-area-inset-bottom), 20px) env(safe-area-inset-left);
 }
 
 /* Bottom bar: page dots, plus edit controls in edit mode. Same height in both modes,
    so entering edit mode doesn't move the tiles. */
 .bottombar {
   flex: none;
-  height: 46px;
+  height: 40px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -1099,11 +1101,8 @@ textarea.input {
   }
 }
 
-/* Phones in landscape: little height, so slimmer bars and a smaller editor preview. */
+/* Phones in landscape: little height, so a slimmer sheet and a smaller editor preview. */
 @media (max-height: 500px) {
-  .bottombar {
-    height: 40px;
-  }
   .sheet-head {
     padding: 10px 20px 4px;
   }
