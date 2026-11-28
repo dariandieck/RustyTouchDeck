@@ -397,9 +397,10 @@ textarea.input {
   line-height: 1;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
+/* The icons have a 2-unit margin in their 24-unit box, so the full frame looks as big as an emoji. */
 .icon-svg {
-  width: 72%;
-  height: 72%;
+  width: 100%;
+  height: 100%;
   color: white;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
 }
@@ -907,6 +908,15 @@ textarea.input {
 .svg-grid svg {
   width: 24px;
   height: 24px;
+}
+.svg-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.svg-current .svg-grid {
+  flex: none;
+  grid-template-columns: 44px;
 }
 .svg-group {
   display: grid;

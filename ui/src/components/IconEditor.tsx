@@ -138,7 +138,6 @@ export function IconEditor({ tile, set }: Props) {
                   if (emoji) set({ icon: emoji });
                 }}
               />
-              <span className="muted small">Pick one or type an emoji</span>
             </div>
             <div className="emoji-grid">
               {EMOJIS.map((e) => (
@@ -180,8 +179,31 @@ export function IconEditor({ tile, set }: Props) {
   );
 }
 
+/** Collapsed: only the chosen icon; expanded: search and all icons by category. */
 function SvgPicker({ value, onPick }: { value?: string; onPick: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const current = SVG_ICONS.find((i) => i.name === value);
+  return (
+    <>
+      <div className="svg-current">
+        {current && (
+          <div className="emoji-grid svg-grid">
+            <button className="on" onClick={() => setOpen(!open)} aria-label={current.name} title={current.name}>
+              <SvgIcon markup={current.svg} />
+            </button>
+          </div>
+        )}
+        <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Hide icons' : current ? 'Change icon' : 'Choose icon'}
+        </button>
+      </div>
+      {open && <SvgList value={value} query={query} setQuery={setQuery} onPick={onPick} />}
+    </>
+  );
+}
+
+function SvgList({ value, query, setQuery, onPick }: { value?: string; query: string; setQuery: (q: string) => void; onPick: (name: string) => void }) {
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const hits = SVG_ICONS.filter((i) => !q || i.name.includes(q) || i.category.toLowerCase().includes(q));
