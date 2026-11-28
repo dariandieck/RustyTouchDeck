@@ -103,8 +103,3 @@ export interface Catalog {
   actions: CatalogAction[];
   outputs: AudioDevice[];
 }
-
-export interface RgbEffect {
-  id: string;
-  name: string;
-}

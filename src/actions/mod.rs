@@ -65,8 +65,6 @@ pub enum Action {
         devices: Vec<String>,
     },
 
-    #[serde(rename = "rgb.effect")]
-    RgbEffect { name: String },
     #[serde(rename = "rgb.brightness")]
     RgbBrightness { value: u8 },
     #[serde(rename = "rgb.toggle")]
@@ -108,7 +106,6 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
         Action::OutputSet { device } => audio::set_output(device),
         Action::OutputCycle { devices } => audio::cycle_output(devices),
 
-        Action::RgbEffect { name } => rgb::apply_effect(&cfg.signalrgb, name),
         Action::RgbBrightness { value } => rgb::set_brightness(&cfg.signalrgb, *value),
         Action::RgbToggle => rgb::toggle(&cfg.signalrgb),
         Action::RgbNext => rgb::post(&cfg.signalrgb, "/api/v1/lighting/next"),

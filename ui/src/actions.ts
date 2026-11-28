@@ -13,7 +13,6 @@ export type FieldType =
   | 'program' // pick from [actions] in config.toml
   | 'output' // one audio output device
   | 'outputs' // several audio output devices
-  | 'rgbEffect'
   | 'json';
 
 export interface Field {
@@ -37,7 +36,7 @@ export interface ActionDef {
   active?: (s: AudioState) => boolean;
 }
 
-export const GROUPS = ['Programs', 'Input', 'Media', 'Audio', 'RGB', 'Advanced'] as const;
+export const GROUPS = ['Programs', 'Media', 'Audio', 'RGB', 'Input', 'Advanced'] as const;
 
 export const ACTIONS: ActionDef[] = [
   {

@@ -1,4 +1,4 @@
-import type { Action, AppInfo, AudioState, Catalog, Layout, LayoutInfo, RgbEffect } from './types';
+import type { Action, AppInfo, AudioState, Catalog, Layout, LayoutInfo } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -62,5 +62,4 @@ export const api = {
     return res.blob();
   },
 
-  rgbEffects: (refresh = false) => request<RgbEffect[]>('GET', `/api/rgb/effects${refresh ? '?refresh=1' : ''}`),
 };

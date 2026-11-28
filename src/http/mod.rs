@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
-use crate::actions::{self, Action, audio, clipboard, rgb};
+use crate::actions::{self, Action, audio, clipboard};
 use crate::app::App;
 use crate::log;
 
@@ -246,11 +246,6 @@ fn route(req: &mut Request, app: &App) -> Reply {
             clipboard::clear_history();
             Reply::ok()
         }
-
-        (Method::Get, "/api/rgb/effects") => match rgb::effects(&cfg.signalrgb, query.contains("refresh")) {
-            Ok(list) => Reply::json(200, json!(list)),
-            Err(e) => Reply::error(502, format!("{e:#}")),
-        },
 
         (Method::Post, "/api/images") => {
             #[derive(Deserialize)]

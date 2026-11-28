@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { hasVariable, tileText } from '../appInfo';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
-import { api } from '../api';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
-import type { Action, AudioState, Catalog, Page, RgbEffect, SliderBinding, Span, Tile } from '../types';
+import type { Action, AudioState, Catalog, CatalogAction, Page, SliderBinding, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -27,6 +26,13 @@ const PREVIEW_AUDIO: AudioState = { volume: 60, muted: false, mic_muted: false, 
 
 /** What a slider tile can control. More bindings: `SliderBinding` in types.ts + rendering in TileView. */
 const SLIDER_BINDINGS: { value: SliderBinding; label: string }[] = [{ value: 'volume', label: 'System volume' }];
+
+/** Sections of the config.toml entry list. */
+const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string }[] = [
+  { kind: 'open', label: 'Open' },
+  { kind: 'program', label: 'Program' },
+  { kind: 'script', label: 'Script' },
+];
 
 const SIZES: { w: Span; h: Span; label: string }[] = [
   { w: 1, h: 1, label: '1×1' },
@@ -259,11 +265,20 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
             <option value="" disabled>
               {catalog?.actions.length ? 'Select from config.toml ...' : 'No actions in config.toml'}
             </option>
-            {catalog?.actions.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({a.kind})
-              </option>
-            ))}
+            {PROGRAM_KINDS.map((k) => {
+              const items = catalog?.actions.filter((a) => a.kind === k.kind) ?? [];
+              return (
+                items.length > 0 && (
+                  <optgroup key={k.kind} label={k.label}>
+                    {items.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              );
+            })}
           </select>
         </label>
       );
@@ -307,9 +322,6 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
         </div>
       );
     }
-
-    case 'rgbEffect':
-      return <RgbEffectInput field={field} value={(value as string) ?? ''} onChange={onChange} />;
 
     case 'json':
       return <JsonInput field={field} value={value} onChange={onChange} />;
@@ -356,33 +368,6 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
         </label>
       );
   }
-}
-
-function RgbEffectInput({ field, value, onChange }: { field: Field; value: string; onChange: (v: unknown) => void }) {
-  const [effects, setEffects] = useState<RgbEffect[] | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    api
-      .rgbEffects()
-      .then(setEffects)
-      .catch((e) => setError(e.message));
-  }, []);
-
-  return (
-    <label className="field">
-      <span>{field.label}</span>
-      <input className="input" list="rgb-effects" placeholder="Effect name" value={value} onChange={(e) => onChange(e.target.value)} />
-      <datalist id="rgb-effects">
-        {effects?.map((e) => (
-          <option key={e.id} value={e.name} />
-        ))}
-      </datalist>
-      <small className="muted">
-        {error ? `Effect list unavailable (${error}). Enter the name manually; the URL scheme will be used.` : `${effects?.length ?? '…'} effects found`}
-      </small>
-    </label>
-  );
 }
 
 function JsonInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
