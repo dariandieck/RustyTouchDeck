@@ -1,6 +1,16 @@
 /** Action as the server expects it in `src/actions/mod.rs`: `type` + parameters. */
 export type Action = { type: string; [key: string]: unknown };
 
+/** Text-mode content: own text or build info of the server (GET /api/info). */
+export type TextSource = 'custom' | 'version' | 'commit' | 'message';
+
+export interface AppInfo {
+  version: string;
+  /** Short hash; `*` appended when built with uncommitted changes. */
+  commit: string;
+  message: string;
+}
+
 export type TileKind = 'button' | 'slider';
 export type SliderBinding = 'volume';
 export type Span = 1 | 2;
@@ -18,6 +28,8 @@ export interface Tile {
   svg?: string;
   /** Shown in text mode; the font shrinks to fit, then it is cut with an ellipsis. */
   text?: string;
+  /** Text mode: where the text comes from. Missing = 'custom' (`text`). */
+  textSource?: TextSource;
   /** Server path of an uploaded image (`/api/images/<name>`). */
   image?: string;
   /** Fine-tuning of the picture: scale factor and offset in % of the icon box. */

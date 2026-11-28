@@ -69,7 +69,9 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     );
   }
 
-  const canSave = draft.kind === 'slider' || !!draft.action;
+  // Build-info tiles may just show text without an action.
+  const showsInfo = draft.iconMode === 'text' && !!draft.textSource && draft.textSource !== 'custom';
+  const canSave = draft.kind === 'slider' || !!draft.action || showsInfo;
 
   return (
     <Sheet

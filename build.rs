@@ -2,6 +2,7 @@
 //    a placeholder is created so `cargo build` still works.
 // 2. app.ico becomes the .exe icon: converted into a compiled resource file (.res) that
 //    the MSVC linker takes directly, so neither rc.exe nor an extra crate is needed.
+// 3. Commit hash and subject are embedded for GET /api/info (version comes from Cargo.toml).
 use std::path::Path;
 
 /// Resource ID of the icon group; the tray loads the icon by this ID too.
@@ -23,12 +24,36 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=ui/dist");
 
+    git_info();
+
     println!("cargo:rerun-if-changed=app.ico");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let ico = std::fs::read("app.ico").expect("app.ico missing");
         let res = Path::new(&std::env::var("OUT_DIR").unwrap()).join("app.res");
         std::fs::write(&res, icon_res(&ico)).unwrap();
         println!("cargo:rustc-link-arg-bins={}", res.display());
+    }
+}
+
+/// `RTD_COMMIT` (short hash, `*` appended when built with uncommitted changes) and
+/// `RTD_COMMIT_MESSAGE` (subject line); "unknown" without git.
+fn git_info() {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
+    let hash = git(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "unknown".into());
+    let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());
+    let message = git(&["log", "-1", "--format=%s"]).unwrap_or_else(|| "unknown".into());
+    println!("cargo:rustc-env=RTD_COMMIT={hash}{}", if dirty { "*" } else { "" });
+    println!("cargo:rustc-env=RTD_COMMIT_MESSAGE={}", message.replace(['\r', '\n'], " "));
+    // New commits, branch switches and staged changes.
+    for path in [".git/HEAD", ".git/index", ".git/refs/heads", ".git/packed-refs"] {
+        println!("cargo:rerun-if-changed={path}");
     }
 }
 

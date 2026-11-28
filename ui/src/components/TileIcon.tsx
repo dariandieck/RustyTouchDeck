@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { infoText, useAppInfo } from '../appInfo';
 import { initials, placeholderColor } from '../icon';
 import { svgMarkup } from '../svgIcons';
 import type { Tile } from '../types';
@@ -14,7 +15,9 @@ export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: 
     transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})`,
   };
   const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : undefined;
-  const text = tile.iconMode === 'text' ? tile.text?.trim() : undefined;
+  const source = tile.iconMode === 'text' ? (tile.textSource ?? 'custom') : 'custom';
+  const info = useAppInfo(source !== 'custom');
+  const text = tile.iconMode !== 'text' ? undefined : source === 'custom' ? tile.text?.trim() : infoText(info, source);
 
   let content;
   let frameClass = 'tile-icon';

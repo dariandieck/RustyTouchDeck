@@ -1,4 +1,4 @@
-import type { Action, AudioState, Catalog, Layout, LayoutInfo, RgbEffect } from './types';
+import type { Action, AppInfo, AudioState, Catalog, Layout, LayoutInfo, RgbEffect } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -45,6 +45,7 @@ export const api = {
   action: (action: Action) => request<{ ok: true; state: AudioState | null }>('POST', '/api/action', action),
   state: () => request<AudioState>('GET', '/api/state'),
   catalog: () => request<Catalog>('GET', '/api/catalog'),
+  info: () => request<AppInfo>('GET', '/api/info'),
 
   clipboard: () => request<string[]>('GET', '/api/clipboard'),
   clearClipboard: () => request<{ ok: true }>('DELETE', '/api/clipboard', {}),

@@ -213,6 +213,15 @@ fn route(req: &mut Request, app: &App) -> Reply {
             Err(e) => Reply::error(500, format!("{e:#}")),
         },
 
+        (Method::Get, "/api/info") => Reply::json(
+            200,
+            json!({
+                "version": env!("CARGO_PKG_VERSION"),
+                "commit": env!("RTD_COMMIT"),
+                "message": env!("RTD_COMMIT_MESSAGE"),
+            }),
+        ),
+
         (Method::Get, "/api/catalog") => {
             let actions: Vec<Value> = cfg
                 .actions

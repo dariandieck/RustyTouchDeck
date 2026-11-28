@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { normalizeImage } from '../image';
+import { TEXT_SOURCES, infoText, useAppInfo } from '../appInfo';
 import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
 import { SVG_CATEGORIES, SVG_ICONS } from '../svgIcons';
-import type { IconMode, Tile } from '../types';
+import type { IconMode, TextSource, Tile } from '../types';
 import { RangeField } from './RangeField';
 import { SvgIcon } from './TileIcon';
 
@@ -61,15 +62,7 @@ export function IconEditor({ tile, set }: Props) {
 
         {mode === 'svg' && <SvgPicker value={tile.svg} onPick={(svg) => set({ svg })} />}
 
-        {mode === 'text' && (
-          <input
-            className="input"
-            placeholder="Text on the button"
-            maxLength={60}
-            value={tile.text ?? ''}
-            onChange={(e) => set({ text: e.target.value })}
-          />
-        )}
+        {mode === 'text' && <TextSourceEditor tile={tile} set={set} />}
 
         {mode === 'image' && (
           <>
@@ -234,6 +227,28 @@ function SvgList({ value, query, setQuery, onPick }: { value?: string; query: st
         </div>
       ))}
       {!groups.length && <small className="muted">No icon matches.</small>}
+    </>
+  );
+}
+
+/** Own text, or build info of the server that updates with every new build. */
+function TextSourceEditor({ tile, set }: Props) {
+  const source = tile.textSource ?? 'custom';
+  const info = useAppInfo(source !== 'custom');
+  return (
+    <>
+      <select className="input" value={source} onChange={(e) => set({ textSource: e.target.value as TextSource })} aria-label="Text content">
+        {TEXT_SOURCES.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+      {source === 'custom' ? (
+        <input className="input" placeholder="Text on the button" maxLength={60} value={tile.text ?? ''} onChange={(e) => set({ text: e.target.value })} />
+      ) : (
+        <small className="muted">{info ? `Currently: ${infoText(info, source)}. Updates with every new build.` : 'Loading …'}</small>
+      )}
     </>
   );
 }
