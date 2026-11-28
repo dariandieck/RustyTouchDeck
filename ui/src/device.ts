@@ -79,23 +79,3 @@ export function fitStandaloneHeight() {
   window.addEventListener('resize', apply);
   window.addEventListener('orientationchange', () => setTimeout(apply, 300));
 }
-
-/** Viewport numbers for diagnosing layout problems on a device (shown in the Global UI sheet). */
-export function viewportInfo(): string {
-  const probe = document.createElement('div');
-  probe.style.cssText =
-    'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
-  document.body.appendChild(probe);
-  const s = getComputedStyle(probe);
-  const insets = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map((v) => parseFloat(v)).join('/');
-  probe.remove();
-  const root = document.getElementById('root');
-  return [
-    `inner ${window.innerWidth}×${window.innerHeight}`,
-    `screen ${screen.width}×${screen.height}`,
-    `root ${root?.clientHeight}`,
-    `vv ${Math.round(window.visualViewport?.height ?? 0)}`,
-    `insets ${insets}`,
-    ios ? 'standalone' : 'browser',
-  ].join(' · ');
-}

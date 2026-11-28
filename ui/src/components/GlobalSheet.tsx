@@ -1,5 +1,4 @@
 import { MIN_BRIGHTNESS } from '../layout';
-import { viewportInfo } from '../device';
 import { wakeLockSupported } from '../wakeLock';
 import { RangeField } from './RangeField';
 import { Sheet } from './Sheet';
@@ -34,12 +33,7 @@ export function GlobalSheet({ edge, spacing, brightness, keepAwake, onKeepAwake,
           <input type="checkbox" checked={keepAwake} disabled={!wakeLockSupported()} onChange={(e) => onKeepAwake(e.target.checked)} />
           Keep screen on
         </label>
-        <small className="muted">
-          {wakeLockSupported() ? 'Brightness and screen setting apply to this device only.' : 'Keeping the screen on needs HTTPS (and iOS 16.4 or newer).'}
-        </small>
       </div>
-      {/* Temporary: diagnoses the bottom bar position on iOS. */}
-      <small className="muted">{viewportInfo()}</small>
     </Sheet>
   );
 }

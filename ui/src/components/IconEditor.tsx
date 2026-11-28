@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { normalizeImage } from '../image';
-import { VARIABLES, expandVariables, hasVariable, tileText, useAppInfo } from '../appInfo';
+import { VARIABLES, tileText } from '../appInfo';
 import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
 import { SVG_CATEGORIES, SVG_ICONS } from '../svgIcons';
 import type { IconMode, Tile } from '../types';
 import { RangeField } from './RangeField';
 import { SvgIcon } from './TileIcon';
+import { TokenInput } from './TokenInput';
 
 const MODES: { mode: IconMode; label: string }[] = [
   { mode: 'image', label: 'Image' },
@@ -242,8 +243,6 @@ function TextEditor({ tile, set }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const text = tileText(tile);
-  const variables = hasVariable(text);
-  const info = useAppInfo(open || variables);
 
   function insert(key: string) {
     const el = input.current;
@@ -263,26 +262,23 @@ function TextEditor({ tile, set }: Props) {
         <div className="var-list">
           {VARIABLES.map((v) => (
             <button key={v.key} {...keepFocus} onClick={() => insert(v.key)}>
-              <span>{v.label}</span>
-              <small className="muted">{info ? v.value(info) : '…'}</small>
+              {v.label}
             </button>
           ))}
         </div>
       )}
       <div className="row nowrap">
-        <input
+        <TokenInput
           ref={input}
-          className="input"
           placeholder="Text on the button"
           maxLength={80}
           value={text}
-          onChange={(e) => set({ text: e.target.value, textSource: undefined })}
+          onChange={(value) => set({ text: value, textSource: undefined })}
         />
         <button className={`btn${open ? ' on' : ''}`} {...keepFocus} onClick={() => setOpen(!open)} aria-expanded={open}>
           Insert value
         </button>
       </div>
-      {variables && <small className="muted">Shows: {expandVariables(text, info)}. Values update with every new build.</small>}
     </>
   );
 }

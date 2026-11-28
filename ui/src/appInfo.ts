@@ -31,8 +31,15 @@ export const VARIABLES: { key: string; label: string; value: (i: AppInfo) => str
 
 const TOKEN = /<<(\w+)>>/g;
 
+/** `[start, end]` of every known `<<key>>` token in the text. */
+export function tokenRanges(text: string): [number, number][] {
+  return Array.from(text.matchAll(TOKEN))
+    .filter((m) => VARIABLES.some((v) => v.key === m[1]))
+    .map((m) => [m.index, m.index + m[0].length]);
+}
+
 export function hasVariable(text: string): boolean {
-  return Array.from(text.matchAll(TOKEN)).some((m) => VARIABLES.some((v) => v.key === m[1]));
+  return tokenRanges(text).length > 0;
 }
 
 /** Replaces known `<<key>>` tokens; unknown ones stay as typed. */

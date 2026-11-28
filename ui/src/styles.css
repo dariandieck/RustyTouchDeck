@@ -957,6 +957,43 @@ textarea.input {
   background: none;
 }
 
+/* Text field with highlighted tokens: transparent input over a mirror with the same text. */
+.token-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.token-field .input {
+  line-height: 20px;
+  height: 46px;
+}
+.token-field input.input {
+  position: relative;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--text);
+}
+.token-field input.input::placeholder {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
+}
+.token-mirror {
+  position: absolute;
+  inset: 0;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+.token-field:focus-within .token-mirror {
+  border-color: var(--accent);
+}
+.token {
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 /* Value picker above the text field, so it stays visible above the on-screen keyboard. */
 .var-list {
   display: grid;
@@ -964,9 +1001,8 @@ textarea.input {
 }
 .var-list button {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  min-width: 0;
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid var(--border);
@@ -976,12 +1012,6 @@ textarea.input {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-.var-list small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 55%;
 }
 .btn.on {
   border-color: var(--accent);
@@ -1105,6 +1135,9 @@ textarea.input {
 .field-group {
   display: grid;
   gap: 6px;
+}
+.field-group .check {
+  margin-top: 10px;
 }
 
 .toast {
