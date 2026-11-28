@@ -28,6 +28,7 @@ const ID_FOLDER: usize = 3;
 const ID_LOG: usize = 4;
 const ID_AUTOSTART: usize = 5;
 const ID_QUIT: usize = 6;
+const ID_LAYOUTS: usize = 7;
 
 static HWND_RAW: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
@@ -113,7 +114,7 @@ unsafe fn remove_tray_icon(hwnd: HWND) {
 }
 
 fn url() -> String {
-    APP.get().map(|app| super::tablet_url(&app.config.get().bind)).unwrap_or_default()
+    APP.get().map(|app| super::tablet_url(&app.config.get().bind, app.https)).unwrap_or_default()
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -155,7 +156,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 fn open_browser() {
     let local = APP.get().map(|app| {
         let port = app.config.get().bind.rsplit(':').next().unwrap_or("8420").to_string();
-        format!("http://localhost:{port}")
+        format!("{}://localhost:{port}", if app.https { "https" } else { "http" })
     });
     if let Some(u) = local {
         let _ = process::open(&u);
@@ -173,6 +174,7 @@ unsafe fn show_menu(hwnd: HWND) {
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         item(ID_CONFIG, "Edit configuration (password, actions)", MF_ENABLED);
         item(ID_FOLDER, "Open data folder", MF_ENABLED);
+        item(ID_LAYOUTS, "Open layouts folder (delete layouts here)", MF_ENABLED);
         item(ID_LOG, "Open log", MF_ENABLED);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let checked = if super::autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
@@ -195,6 +197,7 @@ unsafe fn show_menu(hwnd: HWND) {
             }
             ID_CONFIG => std::process::Command::new("notepad.exe").arg(&paths.config).spawn().map(|_| ()).map_err(Into::into),
             ID_FOLDER => process::open(&paths.data_dir.to_string_lossy()),
+            ID_LAYOUTS => process::open(&paths.layouts.to_string_lossy()),
             ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
             ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
             ID_QUIT => {

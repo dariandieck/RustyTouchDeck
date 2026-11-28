@@ -6,6 +6,14 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+/** This layout always exists; the UI recreates it from `defaultLayout()` when its file is missing. */
+export const DEFAULT_LAYOUT_ID = 'default';
+
+/** File-name-safe ID for a new layout (the server accepts a-z, 0-9, - and _). */
+export function newLayoutId(): string {
+  return `l-${uid()}`;
+}
+
 export const DEFAULT_EDGE = 24;
 export const DEFAULT_SPACING = 10;
 /** Lower limit, so the page can't be dimmed into unusable darkness. */
@@ -91,7 +99,7 @@ export function defaultLayout(): Layout {
     makeTile({ type: 'rgb.brightness', value: 30 }, { label: 'Dimmed', icon: '🌙' }),
   ];
 
-  return { version: 1, pages: [media, apps, rgb, makePage('Clipboard', 'clipboard')] };
+  return { version: 1, name: 'Default', pages: [media, apps, rgb, makePage('Clipboard', 'clipboard')] };
 }
 
 /** Roughly checks the structure so a broken import doesn't break the UI. */

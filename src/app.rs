@@ -9,11 +9,15 @@ pub struct App {
     pub paths: Paths,
     pub config: ConfigStore,
     pub sessions: Sessions,
+    /// Decided once on start: certificate and key present. Changes need a restart.
+    pub https: bool,
 }
 
 impl App {
     pub fn new(paths: Paths) -> Result<Self> {
+        crate::http::layouts::migrate(&paths.legacy_layout, &paths.layouts);
         Ok(Self {
+            https: paths.cert.exists() && paths.key.exists(),
             config: ConfigStore::load(paths.config.clone())?,
             sessions: Sessions::load(paths.sessions.clone()),
             paths,

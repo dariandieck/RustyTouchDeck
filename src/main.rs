@@ -39,7 +39,7 @@ fn run() -> Result<()> {
         if let Err(e) = platform::autostart::set(true) {
             log::error(&format!("{e:#}"));
         }
-        let url = platform::tablet_url(&app.config.get().bind);
+        let url = platform::tablet_url(&app.config.get().bind, app.https);
         let info = format!(
             "RustyTouchDeck is running in the background (tray icon).\n\n\
              Open on your tablet:  {url}\n\

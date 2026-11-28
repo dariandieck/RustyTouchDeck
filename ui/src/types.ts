@@ -50,11 +50,19 @@ export interface Page {
 
 export interface Layout {
   version: 1;
+  /** Shown in the layout list. Missing = the file name. */
+  name?: string;
   pages: Page[];
   /** Space between the tiles and the screen edges in px, for all pages. Missing = DEFAULT_EDGE. */
   edge?: number;
   /** Space between tiles in % of the tile size, so it scales with it. Missing = DEFAULT_SPACING. */
   spacing?: number;
+}
+
+/** Entry of the layout list (`GET /api/layouts`). */
+export interface LayoutInfo {
+  id: string;
+  name: string;
 }
 
 export interface AudioState {

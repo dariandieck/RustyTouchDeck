@@ -2,18 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { haptic } from '../haptic';
 import { usePager } from '../pager';
-import { DEFAULT_EDGE, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, uid } from '../layout';
+import { useWakeLock } from '../wakeLock';
+import { DEFAULT_EDGE, DEFAULT_LAYOUT_ID, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, newLayoutId, uid } from '../layout';
 import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { GlobalSheet } from './GlobalSheet';
 import { LayoutSheet } from './LayoutSheet';
+import { LayoutsSheet } from './LayoutsSheet';
 import { TileEditor } from './TileEditor';
 import { PageIcon } from './Icons';
 import { MainMenu } from './MainMenu';
 
 const PAGE_KEY = 'rtd.page';
+/** Which layout this device shows; every device picks its own. */
+const LAYOUT_KEY = 'rtd.layout';
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
@@ -39,6 +43,16 @@ function movePill(el: HTMLElement | null, pos: number) {
 }
 
 const BRIGHTNESS_KEY = 'rtd.brightness';
+const AWAKE_KEY = 'rtd.keepAwake';
+
+/** Keep the screen on: per device, on unless turned off. */
+function readKeepAwake(): boolean {
+  try {
+    return localStorage.getItem(AWAKE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 /** Brightness is per device (phone vs. tablet), so it lives in localStorage, not in the layout. */
 function readBrightness(): number {
@@ -47,6 +61,22 @@ function readBrightness(): number {
     return v >= MIN_BRIGHTNESS && v <= 100 ? v : 100;
   } catch {
     return 100;
+  }
+}
+
+function readStoredLayoutId(): string {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) || DEFAULT_LAYOUT_ID;
+  } catch {
+    return DEFAULT_LAYOUT_ID;
+  }
+}
+
+function storeLayoutId(id: string) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, id);
+  } catch {
+    /* private mode */
   }
 }
 
@@ -67,13 +97,20 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [tileEdit, setTileEdit] = useState<{ pageId: string; tile: Tile; isNew: boolean } | null>(null);
   const [pageEdit, setPageEdit] = useState<Page | null>(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [layoutsOpen, setLayoutsOpen] = useState(false);
+  const [layoutId, setLayoutId] = useState(DEFAULT_LAYOUT_ID);
   const [globalOpen, setGlobalOpen] = useState(false);
   const [brightness, setBrightness] = useState(readBrightness);
+  const [keepAwake, setKeepAwake] = useState(readKeepAwake);
+  useWakeLock(keepAwake);
   const [toast, setToast] = useState<Toast | null>(null);
 
   const pillRef = useRef<HTMLSpanElement>(null);
   const pageIdxRef = useRef(0);
   const saveTimer = useRef<number | undefined>(undefined);
+  const layoutIdRef = useRef(DEFAULT_LAYOUT_ID);
+  /** Save waiting for the debounce; keeps its layout ID so a switch can't misdirect it. */
+  const pending = useRef<{ id: string; layout: Layout } | null>(null);
 
   const notify = useCallback((text: string, kind: Toast['kind'] = 'info') => {
     const id = Date.now();
@@ -92,38 +129,74 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   }, []);
 
   // --- Load & save ---------------------------------------------------------------------
+  const flushSave = useCallback(() => {
+    window.clearTimeout(saveTimer.current);
+    const p = pending.current;
+    pending.current = null;
+    if (p) api.saveLayout(p.id, p.layout).catch((e) => notify(`Saving failed: ${e.message}`, 'error'));
+  }, [notify]);
+
+  const show = useCallback(
+    (id: string, l: Layout, page: number) => {
+      layoutIdRef.current = id;
+      setLayoutId(id);
+      storeLayoutId(id);
+      setLayout(l);
+      goTo(Math.max(0, Math.min(page, l.pages.length - 1)));
+    },
+    [goTo],
+  );
+
+  /** Shows a layout from the PC; the default layout is recreated if its file is gone. */
+  const openLayout = useCallback(
+    async (id: string, page = 0) => {
+      flushSave();
+      let l = await api.layout(id).catch(() => null);
+      if (!isLayout(l)) {
+        if (id !== DEFAULT_LAYOUT_ID) {
+          notify('Layout not found, showing the default layout', 'error');
+          return openLayout(DEFAULT_LAYOUT_ID);
+        }
+        l = defaultLayout();
+        await api.saveLayout(id, l).catch(() => {});
+      }
+      show(id, l, page);
+    },
+    [flushSave, notify, show],
+  );
+
   useEffect(() => {
-    api
-      .layout()
-      .then((l) => {
-        if (isLayout(l)) return l;
-        const fresh = defaultLayout();
-        api.saveLayout(fresh).catch(() => {});
-        return fresh;
-      })
-      .then((l) => {
-        setLayout(l);
-        const start = Math.min(readStoredPage(), l.pages.length - 1);
-        goTo(Math.max(0, start));
-      })
-      .catch((e) => notify(`Could not load layout: ${e.message}`, 'error'));
+    openLayout(readStoredLayoutId(), readStoredPage()).catch((e) => notify(`Could not load layout: ${e.message}`, 'error'));
     api.catalog().then(setCatalog).catch(() => {});
-  }, [goTo, notify]);
+  }, [openLayout, notify]);
 
   const update = useCallback(
     (fn: (l: Layout) => Layout) => {
       setLayout((prev) => {
         if (!prev) return prev;
         const next = fn(prev);
+        pending.current = { id: layoutIdRef.current, layout: next };
         window.clearTimeout(saveTimer.current);
-        saveTimer.current = window.setTimeout(() => {
-          api.saveLayout(next).catch((e) => notify(`Saving failed: ${e.message}`, 'error'));
-        }, SAVE_DELAY_MS);
+        saveTimer.current = window.setTimeout(flushSave, SAVE_DELAY_MS);
         return next;
       });
     },
-    [notify],
+    [flushSave],
   );
+
+  async function createLayout(name: string, copy: boolean) {
+    if (!layout) return;
+    flushSave();
+    const id = newLayoutId();
+    const fresh: Layout = copy ? { ...structuredClone(layout), name } : { ...defaultLayout(), name };
+    try {
+      await api.saveLayout(id, fresh);
+      show(id, fresh, 0);
+      notify(`Layout “${name}” created`);
+    } catch (e) {
+      notify(`Creating failed: ${e instanceof Error ? e.message : e}`, 'error');
+    }
+  }
 
   // --- Audio state (for volume display, mute/mic tiles) --------------------------------
   useEffect(() => {
@@ -339,7 +412,14 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         </nav>
         <div className="bar-side right">
           {editing && current && (
-            <MainMenu onNewPage={addPage} onGlobal={() => setGlobalOpen(true)} onLayout={() => setLayoutOpen(true)} onLogout={logout} notify={notify} />
+            <MainMenu
+              onNewPage={addPage}
+              onGlobal={() => setGlobalOpen(true)}
+              onLayouts={() => setLayoutsOpen(true)}
+              onLayout={() => setLayoutOpen(true)}
+              onLogout={logout}
+              notify={notify}
+            />
           )}
         </div>
       </footer>
@@ -393,6 +473,15 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           spacing={layout.spacing ?? DEFAULT_SPACING}
           brightness={brightness}
           onBrightness={changeBrightness}
+          keepAwake={keepAwake}
+          onKeepAwake={(on) => {
+            setKeepAwake(on);
+            try {
+              localStorage.setItem(AWAKE_KEY, on ? '1' : '0');
+            } catch {
+              /* private mode */
+            }
+          }}
           onChange={(patch) => update((l) => ({ ...l, ...patch }))}
           onClose={() => setGlobalOpen(false)}
         />
@@ -401,9 +490,20 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       {layoutOpen && (
         <LayoutSheet
           layout={layout}
-          onImport={(l) => update(() => l)}
-          onReset={() => update(() => defaultLayout())}
+          onImport={(l) => update((cur) => ({ ...l, name: l.name ?? cur.name }))}
+          onReset={() => update((l) => ({ ...defaultLayout(), name: l.name }))}
           onClose={() => setLayoutOpen(false)}
+        />
+      )}
+
+      {layoutsOpen && (
+        <LayoutsSheet
+          currentId={layoutId}
+          currentName={layout.name ?? (layoutId === DEFAULT_LAYOUT_ID ? 'Default' : '')}
+          onSelect={(id) => openLayout(id).catch((e) => notify(`Could not load layout: ${e.message}`, 'error'))}
+          onRename={(name) => update((l) => ({ ...l, name }))}
+          onCreate={createLayout}
+          onClose={() => setLayoutsOpen(false)}
         />
       )}
 

@@ -1,4 +1,4 @@
-import type { Action, AudioState, Catalog, Layout, RgbEffect } from './types';
+import type { Action, AudioState, Catalog, Layout, LayoutInfo, RgbEffect } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -37,8 +37,10 @@ export const api = {
   login: (password: string) => request<{ ok: true }>('POST', '/api/login', { password }),
   logout: () => request<{ ok: true }>('POST', '/api/logout', {}),
 
-  layout: () => request<Layout | null>('GET', '/api/layout'),
-  saveLayout: (layout: Layout) => request<{ ok: true }>('PUT', '/api/layout', layout),
+  layouts: () => request<LayoutInfo[]>('GET', '/api/layouts'),
+  layout: (id: string) => request<Layout>('GET', `/api/layouts/${id}`),
+  /** Creates or overwrites. Deleting is only possible on the PC. */
+  saveLayout: (id: string, layout: Layout) => request<{ ok: true }>('PUT', `/api/layouts/${id}`, layout),
 
   action: (action: Action) => request<{ ok: true; state: AudioState | null }>('POST', '/api/action', action),
   state: () => request<AudioState>('GET', '/api/state'),

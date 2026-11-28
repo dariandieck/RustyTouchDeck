@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { canFullscreen, hardReload, toggleFullscreen } from '../device';
-import { FullscreenIcon, LayoutIcon, LogoutIcon, MenuIcon, PlusIcon, ReloadIcon, SettingsIcon } from './Icons';
+import { FullscreenIcon, LayersIcon, LayoutIcon, LogoutIcon, MenuIcon, PlusIcon, ReloadIcon, SettingsIcon } from './Icons';
 
 interface Props {
   onNewPage: () => void;
   onGlobal: () => void;
   onLayout: () => void;
+  onLayouts: () => void;
   onLogout: () => void;
   notify: (text: string, kind?: 'error' | 'info') => void;
 }
 
 /** Burger menu in the bottom bar (edit mode only); opens upwards. */
-export function MainMenu({ onNewPage, onGlobal, onLayout, onLogout, notify }: Props) {
+export function MainMenu({ onNewPage, onGlobal, onLayout, onLayouts, onLogout, notify }: Props) {
   const [open, setOpen] = useState(false);
 
   function pick(fn: () => void) {
@@ -45,6 +46,9 @@ export function MainMenu({ onNewPage, onGlobal, onLayout, onLogout, notify }: Pr
                 <FullscreenIcon /> Fullscreen
               </button>
             )}
+            <button role="menuitem" onClick={() => pick(onLayouts)}>
+              <LayersIcon /> Layouts
+            </button>
             <button role="menuitem" onClick={() => pick(onLayout)}>
               <LayoutIcon /> Layout JSON
             </button>

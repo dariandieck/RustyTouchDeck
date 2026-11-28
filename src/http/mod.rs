@@ -4,6 +4,7 @@
 
 pub mod auth;
 mod images;
+pub mod layouts;
 mod static_files;
 
 use std::io::Read;
@@ -14,7 +15,7 @@ use std::time::Duration;
 use anyhow::{Result, anyhow};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tiny_http::{Header, Method, Request, Response, Server};
+use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
 use crate::actions::{self, Action, audio, clipboard, rgb};
 use crate::app::App;
@@ -53,8 +54,17 @@ impl Reply {
 
 pub fn start(app: Arc<App>) -> Result<()> {
     let bind = app.config.get().bind.clone();
-    let server = Arc::new(Server::http(&bind).map_err(|e| anyhow!("Port {bind} unavailable: {e}"))?);
-    log::info(&format!("Server running on {bind}"));
+    let server = if app.https {
+        let ssl = SslConfig { certificate: std::fs::read(&app.paths.cert)?, private_key: std::fs::read(&app.paths.key)? };
+        // tiny_http panics on an unreadable key instead of returning an error.
+        std::panic::catch_unwind(|| Server::https(&bind, ssl))
+            .map_err(|_| anyhow!("{} is not a valid PEM private key", app.paths.key.display()))?
+            .map_err(|e| anyhow!("HTTPS on {bind} failed: {e}"))?
+    } else {
+        Server::http(&bind).map_err(|e| anyhow!("Port {bind} unavailable: {e}"))?
+    };
+    let server = Arc::new(server);
+    log::info(&format!("Server running on {}://{bind}", if app.https { "https" } else { "http" }));
     for _ in 0..WORKERS {
         let server = server.clone();
         let app = app.clone();
@@ -108,6 +118,14 @@ fn route(req: &mut Request, app: &App) -> Reply {
     let url = req.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
 
+    if path == "/rootCA.crt" {
+        // Public certificate only (never the CA key): lets phones install and trust it.
+        return match std::fs::read(&app.paths.root_ca) {
+            Ok(pem) => Reply::bytes(pem, "application/x-x509-ca-cert")
+                .header("Content-Disposition", "attachment; filename=\"RustyTouchDeck-rootCA.crt\""),
+            Err(_) => Reply::error(404, "No root CA in the data folder"),
+        };
+    }
     if !path.starts_with("/api/") {
         return static_files::serve(path);
     }
@@ -141,9 +159,10 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 return Reply::error(401, "Wrong password");
             }
             let token = app.sessions.create();
+            let secure = if app.https { "; Secure" } else { "" };
             Reply::ok().header(
                 "Set-Cookie",
-                format!("{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000", auth::COOKIE_NAME),
+                format!("{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000{secure}", auth::COOKIE_NAME),
             )
         }
         _ if !authenticated => Reply::error(401, "Not signed in"),
@@ -155,25 +174,23 @@ fn route(req: &mut Request, app: &App) -> Reply {
             Reply::ok().header("Set-Cookie", format!("{}=; Path=/; Max-Age=0", auth::COOKIE_NAME))
         }
 
-        (Method::Get, "/api/layout") => match std::fs::read(&app.paths.layout) {
-            Ok(bytes) => Reply::bytes(bytes, "application/json"),
-            Err(_) => Reply::json(200, Value::Null),
+        (Method::Get, "/api/layouts") => Reply::json(200, json!(layouts::list(&app.paths.layouts))),
+        (Method::Get, p) if p.starts_with(layouts::URL_PREFIX) => match layouts::load(&app.paths.layouts, &p[layouts::URL_PREFIX.len()..]) {
+            Some(bytes) => Reply::bytes(bytes, "application/json"),
+            None => Reply::error(404, "Layout not found"),
         },
-        (Method::Put, "/api/layout") => {
+        // Creates or overwrites. There is deliberately no DELETE: layouts are deleted on the PC.
+        (Method::Put, p) if p.starts_with(layouts::URL_PREFIX) => {
             let layout: Value = match read_json(req) {
                 Ok(v) => v,
                 Err(r) => return r,
             };
-            // Write to a temp file first, then rename: no half-written layout on crash.
-            let tmp = app.paths.layout.with_extension("json.tmp");
-            let text = layout.to_string();
-            let result = std::fs::write(&tmp, &text).and_then(|_| std::fs::rename(&tmp, &app.paths.layout));
-            match result {
+            match layouts::save(&app.paths.layouts, &p[layouts::URL_PREFIX.len()..], &layout) {
                 Ok(()) => {
-                    images::cleanup(&app.paths.images, &text);
+                    images::cleanup(&app.paths.images, &layouts::all_text(&app.paths.layouts));
                     Reply::ok()
                 }
-                Err(e) => Reply::error(500, e),
+                Err(e) => Reply::error(400, e),
             }
         }
 

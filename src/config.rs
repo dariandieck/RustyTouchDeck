@@ -18,10 +18,18 @@ pub const APP_NAME: &str = "RustyTouchDeck";
 pub struct Paths {
     pub data_dir: PathBuf,
     pub config: PathBuf,
-    pub layout: PathBuf,
+    /// One file per layout: `layouts/<id>.json`.
+    pub layouts: PathBuf,
+    /// Single layout file of older versions, moved into `layouts` on start.
+    pub legacy_layout: PathBuf,
     pub sessions: PathBuf,
     pub images: PathBuf,
     pub log: PathBuf,
+    /// TLS certificate and key (PEM, e.g. from mkcert). Both present = HTTPS.
+    pub cert: PathBuf,
+    pub key: PathBuf,
+    /// Root CA that signed `cert`; served at `/rootCA.crt` so phones can install it.
+    pub root_ca: PathBuf,
 }
 
 impl Paths {
@@ -31,14 +39,20 @@ impl Paths {
             None => PathBuf::from(std::env::var_os("APPDATA").context("APPDATA not set")?).join(APP_NAME),
         };
         let images = data_dir.join("images");
-        std::fs::create_dir_all(&images)
-            .with_context(|| format!("Cannot create data folder {}", data_dir.display()))?;
+        let layouts = data_dir.join("layouts");
+        for dir in [&images, &layouts] {
+            std::fs::create_dir_all(dir).with_context(|| format!("Cannot create data folder {}", dir.display()))?;
+        }
         Ok(Self {
             config: data_dir.join("config.toml"),
-            layout: data_dir.join("layout.json"),
+            layouts,
+            legacy_layout: data_dir.join("layout.json"),
             sessions: data_dir.join("sessions.json"),
             images,
             log: data_dir.join("rustytouchdeck.log"),
+            cert: data_dir.join("cert.pem"),
+            key: data_dir.join("key.pem"),
+            root_ca: data_dir.join("rootCA.pem"),
             data_dir,
         })
     }

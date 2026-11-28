@@ -950,6 +950,33 @@ textarea.input {
   background: none;
 }
 
+.layout-list {
+  display: grid;
+  gap: 6px;
+}
+.layout-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.layout-list button.on {
+  border-color: var(--accent);
+}
+.layout-list svg {
+  flex: none;
+  color: var(--accent);
+}
+
 .checklist {
   display: grid;
   gap: 8px;

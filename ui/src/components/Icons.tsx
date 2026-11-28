@@ -95,6 +95,19 @@ export const PageIcon = () => (
   </svg>
 );
 
+export const LayersIcon = () => (
+  <svg {...base}>
+    <path d="M12 3l9 4.5-9 4.5-9-4.5z" />
+    <path d="M3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5" />
+  </svg>
+);
+
+export const CheckIcon = () => (
+  <svg {...base}>
+    <path d="M4 12.5l5 5L20 6.5" />
+  </svg>
+);
+
 export const DownloadIcon = () => (
   <svg {...base}>
     <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
