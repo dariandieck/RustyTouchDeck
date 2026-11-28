@@ -60,7 +60,12 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
 
   function changeType(type: string) {
     const next = actionDef(type);
-    setDraft((d) => autoFill({ ...d, action: newAction(type) }, def ?? {}, next ?? {}));
+    const action: Action = newAction(type);
+    // Device lists start with every known output checked.
+    for (const f of next?.fields ?? []) {
+      if (f.type === 'outputs' && catalog) action[f.key] = catalog.outputs.map((o) => o.name);
+    }
+    setDraft((d) => autoFill({ ...d, action }, def ?? {}, next ?? {}));
   }
 
   function setParam(key: string, value: unknown) {

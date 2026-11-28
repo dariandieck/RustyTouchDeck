@@ -205,24 +205,22 @@ fn random_password() -> String {
 }
 
 const DEFAULT_CONFIG: &str = r#"# RustyTouchDeck configuration
-# Changes take effect immediately, no restart needed.
-
-# Password for the tablet.
-password = "{PASSWORD}"
+# Password for the device.
+password = "1234"
 
 # Address and port. 0.0.0.0 = reachable from the whole LAN. Changes require a restart.
 bind = "0.0.0.0:8420"
 
 # Number of remembered clipboard entries (RAM only).
-clipboard_history = 30
+clipboard_history = 10
 
 [signalrgb]
-# Local SignalRGB API (Settings > enable HTTP API). Most endpoints require Pro.
+# Local SignalRGB API. Most endpoints require Pro.
 url = "http://127.0.0.1:16038"
 
 # ---------------------------------------------------------------------------
-# Actions: programs and scripts the tablet is allowed to trigger.
-# The name in [actions.<id>] is the ID you select in the tablet editor.
+# Actions: programs and scripts the device is allowed to trigger.
+# The name in [actions.<id>] is the ID you select in the device editor.
 #
 # kind = "program"  -> start an .exe directly (path, args, cwd)
 # kind = "open"     -> open a file, folder, .lnk or URL (target)
@@ -246,26 +244,19 @@ name = "Task Manager"
 kind = "program"
 path = 'C:\Windows\System32\Taskmgr.exe'
 
-# [actions.spotify]
-# name = "Spotify"
-# kind = "program"
-# path = 'C:\Users\YOURNAME\AppData\Roaming\Spotify\Spotify.exe'
+[actions.spotify]
+name = "Spotify"
+kind = "program"
+path = 'C:\Users\Darian\AppData\Roaming\Spotify\Spotify.exe'
 
-# [actions.steam_game]
-# name = "Clustertruck"
-# kind = "open"
-# target = "steam://rungameid/397950"
+[actions.steam_game]
+name = "Clustertruck"
+kind = "open"
+target = "steam://rungameid/397950"
 
-# [actions.lock]
-# name = "Lock"
-# kind = "script"
-# shell = "cmd"
-# inline = "rundll32.exe user32.dll,LockWorkStation"
-
-# [actions.backup]
-# name = "Backup"
-# kind = "script"
-# shell = "powershell"
-# file = 'C:\Scripts\backup.ps1'
-# hidden = true
+[actions.lock]
+name = "Lock"
+kind = "script"
+shell = "cmd"
+inline = "rundll32.exe user32.dll,LockWorkStation"
 "#;
