@@ -772,6 +772,8 @@ textarea.input {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px 8px;
+  /* Dragged down to close (Sheet.tsx): the browser must not scroll instead. */
+  touch-action: none;
 }
 .sheet-body {
   flex: 1 1 auto;
@@ -977,6 +979,13 @@ textarea.input {
 .token-field input.input::placeholder {
   color: var(--muted);
   -webkit-text-fill-color: var(--muted);
+}
+.token-mirror-text {
+  display: inline-block;
+  white-space: pre;
+}
+.token-field input.input {
+  touch-action: pan-y;
 }
 .token-mirror {
   position: absolute;
