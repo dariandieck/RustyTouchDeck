@@ -110,7 +110,7 @@ function TextIcon({ text }: { text: string }) {
   }, [text]);
 
   return (
-    <span ref={ref} className="icon-text" style={{ lineHeight: LINE_HEIGHT }}>
+    <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT }}>
       {text}
     </span>
   );

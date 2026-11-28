@@ -410,7 +410,7 @@ textarea.input {
   height: 80cqh;
   border-radius: 12%;
 }
-.icon-text {
+.icon-label {
   display: block;
   width: 94%;
   overflow: hidden;
@@ -422,7 +422,7 @@ textarea.input {
   word-break: normal;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
-.icon-text.clamped {
+.icon-label.clamped {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
