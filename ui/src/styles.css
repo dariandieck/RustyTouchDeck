@@ -957,6 +957,36 @@ textarea.input {
   background: none;
 }
 
+/* Value picker above the text field, so it stays visible above the on-screen keyboard. */
+.var-list {
+  display: grid;
+  gap: 6px;
+}
+.var-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.var-list small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 55%;
+}
+.btn.on {
+  border-color: var(--accent);
+}
+
 .layout-list {
   display: grid;
   gap: 6px;

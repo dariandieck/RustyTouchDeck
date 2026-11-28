@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { normalizeImage } from '../image';
-import { TEXT_SOURCES, infoText, useAppInfo } from '../appInfo';
+import { VARIABLES, expandVariables, hasVariable, tileText, useAppInfo } from '../appInfo';
 import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
 import { SVG_CATEGORIES, SVG_ICONS } from '../svgIcons';
-import type { IconMode, TextSource, Tile } from '../types';
+import type { IconMode, Tile } from '../types';
 import { RangeField } from './RangeField';
 import { SvgIcon } from './TileIcon';
 
@@ -62,7 +62,7 @@ export function IconEditor({ tile, set }: Props) {
 
         {mode === 'svg' && <SvgPicker value={tile.svg} onPick={(svg) => set({ svg })} />}
 
-        {mode === 'text' && <TextSourceEditor tile={tile} set={set} />}
+        {mode === 'text' && <TextEditor tile={tile} set={set} />}
 
         {mode === 'image' && (
           <>
@@ -231,24 +231,58 @@ function SvgList({ value, query, setQuery, onPick }: { value?: string; query: st
   );
 }
 
-/** Own text, or build info of the server that updates with every new build. */
-function TextSourceEditor({ tile, set }: Props) {
-  const source = tile.textSource ?? 'custom';
-  const info = useAppInfo(source !== 'custom');
+/** Keeps the focus (and the on-screen keyboard) in the text field while tapping these buttons. */
+const keepFocus = {
+  onPointerDown: (e: React.PointerEvent) => e.preventDefault(),
+  onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
+};
+
+/** Text picture with insertable values (`<<key>>`), e.g. the commit of the running build. */
+function TextEditor({ tile, set }: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const text = tileText(tile);
+  const variables = hasVariable(text);
+  const info = useAppInfo(open || variables);
+
+  function insert(key: string) {
+    const el = input.current;
+    const token = `<<${key}>>`;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    set({ text: text.slice(0, start) + token + text.slice(end), textSource: undefined });
+    setOpen(false);
+    // Focus within the tap keeps or opens the keyboard; the caret moves after the new text renders.
+    el?.focus();
+    setTimeout(() => el?.setSelectionRange(start + token.length, start + token.length));
+  }
+
   return (
     <>
-      <select className="input" value={source} onChange={(e) => set({ textSource: e.target.value as TextSource })} aria-label="Text content">
-        {TEXT_SOURCES.map((s) => (
-          <option key={s.value} value={s.value}>
-            {s.label}
-          </option>
-        ))}
-      </select>
-      {source === 'custom' ? (
-        <input className="input" placeholder="Text on the button" maxLength={60} value={tile.text ?? ''} onChange={(e) => set({ text: e.target.value })} />
-      ) : (
-        <small className="muted">{info ? `Currently: ${infoText(info, source)}. Updates with every new build.` : 'Loading …'}</small>
+      {open && (
+        <div className="var-list">
+          {VARIABLES.map((v) => (
+            <button key={v.key} {...keepFocus} onClick={() => insert(v.key)}>
+              <span>{v.label}</span>
+              <small className="muted">{info ? v.value(info) : '…'}</small>
+            </button>
+          ))}
+        </div>
       )}
+      <div className="row nowrap">
+        <input
+          ref={input}
+          className="input"
+          placeholder="Text on the button"
+          maxLength={80}
+          value={text}
+          onChange={(e) => set({ text: e.target.value, textSource: undefined })}
+        />
+        <button className={`btn${open ? ' on' : ''}`} {...keepFocus} onClick={() => setOpen(!open)} aria-expanded={open}>
+          Insert value
+        </button>
+      </div>
+      {variables && <small className="muted">Shows: {expandVariables(text, info)}. Values update with every new build.</small>}
     </>
   );
 }

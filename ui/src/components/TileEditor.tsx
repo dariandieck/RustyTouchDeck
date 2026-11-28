@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { hasVariable, tileText } from '../appInfo';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { api } from '../api';
 import { ACTIVE_COLORS, COLORS } from '../layout';
-import type { Action, AudioState, Catalog,Page, RgbEffect, Span, Tile } from '../types';
+import type { Action, AudioState, Catalog, Page, RgbEffect, SliderBinding, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -23,6 +24,9 @@ interface Props {
 
 /** Sample state so the preview of a slider shows its fill color. */
 const PREVIEW_AUDIO: AudioState = { volume: 60, muted: false, mic_muted: false, output: null };
+
+/** What a slider tile can control. More bindings: `SliderBinding` in types.ts + rendering in TileView. */
+const SLIDER_BINDINGS: { value: SliderBinding; label: string }[] = [{ value: 'volume', label: 'System volume' }];
 
 const SIZES: { w: Span; h: Span; label: string }[] = [
   { w: 1, h: 1, label: '1×1' },
@@ -69,8 +73,8 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     );
   }
 
-  // Build-info tiles may just show text without an action.
-  const showsInfo = draft.iconMode === 'text' && !!draft.textSource && draft.textSource !== 'custom';
+  // Tiles that show a value (e.g. the commit) may have no action.
+  const showsInfo = draft.iconMode === 'text' && hasVariable(tileText(draft));
   const canSave = draft.kind === 'slider' || !!draft.action || showsInfo;
 
   return (
@@ -129,10 +133,23 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
               }))
             }
           >
-            Volume slider
+            Slider
           </button>
         </div>
       </div>
+
+      {draft.kind === 'slider' && (
+        <label className="field">
+          <span>Controls</span>
+          <select className="input" value={draft.slider ?? 'volume'} onChange={(e) => set({ slider: e.target.value as SliderBinding })}>
+            {SLIDER_BINDINGS.map((b) => (
+              <option key={b.value} value={b.value}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {draft.kind === 'button' && (
         <>

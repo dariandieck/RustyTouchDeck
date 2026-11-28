@@ -2,6 +2,7 @@
 export type Action = { type: string; [key: string]: unknown };
 
 /** Text-mode content: own text or build info of the server (GET /api/info). */
+/** Legacy: build info chosen per tile; now `<<key>>` tokens in `text` (see appInfo.ts). */
 export type TextSource = 'custom' | 'version' | 'commit' | 'message';
 
 export interface AppInfo {
@@ -26,9 +27,9 @@ export interface Tile {
   iconMode?: IconMode;
   /** Name of a built-in icon (`ui/src/svgIcons.ts`), shown in svg mode. */
   svg?: string;
-  /** Shown in text mode; the font shrinks to fit, then it is cut with an ellipsis. */
+  /** Shown in text mode; `<<key>>` tokens are replaced by values (appInfo.ts). The font shrinks to fit, then it is cut with an ellipsis. */
   text?: string;
-  /** Text mode: where the text comes from. Missing = 'custom' (`text`). */
+  /** Legacy, read only (see tileText in appInfo.ts). */
   textSource?: TextSource;
   /** Server path of an uploaded image (`/api/images/<name>`). */
   image?: string;

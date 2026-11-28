@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import type { AppInfo, TextSource } from './types';
+import type { AppInfo, Tile } from './types';
 
 let cached: Promise<AppInfo> | null = null;
 
@@ -22,14 +22,30 @@ export function useAppInfo(enabled = true): AppInfo | null {
   return info;
 }
 
-export const TEXT_SOURCES: { value: TextSource; label: string }[] = [
-  { value: 'custom', label: 'Custom text' },
-  { value: 'version', label: 'App version' },
-  { value: 'commit', label: 'Commit hash' },
-  { value: 'message', label: 'Commit message' },
+/** Values that can be inserted into a text picture as `<<key>>`. */
+export const VARIABLES: { key: string; label: string; value: (i: AppInfo) => string }[] = [
+  { key: 'version', label: 'App version', value: (i) => i.version },
+  { key: 'commit_hash', label: 'Commit hash', value: (i) => i.commit },
+  { key: 'commit_message', label: 'Commit message', value: (i) => i.message },
 ];
 
-export function infoText(info: AppInfo | null, source: TextSource): string {
-  if (!info || source === 'custom') return '';
-  return source === 'version' ? `v${info.version}` : info[source];
+const TOKEN = /<<(\w+)>>/g;
+
+export function hasVariable(text: string): boolean {
+  return Array.from(text.matchAll(TOKEN)).some((m) => VARIABLES.some((v) => v.key === m[1]));
+}
+
+/** Replaces known `<<key>>` tokens; unknown ones stay as typed. */
+export function expandVariables(text: string, info: AppInfo | null): string {
+  return text.replace(TOKEN, (token, key: string) => {
+    const v = VARIABLES.find((x) => x.key === key);
+    return v ? (info ? v.value(info) : '…') : token;
+  });
+}
+
+/** Older layouts stored the build info as `textSource` instead of a token in `text`. */
+const LEGACY: Record<string, string> = { version: 'v<<version>>', commit: '<<commit_hash>>', message: '<<commit_message>>' };
+
+export function tileText(tile: Tile): string {
+  return (tile.textSource && LEGACY[tile.textSource]) || tile.text || '';
 }
