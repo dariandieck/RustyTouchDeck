@@ -50,6 +50,7 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
   return (
     <Sheet
       title="Layouts"
+      fixedHeight
       onClose={onClose}
       footer={
         <>
@@ -87,13 +88,13 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
                 <button key={l.id} className={l.id === chosen ? 'on' : ''} onClick={() => setChosen(l.id)}>
                   <span>
                     {l.id === currentId ? currentName || l.name : l.name}
-                    {l.id === currentId && <small className="muted"> · current</small>}
+                    {l.id === currentId && <small className="muted"> (current)</small>}
                   </span>
                   {l.id === chosen && <CheckIcon />}
                 </button>
               ))}
             </div>
-            <small className="muted">Layouts can only be deleted on the PC: tray icon → Open layouts folder.</small>
+            <small className="muted">Layouts can only be deleted on the PC.</small>
           </>
         )}
       </div>

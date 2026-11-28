@@ -95,11 +95,22 @@ fn tray_data(hwnd: HWND) -> NOTIFYICONDATAW {
     }
 }
 
+/// The .exe icon (resource 1, embedded by build.rs) at 32 px; Windows default icon as fallback.
+unsafe fn app_icon() -> HICON {
+    unsafe {
+        GetModuleHandleW(None)
+            .ok()
+            .and_then(|module| LoadImageW(Some(module.into()), PCWSTR(1 as *const u16), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE).ok())
+            .map(|handle| HICON(handle.0))
+            .unwrap_or_else(|| LoadIconW(None, IDI_APPLICATION).unwrap_or_default())
+    }
+}
+
 unsafe fn add_tray_icon(hwnd: HWND) {
     let mut data = tray_data(hwnd);
     data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
-    data.hIcon = super::icon::create().unwrap_or_else(|| unsafe { LoadIconW(None, IDI_APPLICATION).unwrap_or_default() });
+    data.hIcon = unsafe { app_icon() };
     let tip: Vec<u16> = format!("RustyTouchDeck – {}", url()).encode_utf16().collect();
     let len = tip.len().min(data.szTip.len() - 1);
     data.szTip[..len].copy_from_slice(&tip[..len]);

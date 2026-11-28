@@ -1,6 +1,13 @@
-// The UI is embedded via include_dir!. If ui/dist is missing (UI not built yet),
-// a placeholder is created so `cargo build` still works.
+// 1. The UI is embedded via include_dir!. If ui/dist is missing (UI not built yet),
+//    a placeholder is created so `cargo build` still works.
+// 2. app.ico becomes the .exe icon: converted into a compiled resource file (.res) that
+//    the MSVC linker takes directly, so neither rc.exe nor an extra crate is needed.
 use std::path::Path;
+
+/// Resource ID of the icon group; the tray loads the icon by this ID too.
+const ICON_ID: u16 = 1;
+const RT_ICON: u16 = 3;
+const RT_GROUP_ICON: u16 = 14;
 
 fn main() {
     let dist = Path::new("ui/dist");
@@ -15,4 +22,56 @@ fn main() {
         .unwrap();
     }
     println!("cargo:rerun-if-changed=ui/dist");
+
+    println!("cargo:rerun-if-changed=app.ico");
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        let ico = std::fs::read("app.ico").expect("app.ico missing");
+        let res = Path::new(&std::env::var("OUT_DIR").unwrap()).join("app.res");
+        std::fs::write(&res, icon_res(&ico)).unwrap();
+        println!("cargo:rustc-link-arg-bins={}", res.display());
+    }
+}
+
+fn u16_at(b: &[u8], i: usize) -> u16 {
+    u16::from_le_bytes([b[i], b[i + 1]])
+}
+fn u32_at(b: &[u8], i: usize) -> u32 {
+    u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]])
+}
+
+/// One entry of a .res file: header with numeric type and name, then the data (4-byte aligned).
+fn push_resource(out: &mut Vec<u8>, kind: u16, id: u16, flags: u16, data: &[u8]) {
+    for v in [data.len() as u32, 32] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in [0xFFFF, kind, 0xFFFF, id] {
+        out.extend_from_slice(&u16::to_le_bytes(v));
+    }
+    out.extend_from_slice(&0u32.to_le_bytes()); // data version
+    out.extend_from_slice(&flags.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes()); // language: neutral
+    out.extend_from_slice(&[0; 8]); // version, characteristics
+    out.extend_from_slice(data);
+    out.resize(out.len().next_multiple_of(4), 0);
+}
+
+/// .ico file → .res: every image becomes an RT_ICON, plus an RT_GROUP_ICON directory
+/// that references them by ID instead of file offset.
+fn icon_res(ico: &[u8]) -> Vec<u8> {
+    let count = u16_at(ico, 4);
+    // A .res file starts with an empty entry.
+    let mut out = vec![0, 0, 0, 0, 32, 0, 0, 0, 0xFF, 0xFF, 0, 0, 0xFF, 0xFF, 0, 0];
+    out.resize(32, 0);
+    let mut group = vec![0, 0, 1, 0];
+    group.extend_from_slice(&count.to_le_bytes());
+    for i in 0..count {
+        let entry = &ico[6 + 16 * i as usize..][..16];
+        let (len, offset) = (u32_at(entry, 8) as usize, u32_at(entry, 12) as usize);
+        let image_id = ICON_ID + 1 + i;
+        push_resource(&mut out, RT_ICON, image_id, 0x1010, &ico[offset..offset + len]);
+        group.extend_from_slice(&entry[..12]);
+        group.extend_from_slice(&image_id.to_le_bytes());
+    }
+    push_resource(&mut out, RT_GROUP_ICON, ICON_ID, 0x1030, &group);
+    out
 }

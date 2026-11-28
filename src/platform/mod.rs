@@ -1,7 +1,6 @@
 //! Windows-specific helpers: COM, single instance, message box, LAN address.
 
 pub mod autostart;
-mod icon;
 pub mod window;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
