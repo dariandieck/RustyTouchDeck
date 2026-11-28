@@ -1,4 +1,5 @@
 import { MIN_BRIGHTNESS } from '../layout';
+import { viewportInfo } from '../device';
 import { wakeLockSupported } from '../wakeLock';
 import { RangeField } from './RangeField';
 import { Sheet } from './Sheet';
@@ -37,6 +38,8 @@ export function GlobalSheet({ edge, spacing, brightness, keepAwake, onKeepAwake,
           {wakeLockSupported() ? 'Brightness and screen setting apply to this device only.' : 'Keeping the screen on needs HTTPS (and iOS 16.4 or newer).'}
         </small>
       </div>
+      {/* Temporary: diagnoses the bottom bar position on iOS. */}
+      <small className="muted">{viewportInfo()}</small>
     </Sheet>
   );
 }

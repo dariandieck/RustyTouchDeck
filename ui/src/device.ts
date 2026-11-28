@@ -57,3 +57,45 @@ export function cleanReloadParam(): void {
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
 }
+
+const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/**
+ * iOS home-screen apps (viewport-fit=cover + black-translucent status bar) report a window
+ * height shorter than the screen on some iOS versions, mostly in portrait; the page then
+ * ends above the bottom edge and the bottom bar sits too high. There the app always covers
+ * the whole screen, so the screen height is the right page height.
+ */
+export function fitStandaloneHeight() {
+  if (!ios) return;
+  const apply = () => {
+    const portrait = matchMedia('(orientation: portrait)').matches;
+    // iOS reports screen size in portrait terms, independent of rotation.
+    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const height = Math.max(full, window.innerHeight);
+    document.documentElement.style.setProperty('--app-height', `${height}px`);
+  };
+  apply();
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', () => setTimeout(apply, 300));
+}
+
+/** Viewport numbers for diagnosing layout problems on a device (shown in the Global UI sheet). */
+export function viewportInfo(): string {
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.appendChild(probe);
+  const s = getComputedStyle(probe);
+  const insets = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map((v) => parseFloat(v)).join('/');
+  probe.remove();
+  const root = document.getElementById('root');
+  return [
+    `inner ${window.innerWidth}×${window.innerHeight}`,
+    `screen ${screen.width}×${screen.height}`,
+    `root ${root?.clientHeight}`,
+    `vv ${Math.round(window.visualViewport?.height ?? 0)}`,
+    `insets ${insets}`,
+    ios ? 'standalone' : 'browser',
+  ].join(' · ');
+}

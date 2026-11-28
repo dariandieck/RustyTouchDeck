@@ -23,7 +23,8 @@
 html,
 body,
 #root {
-  height: 100%;
+  /* --app-height: set by fitStandaloneHeight() in iOS home-screen apps. */
+  height: var(--app-height, 100%);
   margin: 0;
 }
 /* Only inner containers scroll; the document itself never moves (iOS rubber-banding). */
