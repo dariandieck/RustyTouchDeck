@@ -146,31 +146,29 @@ export function IconEditor({ tile, set }: Props) {
         )}
       </div>
 
-      {tile.kind === 'button' && (
-        <div className="field">
-          <span className="field-head">
-            Position in frame
-            {adjusted && (
-              <button className="link-btn" onClick={() => set({ iconScale: undefined, iconX: undefined, iconY: undefined })}>
-                Reset
-              </button>
-            )}
-          </span>
-          <div className="adjust">
-            <RangeField
-              label="Scale"
-              min={0.3}
-              max={3}
-              step={0.05}
-              value={tile.iconScale ?? 1}
-              format={(v) => `${v.toFixed(2)}×`}
-              onChange={(v) => set({ iconScale: v })}
-            />
-            <RangeField label="Offset X" min={-100} max={100} value={tile.iconX ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconX: v })} />
-            <RangeField label="Offset Y" min={-100} max={100} value={tile.iconY ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconY: v })} />
-          </div>
+      <div className="field">
+        <span className="field-head">
+          Position in frame
+          {adjusted && (
+            <button className="link-btn" onClick={() => set({ iconScale: undefined, iconX: undefined, iconY: undefined })}>
+              Reset
+            </button>
+          )}
+        </span>
+        <div className="adjust">
+          <RangeField
+            label="Scale"
+            min={0.3}
+            max={3}
+            step={0.05}
+            value={tile.iconScale ?? 1}
+            format={(v) => `${v.toFixed(2)}×`}
+            onChange={(v) => set({ iconScale: v })}
+          />
+          <RangeField label="Offset X" min={-100} max={100} value={tile.iconX ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconX: v })} />
+          <RangeField label="Offset Y" min={-100} max={100} value={tile.iconY ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconY: v })} />
         </div>
-      )}
+      </div>
     </>
   );
 }

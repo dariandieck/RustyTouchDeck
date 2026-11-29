@@ -150,22 +150,42 @@ function SliderTile({
         {...handlers}
       >
         <div className="slider-fill" style={{ width: `${value}%` }} />
-        <SliderIcon tile={tile} muted={!!audio?.muted} />
+        <SliderIcon tile={tile} muted={!!audio?.muted} value={Math.round(value)} />
         <span className="slider-value">{Math.round(value)}%</span>
       </div>
     </div>
   );
 }
 
-/** Emoji or SVG next to the slider value; a muted volume shows the mute icon instead. */
-function SliderIcon({ tile, muted }: { tile: Tile; muted: boolean }) {
-  const svg = tile.iconMode === 'svg' ? svgMarkup(muted ? 'volume-mute' : tile.svg) : undefined;
+/** Volume icons in order: silent, one wave, two waves; the slider swaps them with the value. */
+const LEVEL_EMOJIS = ['🔈', '🔉', '🔊'];
+const LEVEL_SVGS = ['volume-off', 'volume-low', 'volume-high'];
+/** From this value on the icon shows two waves. */
+const LOUD_FROM = 50;
+
+/** The icon of a volume family that matches the value; other icons stay as picked. */
+function levelIcon(icon: string | undefined, family: string[], value: number) {
+  if (!icon || !family.includes(icon)) return icon;
+  return family[value <= 0 ? 0 : value < LOUD_FROM ? 1 : 2];
+}
+
+/**
+ * Emoji or SVG next to the slider value; a muted volume shows the mute icon instead.
+ * Scale and offset move it like the picture of a button.
+ */
+function SliderIcon({ tile, muted, value }: { tile: Tile; muted: boolean; value: number }) {
+  const style = { transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})` };
+  const svg = tile.iconMode === 'svg' ? svgMarkup(muted ? 'volume-mute' : levelIcon(tile.svg, LEVEL_SVGS, value)) : undefined;
   if (svg) {
     return (
-      <span className="slider-icon">
+      <span className="slider-icon" style={style}>
         <SvgIcon markup={svg} className="slider-svg" color={tile.iconColor} />
       </span>
     );
   }
-  return <span className="slider-icon">{muted ? '🔇' : tile.icon}</span>;
+  return (
+    <span className="slider-icon" style={style}>
+      {muted ? '🔇' : levelIcon(tile.icon, LEVEL_EMOJIS, value)}
+    </span>
+  );
 }
