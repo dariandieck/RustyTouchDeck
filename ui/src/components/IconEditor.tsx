@@ -17,6 +17,9 @@ const MODES: { mode: IconMode; label: string }[] = [
   { mode: 'text', label: 'Text' },
 ];
 
+/** Slider tiles show a small icon next to the value: no image or text. */
+const SLIDER_MODES = MODES.filter((m) => m.mode === 'emoji' || m.mode === 'svg');
+
 interface Props {
   tile: Tile;
   set: (patch: Partial<Tile>) => void;
@@ -24,7 +27,8 @@ interface Props {
 
 /** Picture of a button: image (or generated placeholder), emoji, built-in SVG or text, plus scale/offset. */
 export function IconEditor({ tile, set }: Props) {
-  const mode = tile.kind === 'slider' ? 'emoji' : (tile.iconMode ?? 'image');
+  const modes = tile.kind === 'slider' ? SLIDER_MODES : MODES;
+  const mode = modes.find((m) => m.mode === tile.iconMode)?.mode ?? (tile.kind === 'slider' ? 'emoji' : 'image');
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,15 +55,13 @@ export function IconEditor({ tile, set }: Props) {
     <>
       <div className="field">
         <span>Icon</span>
-        {tile.kind === 'button' && (
-          <div className="segmented">
-            {MODES.map((m) => (
-              <button key={m.mode} className={mode === m.mode ? 'on' : ''} onClick={() => set({ iconMode: m.mode })}>
-                {m.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="segmented">
+          {modes.map((m) => (
+            <button key={m.mode} className={mode === m.mode ? 'on' : ''} onClick={() => set({ iconMode: m.mode })}>
+              {m.label}
+            </button>
+          ))}
+        </div>
 
         {mode === 'svg' && <SvgPicker value={tile.svg} onPick={(svg) => set({ svg })} />}
 

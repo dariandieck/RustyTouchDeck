@@ -199,7 +199,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
 
       <IconEditor tile={draft} set={set} />
 
-      {(draft.iconMode === 'svg' || draft.iconMode === 'text') && (
+      {(draft.iconMode === 'svg' || (draft.iconMode === 'text' && draft.kind === 'button')) && (
         <ColorField
           label={draft.iconMode === 'svg' ? 'Icon color' : 'Text color'}
           colors={ICON_COLORS}

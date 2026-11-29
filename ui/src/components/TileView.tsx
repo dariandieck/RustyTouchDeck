@@ -2,9 +2,10 @@ import { useRef, useState } from 'react';
 import { actionDef } from '../actions';
 import { VOLUME_HOLD_MS, useGrabSlider } from '../grabSlider';
 import { wiggleStyle } from '../icon';
+import { svgMarkup } from '../svgIcons';
 import type { Action, AudioState, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
-import { TileIcon } from './TileIcon';
+import { SvgIcon, TileIcon } from './TileIcon';
 
 interface Props {
   tile: Tile;
@@ -149,9 +150,22 @@ function SliderTile({
         {...handlers}
       >
         <div className="slider-fill" style={{ width: `${value}%` }} />
-        <span className="slider-icon">{audio?.muted ? '🔇' : tile.icon}</span>
+        <SliderIcon tile={tile} muted={!!audio?.muted} />
         <span className="slider-value">{Math.round(value)}%</span>
       </div>
     </div>
   );
+}
+
+/** Emoji or SVG next to the slider value; a muted volume shows the mute icon instead. */
+function SliderIcon({ tile, muted }: { tile: Tile; muted: boolean }) {
+  const svg = tile.iconMode === 'svg' ? svgMarkup(muted ? 'volume-mute' : tile.svg) : undefined;
+  if (svg) {
+    return (
+      <span className="slider-icon">
+        <SvgIcon markup={svg} className="slider-svg" color={tile.iconColor} />
+      </span>
+    );
+  }
+  return <span className="slider-icon">{muted ? '🔇' : tile.icon}</span>;
 }

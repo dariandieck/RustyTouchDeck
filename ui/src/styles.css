@@ -600,6 +600,12 @@ textarea.input {
   line-height: 1;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
 }
+.slider-svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  color: white;
+}
 .slider-value {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
