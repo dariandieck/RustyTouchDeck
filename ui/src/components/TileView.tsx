@@ -157,16 +157,24 @@ function SliderTile({
   );
 }
 
-/** Volume icons in order: silent, one wave, two waves; the slider swaps them with the value. */
-const LEVEL_EMOJIS = ['🔈', '🔉', '🔊'];
-const LEVEL_SVGS = ['volume-off', 'volume-low', 'volume-high'];
-/** From this value on the icon shows two waves. */
-const LOUD_FROM = 50;
+/** Volume icons from silent to loudest; the slider swaps them with the value. */
+/** Each with the value it starts at. Emoji have no three-wave speaker, hence fewer steps. */
+const LEVEL_EMOJIS = [
+  { icon: '🔈', from: 0 },
+  { icon: '🔉', from: 1 },
+  { icon: '🔊', from: 50 },
+];
+const LEVEL_SVGS = [
+  { icon: 'volume-off', from: 0 },
+  { icon: 'volume-low', from: 1 },
+  { icon: 'volume-mid', from: 33 },
+  { icon: 'volume-high', from: 66 },
+];
 
 /** The icon of a volume family that matches the value; other icons stay as picked. */
-function levelIcon(icon: string | undefined, family: string[], value: number) {
-  if (!icon || !family.includes(icon)) return icon;
-  return family[value <= 0 ? 0 : value < LOUD_FROM ? 1 : 2];
+function levelIcon(icon: string | undefined, levels: { icon: string; from: number }[], value: number) {
+  if (!icon || !levels.some((l) => l.icon === icon)) return icon;
+  return levels.filter((l) => value >= l.from).at(-1)?.icon ?? levels[0].icon;
 }
 
 /**

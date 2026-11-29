@@ -28,6 +28,10 @@ function gear(n: number, outer: number, inner: number) {
 }
 
 const SPEAKER = `<path d="M4 9h3l5-4v14l-5-4H4z" ${FILL}/>`;
+// Sound waves around the speaker, same center, so louder levels only add waves outside.
+const WAVE_1 = 'M15.2 8.8a4.5 4.5 0 0 1 0 6.4';
+const WAVE_2 = 'M17.3 6.7a7.5 7.5 0 0 1 0 10.6';
+const WAVE_3 = 'M19.4 4.6a10.5 10.5 0 0 1 0 14.8';
 const EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 const MIC = '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/>';
 const BELL = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>';
@@ -69,8 +73,9 @@ const LIST: [Category, string, string][] = [
   ['Media', 'broadcast', '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'],
 
   // Audio
-  ['Audio', 'volume-high', SPEAKER + '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'],
-  ['Audio', 'volume-low', SPEAKER + '<path d="M15.5 8.5a5 5 0 0 1 0 7"/>'],
+  ['Audio', 'volume-high', SPEAKER + `<path d="${WAVE_1}${WAVE_2}${WAVE_3}"/>`],
+  ['Audio', 'volume-mid', SPEAKER + `<path d="${WAVE_1}${WAVE_2}"/>`],
+  ['Audio', 'volume-low', SPEAKER + `<path d="${WAVE_1}"/>`],
   ['Audio', 'volume-off', SPEAKER],
   ['Audio', 'volume-mute', SPEAKER + '<path d="M16 9l6 6M22 9l-6 6"/>'],
   ['Audio', 'volume-plus', SPEAKER + '<path d="M19 8v8M15 12h8"/>'],
