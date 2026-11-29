@@ -11,13 +11,17 @@ import type { Tile } from '../types';
  */
 export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const inner = {
-    transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})`,
-  };
   const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : undefined;
   const raw = tile.iconMode === 'text' ? tileText(tile) : '';
   const info = useAppInfo(hasVariable(raw));
   const text = expandVariables(raw, info).trim() || undefined;
+  const scale = tile.iconScale ?? 1;
+  // Shrunk text keeps the full line width and gets a smaller font instead, so words that
+  // fit side by side again move back into one line.
+  const transformScale = text ? Math.max(1, scale) : scale;
+  const inner = {
+    transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${transformScale})`,
+  };
 
   let content;
   let frameClass = 'tile-icon';
@@ -28,7 +32,7 @@ export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: 
     content = <SvgIcon markup={svg} className="icon-svg" color={tile.iconColor} />;
   } else if (text) {
     frameClass += ' icon-text-frame';
-    content = <TextIcon text={text} color={tile.iconColor} />;
+    content = <TextIcon text={text} color={tile.iconColor} shrink={Math.min(1, scale)} />;
   } else if (tile.iconMode !== 'svg' && tile.iconMode !== 'text' && tile.image && broken !== tile.image) {
     content = <img className="icon-img" src={tile.image} alt="" draggable={false} onError={() => setBroken(tile.image!)} />;
   } else {
@@ -73,8 +77,9 @@ const LINE_HEIGHT = 1.1;
 /**
  * Text as picture: the largest font size at which the text fits the frame (words are not
  * broken). Below the minimum size the text is cut with an ellipsis instead.
+ * `shrink` (scale below 1) lowers the usable height only, the line width stays.
  */
-function TextIcon({ text, color }: { text: string; color?: string }) {
+function TextIcon({ text, color, shrink }: { text: string; color?: string; shrink: number }) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
@@ -83,7 +88,7 @@ function TextIcon({ text, color }: { text: string; color?: string }) {
     if (!el || !frame) return;
     const fit = () => {
       const width = el.clientWidth;
-      const height = frame.clientHeight * 0.9;
+      const height = frame.clientHeight * 0.9 * shrink;
       if (!width || !height) return;
       const fits = (px: number) => {
         el.style.fontSize = `${px}px`;
@@ -111,7 +116,7 @@ function TextIcon({ text, color }: { text: string; color?: string }) {
     const ro = new ResizeObserver(fit);
     ro.observe(frame);
     return () => ro.disconnect();
-  }, [text]);
+  }, [text, shrink]);
 
   return (
     <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT, color }}>
