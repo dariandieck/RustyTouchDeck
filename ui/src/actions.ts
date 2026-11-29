@@ -1,4 +1,4 @@
-import type { AudioState } from './types';
+import type { Action, AudioState } from './types';
 
 /**
  * Catalog of all action types for the editor.
@@ -33,7 +33,7 @@ export interface ActionDef {
   icon: string;
   fields?: Field[];
   /** Tile lights up while this state is active (e.g. muted). */
-  active?: (s: AudioState) => boolean;
+  active?: (s: AudioState, action: Action) => boolean;
 }
 
 export const GROUPS = ['Programs', 'Media', 'Audio', 'RGB', 'Input', 'Advanced'] as const;
@@ -81,6 +81,7 @@ export const ACTIONS: ActionDef[] = [
     label: 'Set output device',
     icon: '🎧',
     fields: [{ key: 'device', label: 'Device', type: 'output' }],
+    active: (s, a) => outputMatches(s.output, a.device),
   },
   {
     type: 'audio.output_cycle',
@@ -163,4 +164,10 @@ export function newAction(type: string) {
     if (f.default !== undefined) action[f.key] = structuredClone(f.default);
   }
   return action as { type: string };
+}
+
+/** Same rule as the server's device lookup: exact name or part of the name, case-insensitive. */
+function outputMatches(output: string | null, device: unknown): boolean {
+  if (!output || typeof device !== 'string' || !device.trim()) return false;
+  return output.toLowerCase().includes(device.trim().toLowerCase());
 }

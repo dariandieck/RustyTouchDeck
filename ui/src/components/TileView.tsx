@@ -54,7 +54,7 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
   if (tile.kind === 'slider') {
     body = <SliderTile tile={tile} style={style} className={`${classes} tile-slider`} editing={editing} audio={audio} onRun={onRun} />;
   } else {
-    const active = !!(audio && def?.active?.(audio));
+    const active = !!(audio && tile.action && def?.active?.(audio, tile.action));
     const press = async () => {
       if (editing || !tile.action) return;
       const ok = await onRun(tile.action);
