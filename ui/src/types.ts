@@ -40,6 +40,8 @@ export interface Tile {
   color: string;
   /** Border color while a toggle is active (e.g. muted). Missing = accent color. */
   activeColor?: string;
+  /** Emoji/SVG picture shows a speaker matching the system volume (volume slider, mute toggle). */
+  iconFollowsVolume?: boolean;
   /** Color of an SVG or text picture. Missing = white. */
   iconColor?: string;
   /** Fill color of a slider tile. Missing = accent color. */

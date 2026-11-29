@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { actionDef } from '../actions';
 import { VOLUME_HOLD_MS, useGrabSlider } from '../grabSlider';
-import { wiggleStyle } from '../icon';
+import { volumeIcon, wiggleStyle } from '../icon';
 import { svgMarkup } from '../svgIcons';
 import type { Action, AudioState, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
@@ -65,7 +65,7 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
     };
     body = (
       <button className={`${classes}${active ? ' tile-active' : ''}`} style={style} onClick={press} aria-label={name}>
-        <TileIcon tile={tile} fallbackLabel={def?.label} />
+        <TileIcon tile={audio ? volumeIcon(tile, audio.volume, audio.muted) : tile} fallbackLabel={def?.label} />
       </button>
     );
   }
@@ -157,43 +157,14 @@ function SliderTile({
   );
 }
 
-/** Volume icons from silent to loudest; the slider swaps them with the value. */
-/** Each with the value it starts at. Emoji have no three-wave speaker, hence fewer steps. */
-const LEVEL_EMOJIS = [
-  { icon: '🔈', from: 0 },
-  { icon: '🔉', from: 1 },
-  { icon: '🔊', from: 50 },
-];
-const LEVEL_SVGS = [
-  { icon: 'volume-off', from: 0 },
-  { icon: 'volume-low', from: 1 },
-  { icon: 'volume-mid', from: 33 },
-  { icon: 'volume-high', from: 66 },
-];
-
-/** The icon of a volume family that matches the value; other icons stay as picked. */
-function levelIcon(icon: string | undefined, levels: { icon: string; from: number }[], value: number) {
-  if (!icon || !levels.some((l) => l.icon === icon)) return icon;
-  return levels.filter((l) => value >= l.from).at(-1)?.icon ?? levels[0].icon;
-}
-
-/**
- * Emoji or SVG next to the slider value; a muted volume shows the mute icon instead.
- * Scale and offset move it like the picture of a button.
- */
+/** Emoji or SVG next to the slider value. Scale and offset move it like the picture of a button. */
 function SliderIcon({ tile, muted, value }: { tile: Tile; muted: boolean; value: number }) {
+  const shown = volumeIcon(tile, value, muted);
   const style = { transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})` };
-  const svg = tile.iconMode === 'svg' ? svgMarkup(muted ? 'volume-mute' : levelIcon(tile.svg, LEVEL_SVGS, value)) : undefined;
-  if (svg) {
-    return (
-      <span className="slider-icon" style={style}>
-        <SvgIcon markup={svg} className="slider-svg" color={tile.iconColor} />
-      </span>
-    );
-  }
+  const svg = tile.iconMode === 'svg' ? svgMarkup(shown.svg) : undefined;
   return (
     <span className="slider-icon" style={style}>
-      {muted ? '🔇' : levelIcon(tile.icon, LEVEL_EMOJIS, value)}
+      {svg ? <SvgIcon markup={svg} className="slider-svg" color={tile.iconColor} /> : shown.icon}
     </span>
   );
 }

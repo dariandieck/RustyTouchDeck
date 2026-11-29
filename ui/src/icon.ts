@@ -66,3 +66,34 @@ export function typedEmoji(input: string, previous: string): string | null {
   if (old >= 0) graphemes.splice(old, 1);
   return graphemes.find((g) => EMOJI.test(g)) ?? null;
 }
+
+/** Speaker icons from silent to loudest, each with the volume it starts at. Emoji have no three-wave speaker, hence fewer steps. */
+const VOLUME_EMOJIS = [
+  { icon: '🔈', from: 0 },
+  { icon: '🔉', from: 1 },
+  { icon: '🔊', from: 50 },
+];
+const VOLUME_SVGS = [
+  { icon: 'volume-off', from: 0 },
+  { icon: 'volume-low', from: 1 },
+  { icon: 'volume-mid', from: 33 },
+  { icon: 'volume-high', from: 66 },
+];
+
+/** Tiles that know the system volume: the volume slider and the mute toggle. */
+export function canFollowVolume(tile: Tile): boolean {
+  return tile.kind === 'slider' ? (tile.slider ?? 'volume') === 'volume' : tile.action?.type === 'audio.mute_toggle';
+}
+
+/**
+ * With `iconFollowsVolume`, an emoji or SVG picture is replaced by the speaker that matches
+ * the volume (mute icon while muted). Without it the picture never changes.
+ */
+export function volumeIcon(tile: Tile, volume: number, muted: boolean): Tile {
+  if (!tile.iconFollowsVolume || !canFollowVolume(tile)) return tile;
+  const pick = (levels: { icon: string; from: number }[], mute: string) =>
+    muted ? mute : (levels.filter((l) => Math.round(volume) >= l.from).at(-1) ?? levels[0]).icon;
+  if (tile.iconMode === 'svg') return { ...tile, svg: pick(VOLUME_SVGS, 'volume-mute') };
+  if (tile.iconMode === 'emoji' || tile.kind === 'slider') return { ...tile, icon: pick(VOLUME_EMOJIS, '🔇') };
+  return tile;
+}
