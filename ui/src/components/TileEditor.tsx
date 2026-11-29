@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { hasVariable, tileText } from '../appInfo';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
-import { canFollowVolume } from '../icon';
+import { canFollowSystem, followedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
 import type { Action, AudioState, Catalog, CatalogAction, Page, SliderBinding, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
@@ -200,10 +200,14 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
 
       <IconEditor tile={draft} set={set} />
 
-      {canFollowVolume(draft) && (draft.kind === 'slider' || draft.iconMode === 'emoji' || draft.iconMode === 'svg') && (
+      {canFollowSystem(draft) && (
         <label className="check">
-          <input type="checkbox" checked={!!draft.iconFollowsVolume} onChange={(e) => set({ iconFollowsVolume: e.target.checked })} />
-          Icon follows system volume
+          <input
+            type="checkbox"
+            checked={!!(draft.iconFollowsSystem ?? draft.iconFollowsVolume)}
+            onChange={(e) => set({ iconFollowsSystem: e.target.checked, iconFollowsVolume: undefined })}
+          />
+          {followedState(draft) === 'mic' ? 'Icon follows microphone' : 'Icon follows system volume'}
         </label>
       )}
 

@@ -1,4 +1,4 @@
-import type { Tile } from './types';
+import type { AudioState, Tile } from './types';
 
 const PLACEHOLDER_COLORS = [
   '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e', '#14b8a6',
@@ -80,20 +80,34 @@ const VOLUME_SVGS = [
   { icon: 'volume-high', from: 66 },
 ];
 
-/** Tiles that know the system volume: the volume slider and the mute toggle. */
-export function canFollowVolume(tile: Tile): boolean {
-  return tile.kind === 'slider' ? (tile.slider ?? 'volume') === 'volume' : tile.action?.type === 'audio.mute_toggle';
+/** Which system state a tile's picture can follow. */
+export function followedState(tile: Tile): 'volume' | 'mic' | null {
+  if (tile.kind === 'slider') return (tile.slider ?? 'volume') === 'volume' ? 'volume' : null;
+  if (tile.action?.type === 'audio.mute_toggle') return 'volume';
+  if (tile.action?.type === 'audio.mic_toggle') return 'mic';
+  return null;
+}
+
+/** Picture modes that can follow: there is no emoji for a muted microphone. */
+export function canFollowSystem(tile: Tile): boolean {
+  const state = followedState(tile);
+  if (state === 'mic') return tile.iconMode === 'svg';
+  return state === 'volume' && (tile.kind === 'slider' || tile.iconMode === 'emoji' || tile.iconMode === 'svg');
 }
 
 /**
- * With `iconFollowsVolume`, an emoji or SVG picture is replaced by the speaker that matches
- * the volume (mute icon while muted). Without it the picture never changes.
+ * With `iconFollowsSystem`, an emoji or SVG picture is replaced by the icon for the system
+ * state: the speaker matching the volume (mute icon while muted) or the mic on/off.
+ * Without it the picture never changes.
  */
-export function volumeIcon(tile: Tile, volume: number, muted: boolean): Tile {
-  if (!tile.iconFollowsVolume || !canFollowVolume(tile)) return tile;
+export function systemIcon(tile: Tile, audio: Pick<AudioState, 'volume' | 'muted' | 'mic_muted'>): Tile {
+  if (!(tile.iconFollowsSystem ?? tile.iconFollowsVolume) || !canFollowSystem(tile)) return tile;
+  if (followedState(tile) === 'mic') {
+    // null = no microphone: keep the picked icon.
+    return audio.mic_muted === null ? tile : { ...tile, svg: audio.mic_muted ? 'mic-off' : 'mic' };
+  }
   const pick = (levels: { icon: string; from: number }[], mute: string) =>
-    muted ? mute : (levels.filter((l) => Math.round(volume) >= l.from).at(-1) ?? levels[0]).icon;
+    audio.muted ? mute : (levels.filter((l) => Math.round(audio.volume) >= l.from).at(-1) ?? levels[0]).icon;
   if (tile.iconMode === 'svg') return { ...tile, svg: pick(VOLUME_SVGS, 'volume-mute') };
-  if (tile.iconMode === 'emoji' || tile.kind === 'slider') return { ...tile, icon: pick(VOLUME_EMOJIS, '🔇') };
-  return tile;
+  return { ...tile, icon: pick(VOLUME_EMOJIS, '🔇') };
 }

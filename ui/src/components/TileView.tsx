@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { actionDef } from '../actions';
 import { VOLUME_HOLD_MS, useGrabSlider } from '../grabSlider';
-import { volumeIcon, wiggleStyle } from '../icon';
+import { systemIcon, wiggleStyle } from '../icon';
 import { svgMarkup } from '../svgIcons';
 import type { Action, AudioState, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
@@ -65,7 +65,7 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
     };
     body = (
       <button className={`${classes}${active ? ' tile-active' : ''}`} style={style} onClick={press} aria-label={name}>
-        <TileIcon tile={audio ? volumeIcon(tile, audio.volume, audio.muted) : tile} fallbackLabel={def?.label} />
+        <TileIcon tile={audio ? systemIcon(tile, audio) : tile} fallbackLabel={def?.label} />
       </button>
     );
   }
@@ -159,7 +159,7 @@ function SliderTile({
 
 /** Emoji or SVG next to the slider value. Scale and offset move it like the picture of a button. */
 function SliderIcon({ tile, muted, value }: { tile: Tile; muted: boolean; value: number }) {
-  const shown = volumeIcon(tile, value, muted);
+  const shown = systemIcon(tile, { volume: value, muted, mic_muted: null });
   const style = { transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})` };
   const svg = tile.iconMode === 'svg' ? svgMarkup(shown.svg) : undefined;
   return (
