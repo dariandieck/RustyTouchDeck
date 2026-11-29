@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { hasVariable, tileText } from '../appInfo';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { canFollowSystem, followedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
@@ -57,6 +56,8 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
   }
 
   function changeType(type: string) {
+    // A button without action only shows its picture (e.g. text).
+    if (!type) return setDraft((d) => ({ ...d, action: undefined }));
     const next = actionDef(type);
     const action: Action = newAction(type);
     // Device lists start with every known output checked.
@@ -82,11 +83,8 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     );
   }
 
-  // Tiles that show a value (e.g. the commit) may have no action.
-  const showsInfo = draft.iconMode === 'text' && hasVariable(tileText(draft));
   // Big tiles shrink the preview cells so the preview keeps its size.
   const previewCols = Math.max(2, draft.w, draft.h);
-  const canSave = draft.kind === 'slider' || !!draft.action || showsInfo;
 
   return (
     <Sheet
@@ -112,7 +110,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
               Test
             </button>
           )}
-          <button className="btn primary" disabled={!canSave} onClick={() => onSave(draft, target)}>
+          <button className="btn primary" onClick={() => onSave(draft, target)}>
             Save
           </button>
         </>
@@ -167,9 +165,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
           <label className="field">
             <span>Action</span>
             <select className="input" value={draft.action?.type ?? ''} onChange={(e) => changeType(e.target.value)}>
-              <option value="" disabled>
-                Select ...
-              </option>
+              <option value="">None</option>
               {GROUPS.map((g) => (
                 <optgroup key={g} label={g}>
                   {ACTIONS.filter((a) => a.group === g).map((a) => (
