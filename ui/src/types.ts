@@ -14,7 +14,7 @@ export interface AppInfo {
 
 export type TileKind = 'button' | 'slider';
 export type SliderBinding = 'volume';
-export type Span = 1 | 2;
+export type Span = 1 | 2 | 3 | 4;
 /** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
 export type IconMode = 'image' | 'emoji' | 'svg' | 'text';
 

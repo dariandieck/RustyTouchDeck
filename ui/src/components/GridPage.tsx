@@ -42,7 +42,7 @@ function pack(tiles: Tile[], cols: number, rows: number) {
     for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (used[y][x]) return false;
     return true;
   };
-  const visible: Tile[] = [];
+  const visible: { tile: Tile; w: number; h: number }[] = [];
   for (const tile of tiles) {
     const w = Math.min(tile.w, cols);
     const h = Math.min(tile.h, rows);
@@ -54,7 +54,7 @@ function pack(tiles: Tile[], cols: number, rows: number) {
         placed = true;
       }
     }
-    if (placed) visible.push(tile);
+    if (placed) visible.push({ tile, w, h });
   }
   return { visible, hasRoom: used.some((row) => row.includes(false)) };
 }
@@ -159,10 +159,11 @@ export function GridPage({ page, editing, audio, spacing, onRun, onEditTile, onA
   return (
     <div className="grid-wrap" ref={grid.ref}>
       <div className="grid" style={{ '--cols': page.columns, '--cols-portrait': portraitColumns(page) } as React.CSSProperties}>
-        {visible.map((tile) => (
+        {visible.map(({ tile, w, h }) => (
           <TileView
             key={tile.id}
             tile={tile}
+            span={{ w, h }}
             editing={editing}
             audio={audio}
             onRun={onRun}

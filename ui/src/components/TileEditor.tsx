@@ -34,12 +34,9 @@ const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string }[] = [
   { kind: 'script', label: 'Script' },
 ];
 
-const SIZES: { w: Span; h: Span; label: string }[] = [
-  { w: 1, h: 1, label: '1×1' },
-  { w: 2, h: 1, label: '2×1' },
-  { w: 1, h: 2, label: '1×2' },
-  { w: 2, h: 2, label: '2×2' },
-];
+/** Largest tile span in both directions; GridPage clamps it to the page. */
+const MAX_SPAN = 4;
+const SPANS = Array.from({ length: MAX_SPAN }, (_, i) => (i + 1) as Span);
 
 export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDelete, onDuplicate, onTest, onClose }: Props) {
   const [draft, setDraft] = useState<Tile>(tile);
@@ -86,6 +83,8 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
 
   // Tiles that show a value (e.g. the commit) may have no action.
   const showsInfo = draft.iconMode === 'text' && hasVariable(tileText(draft));
+  // Big tiles shrink the preview cells so the preview keeps its size.
+  const previewCols = Math.max(2, draft.w, draft.h);
   const canSave = draft.kind === 'slider' || !!draft.action || showsInfo;
 
   return (
@@ -119,7 +118,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       }
     >
       <div className="editor-preview">
-        <div className="grid preview-grid" style={{ '--cols': 2 } as React.CSSProperties}>
+        <div className="grid preview-grid" style={{ '--cols': previewCols, '--cols-portrait': previewCols } as React.CSSProperties}>
           <TileView tile={draft} editing={false} audio={PREVIEW_AUDIO} onRun={async () => true} />
         </div>
       </div>
@@ -230,13 +229,23 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       )}
 
       <div className="field">
-        <span>Size</span>
-        <div className="segmented">
-          {SIZES.map((s) => (
-            <button key={s.label} className={draft.w === s.w && draft.h === s.h ? 'on' : ''} onClick={() => set({ w: s.w, h: s.h })}>
-              {s.label}
-            </button>
-          ))}
+        <span className="field-head">
+          Size
+          <b>
+            {draft.w}×{draft.h}
+          </b>
+        </span>
+        <div className="size-picker" role="group" aria-label="Size">
+          {SPANS.map((h) =>
+            SPANS.map((w) => (
+              <button
+                key={`${w}x${h}`}
+                className={w <= draft.w && h <= draft.h ? 'on' : ''}
+                onClick={() => set({ w, h })}
+                aria-label={`${w}×${h}`}
+              />
+            )),
+          )}
         </div>
       </div>
 

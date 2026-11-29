@@ -16,6 +16,8 @@ interface Props {
   handlers?: React.HTMLAttributes<HTMLElement>;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Span on the page, clamped to its columns and rows. Missing = the tile's own size. */
+  span?: { w: number; h: number };
 }
 
 /** Badge buttons must not start a drag of the tile underneath. */
@@ -25,23 +27,23 @@ const stopPointer = (e: React.PointerEvent) => e.stopPropagation();
  * A tile in a wrapper: the wrapper takes the grid slot, wiggle and drag;
  * the edit-mode badges sit on its corners (outside the clipped tile).
  */
-export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget, handlers = {}, onEdit, onDelete }: Props) {
+export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget, handlers = {}, onEdit, onDelete, span = tile }: Props) {
   const [flash, setFlash] = useState<'ok' | 'err' | null>(null);
   const def = actionDef(tile.action?.type);
 
   const wrapStyle = {
-    gridColumn: `span ${tile.w}`,
-    gridRow: `span ${tile.h}`,
+    gridColumn: `span ${span.w}`,
+    gridRow: `span ${span.h}`,
     transform: dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px) scale(1.05)` : undefined,
     zIndex: dragOffset ? 10 : undefined,
-    ...(editing ? wiggleStyle(tile.id, tile.w, tile.h) : {}),
+    ...(editing ? wiggleStyle(tile.id, span.w, span.h) : {}),
   } as React.CSSProperties;
 
   const wrapClasses = ['tile-wrap', editing ? 'wiggle' : '', dragOffset ? 'tile-dragging' : '', isDropTarget ? 'tile-drop' : '']
     .filter(Boolean)
     .join(' ');
 
-  const classes = ['tile', tile.w === 2 || tile.h === 2 ? 'tile-big' : '', editing ? 'tile-editing' : '', flash ? `tile-${flash}` : '']
+  const classes = ['tile', span.w > 1 || span.h > 1 ? 'tile-big' : '', editing ? 'tile-editing' : '', flash ? `tile-${flash}` : '']
     .filter(Boolean)
     .join(' ');
   const style = { '--c': tile.color, '--active': tile.activeColor, '--fill': tile.fillColor } as React.CSSProperties;

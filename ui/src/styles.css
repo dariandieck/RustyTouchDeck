@@ -849,6 +849,22 @@ textarea.input {
   letter-spacing: 0.04em;
 }
 
+.size-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 6px;
+}
+.size-picker button {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+}
+.size-picker button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
 .segmented {
   display: flex;
   background: var(--bg);
@@ -883,7 +899,7 @@ textarea.input {
   background: var(--bg-2);
 }
 .preview-grid {
-  --cell: 125px;
+  --cell: calc((260px - 10px * (var(--cols) - 1)) / var(--cols));
   width: 260px;
   gap: 10px;
 }
@@ -1204,7 +1220,7 @@ textarea.input {
     top: 0;
   }
   .preview-grid {
-    --cell: 88px;
+    --cell: calc((180px - 10px * (var(--cols) - 1)) / var(--cols));
     width: 180px;
   }
 }
