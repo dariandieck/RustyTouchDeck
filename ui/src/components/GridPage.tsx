@@ -113,11 +113,13 @@ export function GridPage({ page, editing, state, spacing, onRun, onEditTile, onA
   const dragRef = useRef<Drag | null>(null);
   const liftTimer = useRef(0);
   const grid = useGridSize(page, spacing);
-  const { visible, hasRoom } = useMemo(
-    () => (grid.rows ? pack(page.tiles, grid.cols, grid.rows) : { visible: [], hasRoom: false }),
+  const { visible, hasRoom, used } = useMemo(
+    () => (grid.rows ? pack(page.tiles, grid.cols, grid.rows) : { visible: [], hasRoom: false, used: 0 }),
     [page.tiles, grid.cols, grid.rows],
   );
   const hidden = page.tiles.length - visible.length;
+  // Tiles in the last row that fits: the page is full, so the leftover height is split above and below.
+  const full = used > 0 && used === grid.rows;
 
   const endDrag = () => {
     window.clearTimeout(liftTimer.current);
@@ -180,7 +182,7 @@ export function GridPage({ page, editing, state, spacing, onRun, onEditTile, onA
       : {};
 
   return (
-    <div className="grid-wrap" ref={grid.ref}>
+    <div className={`grid-wrap${full ? ' grid-full' : ''}`} ref={grid.ref}>
       <div
         className="grid"
         style={
