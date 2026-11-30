@@ -195,19 +195,21 @@ textarea.input {
 
 /* --- Deck ------------------------------------------------------------------------ */
 .deck {
+  /* At most 20 px of the bottom inset: the bar may sit next to the home indicator. The iPhone
+     inset is 21 px in landscape (looks right) but 34 px in portrait (bar too high). */
+  --inset-bottom: min(env(safe-area-inset-bottom), 20px);
+  --bar-height: 40px;
   height: 100%;
   display: flex;
   flex-direction: column;
-  /* At most 20 px of the bottom inset: the bar may sit next to the home indicator. The iPhone
-     inset is 21 px in landscape (looks right) but 34 px in portrait (bar too high). */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) min(env(safe-area-inset-bottom), 20px) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--inset-bottom) env(safe-area-inset-left);
 }
 
 /* Bottom bar: page dots, plus edit controls in edit mode. Same height in both modes,
    so entering edit mode doesn't move the tiles. */
 .bottombar {
   flex: none;
-  height: 40px;
+  height: var(--bar-height);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   /* Fixed row: the 42 px edit buttons overflow it instead of growing the row and moving the dots. */
@@ -279,9 +281,11 @@ textarea.input {
   flex: 0 0 100%;
   min-width: 0;
   overflow: hidden;
-  /* Edge spacing is a layout setting (--edge); at least 14px on top for the
+  /* Edge spacing is a layout setting (--edge). Top and bottom count from the screen edge:
+     the status bar inset and the page dots bar lie inside it. At least 14px on top for the
      edit-mode corner badges, the same in both modes. */
-  padding: max(14px, var(--edge, 24px)) var(--edge, 24px) var(--edge, 24px);
+  padding: max(14px, calc(var(--edge, 24px) - env(safe-area-inset-top))) var(--edge, 24px)
+    max(0px, calc(var(--edge, 24px) - var(--bar-height) - var(--inset-bottom)));
 }
 
 /* Tile size from container width: square cells, any number of columns. */
