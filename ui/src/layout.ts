@@ -81,8 +81,9 @@ const GREEN = '#22c55e';
 
 /**
  * Built from the user's own layout. Program IDs match the config.toml template; output
- * devices and the uploaded Spotify image exist on the user's PC only (a missing image
- * falls back to the placeholder).
+ * devices exist on the user's PC only. The Spotify image is downloaded again from its
+ * web address when missing; the uploaded Task Manager image has no source and falls back
+ * to the placeholder elsewhere.
  */
 export function defaultLayout(): Layout {
   const media = page('Media', 6, 3, [
@@ -127,9 +128,13 @@ export function defaultLayout(): Layout {
 
   const programs = page('Programs', 6, 2, [
     makeTile(run('notepad'), { label: 'Notepad', ...svg('clipboard') }),
-    makeTile(run('taskmanager'), { label: 'Task Manager', ...svg('chart-line') }),
+    makeTile(run('taskmanager'), { label: 'Task Manager', iconMode: 'image', image: '/api/images/3b9643416d4fc96f.png' }),
     makeTile(run('lock'), { label: 'Lock', ...svg('lock') }),
-    makeTile(run('spotify'), { label: 'Spotify', iconMode: 'image', image: '/api/images/42fdfd0363583413.png' }),
+    makeTile(run('spotify'), {
+      label: 'Spotify',
+      iconMode: 'image',
+      image: '/api/images/42fdfd0363583413.png',
+    }),
     makeTile(run('explorer'), { label: 'Downloads', ...svg('folder-open') }),
     makeTile(run('steam_game'), { label: 'Clustertruck', ...svg('gamepad') }),
     makeTile(undefined, { label: 'Terminal', icon: '🧩', ...svg('terminal') }),

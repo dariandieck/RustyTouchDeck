@@ -207,7 +207,7 @@ fn random_password() -> String {
 
 const DEFAULT_CONFIG: &str = r#"# RustyTouchDeck configuration
 # Password for the device.
-password = "1234"
+password = "{PASSWORD}"
 
 # Address and port. 0.0.0.0 = reachable from the whole LAN. Changes require a restart.
 bind = "0.0.0.0:8420"
