@@ -43,6 +43,7 @@ function pack(tiles: Tile[], cols: number, rows: number) {
     return true;
   };
   const visible: { tile: Tile; w: number; h: number }[] = [];
+  let bottom = 0;
   for (const tile of tiles) {
     const w = Math.min(tile.w, cols);
     const h = Math.min(tile.h, rows);
@@ -51,18 +52,35 @@ function pack(tiles: Tile[], cols: number, rows: number) {
       for (let c = 0; c < cols && !placed; c++) {
         if (!fits(r, c, w, h)) continue;
         for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) used[y][x] = true;
+        bottom = Math.max(bottom, r + h);
         placed = true;
       }
     }
     if (placed) visible.push({ tile, w, h });
   }
-  return { visible, hasRoom: used.some((row) => row.includes(false)) };
+  return { visible, hasRoom: used.some((row) => row.includes(false)), used: bottom };
 }
 
-/** Rows that fit into the page height: the page never scrolls. */
+/** Rows all tiles of a page take with this many columns. */
+function rowsNeeded(tiles: Tile[], cols: number) {
+  const { visible, used } = pack(tiles, cols, tiles.reduce((n, t) => n + t.h, 0));
+  return visible.length ? used : 0;
+}
+
+/**
+ * Tiles may shrink to this share of their width-based size when that fits more rows
+ * (wide pages in landscape are short).
+ */
+const MIN_CELL_SCALE = 0.8;
+
+/**
+ * Rows that fit into the page height: the page never scrolls. Cells are as wide as the
+ * columns allow; when that hides rows, they shrink (down to MIN_CELL_SCALE) to fit more.
+ * `cell` is set only when shrunk, otherwise CSS derives it from the width.
+ */
 function useGridSize(page: Page, spacing: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ cols: page.columns, rows: 0 });
+  const [size, setSize] = useState<{ cols: number; rows: number; cell?: number }>({ cols: page.columns, rows: 0 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -71,10 +89,15 @@ function useGridSize(page: Page, spacing: number) {
       const cols = portrait ? portraitColumns(page) : page.columns;
       const { width, height } = el.getBoundingClientRect();
       if (width === 0) return;
+      const rowsFor = (cell: number) => Math.max(1, Math.floor((height + cell * spacing + 0.5) / (cell * (1 + spacing))));
       // Same formula as --cell in styles.css.
-      const cell = width / (cols + (cols - 1) * spacing);
-      const gap = cell * spacing;
-      setSize({ cols, rows: Math.max(1, Math.floor((height + gap + 0.5) / (cell + gap))) });
+      const full = width / (cols + (cols - 1) * spacing);
+      const rows = rowsFor(full);
+      for (let r = Math.min(rowsNeeded(page.tiles, cols), rowsFor(full * MIN_CELL_SCALE)); r > rows; r--) {
+        const cell = height / (r + (r - 1) * spacing);
+        if (cell >= full * MIN_CELL_SCALE) return setSize({ cols, rows: r, cell });
+      }
+      setSize({ cols, rows });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -158,7 +181,16 @@ export function GridPage({ page, editing, state, spacing, onRun, onEditTile, onA
 
   return (
     <div className="grid-wrap" ref={grid.ref}>
-      <div className="grid" style={{ '--cols': page.columns, '--cols-portrait': portraitColumns(page) } as React.CSSProperties}>
+      <div
+        className="grid"
+        style={
+          {
+            '--cols': page.columns,
+            '--cols-portrait': portraitColumns(page),
+            ...(grid.cell && { '--cell': `${grid.cell}px`, width: grid.cell * (grid.cols + (grid.cols - 1) * spacing), marginInline: 'auto' }),
+          } as React.CSSProperties
+        }
+      >
         {visible.map(({ tile, w, h }) => (
           <TileView
             key={tile.id}
