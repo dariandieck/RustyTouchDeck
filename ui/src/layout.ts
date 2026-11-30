@@ -1,4 +1,5 @@
 import { actionDef, newAction } from './actions';
+export { MIN_BRIGHTNESS } from './actions';
 import type { Action, Layout, Page, Tile } from './types';
 
 /** crypto.randomUUID is only available over HTTPS, hence custom IDs. */
@@ -16,8 +17,6 @@ export function newLayoutId(): string {
 
 export const DEFAULT_EDGE = 24;
 export const DEFAULT_SPACING = 10;
-/** Lower limit, so the page can't be dimmed into unusable darkness. */
-export const MIN_BRIGHTNESS = 15;
 
 export const COLORS = [
   '#1f2937',

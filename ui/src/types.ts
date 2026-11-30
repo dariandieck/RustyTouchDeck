@@ -13,7 +13,7 @@ export interface AppInfo {
 }
 
 export type TileKind = 'button' | 'slider';
-export type SliderBinding = 'volume';
+export type SliderBinding = 'volume' | 'brightness';
 export type Span = 1 | 2 | 3 | 4;
 /** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
 export type IconMode = 'image' | 'emoji' | 'svg' | 'text';
@@ -91,6 +91,12 @@ export interface AudioState {
   muted: boolean;
   mic_muted: boolean | null;
   output: string | null;
+}
+
+/** Server state plus this device's own screen settings, for active borders and sliders. */
+export interface DeckState extends AudioState {
+  brightness: number;
+  keepAwake: boolean;
 }
 
 export interface CatalogAction {

@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react';
-import { actionDef } from '../actions';
+import { MIN_BRIGHTNESS, actionDef } from '../actions';
 import { VOLUME_HOLD_MS, useGrabSlider } from '../grabSlider';
 import { systemIcon, wiggleStyle } from '../icon';
 import { svgMarkup } from '../svgIcons';
-import type { Action, AudioState, Tile } from '../types';
+import type { Action, DeckState, SliderBinding, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
 import { SvgIcon, TileIcon } from './TileIcon';
 
 interface Props {
   tile: Tile;
   editing: boolean;
-  audio: AudioState | null;
+  state: DeckState | null;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
   dragOffset?: { x: number; y: number } | null;
   isDropTarget?: boolean;
@@ -28,7 +28,7 @@ const stopPointer = (e: React.PointerEvent) => e.stopPropagation();
  * A tile in a wrapper: the wrapper takes the grid slot, wiggle and drag;
  * the edit-mode badges sit on its corners (outside the clipped tile).
  */
-export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget, handlers = {}, onEdit, onDelete, span = tile }: Props) {
+export function TileView({ tile, editing, state, onRun, dragOffset, isDropTarget, handlers = {}, onEdit, onDelete, span = tile }: Props) {
   const [flash, setFlash] = useState<'ok' | 'err' | null>(null);
   const def = actionDef(tile.action?.type);
 
@@ -52,9 +52,9 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
 
   let body;
   if (tile.kind === 'slider') {
-    body = <SliderTile tile={tile} style={style} className={`${classes} tile-slider`} editing={editing} audio={audio} onRun={onRun} />;
+    body = <SliderTile tile={tile} style={style} className={`${classes} tile-slider`} editing={editing} state={state} onRun={onRun} />;
   } else {
-    const active = !!(audio && tile.action && def?.active?.(audio, tile.action));
+    const active = !!(state && tile.action && def?.active?.(state, tile.action));
     const press = async () => {
       if (editing || !tile.action) return;
       const ok = await onRun(tile.action);
@@ -65,7 +65,7 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
     };
     body = (
       <button className={`${classes}${active ? ' tile-active' : ''}`} style={style} onClick={press} aria-label={name}>
-        <TileIcon tile={audio ? systemIcon(tile, audio) : tile} fallbackLabel={def?.label} />
+        <TileIcon tile={state ? systemIcon(tile, state) : tile} fallbackLabel={def?.label} />
       </button>
     );
   }
@@ -89,8 +89,14 @@ export function TileView({ tile, editing, audio, onRun, dragOffset, isDropTarget
 
 const SEND_INTERVAL_MS = 80;
 
+/** What each slider binding sets and reads. Only server actions are throttled. */
+const SLIDERS: Record<SliderBinding, { action: string; min: number; read: (s: DeckState) => number; throttle: boolean; label: string }> = {
+  volume: { action: 'audio.volume_set', min: 0, read: (s) => s.volume, throttle: true, label: 'Volume' },
+  brightness: { action: 'screen.brightness', min: MIN_BRIGHTNESS, read: (s) => s.brightness, throttle: false, label: 'Brightness' },
+};
+
 /**
- * Volume slider: the whole tile is the track. Rest the finger briefly anywhere on it,
+ * Slider tile: the whole tile is the track. Rest the finger briefly anywhere on it,
  * then sideways movement changes the value relatively; it never jumps to the finger.
  */
 function SliderTile({
@@ -98,30 +104,32 @@ function SliderTile({
   style,
   className,
   editing,
-  audio,
+  state,
   onRun,
 }: {
   tile: Tile;
   style: React.CSSProperties;
   className: string;
   editing: boolean;
-  audio: AudioState | null;
+  state: DeckState | null;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
 }) {
-  // While dragging, the local value wins; afterwards the server state again.
+  const binding = SLIDERS[tile.slider ?? 'volume'] ?? SLIDERS.volume;
+  const { min } = binding;
+  // While dragging, the local value wins; afterwards the reported state again.
   const [local, setLocal] = useState<number | null>(null);
   const lastSent = useRef(0);
   const trailing = useRef<number | undefined>(undefined);
   const release = useRef<number | undefined>(undefined);
-  const value = local ?? audio?.volume ?? 0;
+  const value = local ?? (state ? binding.read(state) : min);
 
   function send(v: number) {
     window.clearTimeout(trailing.current);
-    const wait = SEND_INTERVAL_MS - (Date.now() - lastSent.current);
     const fire = () => {
       lastSent.current = Date.now();
-      onRun({ type: 'audio.volume_set', value: v }, true);
+      onRun({ type: binding.action, value: v }, true);
     };
+    const wait = binding.throttle ? SEND_INTERVAL_MS - (Date.now() - lastSent.current) : 0;
     if (wait <= 0) fire();
     else trailing.current = window.setTimeout(fire, wait);
   }
@@ -134,7 +142,7 @@ function SliderTile({
     release.current = window.setTimeout(() => setLocal(null), 1500);
   }
 
-  const { ref, grabbed, handlers } = useGrabSlider({ value, min: 0, max: 100, step: 1, disabled: editing, mode: 'hold', holdMs: VOLUME_HOLD_MS, onChange: change });
+  const { ref, grabbed, handlers } = useGrabSlider({ value, min, max: 100, step: 1, disabled: editing, mode: 'hold', holdMs: VOLUME_HOLD_MS, onChange: change });
 
   return (
     <div className={`${className}${grabbed ? ' grabbed' : ''}`} style={style}>
@@ -142,15 +150,15 @@ function SliderTile({
         ref={ref}
         className="slider-track"
         role="slider"
-        aria-label={tile.label || 'Volume'}
-        aria-valuemin={0}
+        aria-label={tile.label || binding.label}
+        aria-valuemin={min}
         aria-valuemax={100}
         aria-valuenow={Math.round(value)}
         tabIndex={editing ? -1 : 0}
         {...handlers}
       >
-        <div className="slider-fill" style={{ width: `${value}%` }} />
-        <SliderIcon tile={tile} muted={!!audio?.muted} value={Math.round(value)} />
+        <div className="slider-fill" style={{ width: `${((value - min) / (100 - min)) * 100}%` }} />
+        <SliderIcon tile={tile} muted={!!state?.muted} value={Math.round(value)} />
         <span className="slider-value">{Math.round(value)}%</span>
       </div>
     </div>

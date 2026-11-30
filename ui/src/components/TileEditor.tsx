@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
 import { canFollowSystem, followedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
-import type { Action, AudioState, Catalog, CatalogAction, Page, SliderBinding, Span, Tile } from '../types';
+import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -22,10 +22,13 @@ interface Props {
 }
 
 /** Sample state so the preview of a slider shows its fill color. */
-const PREVIEW_AUDIO: AudioState = { volume: 60, muted: false, mic_muted: false, output: null };
+const PREVIEW_STATE: DeckState = { volume: 60, muted: false, mic_muted: false, output: null, brightness: 60, keepAwake: false };
 
-/** What a slider tile can control. More bindings: `SliderBinding` in types.ts + rendering in TileView. */
-const SLIDER_BINDINGS: { value: SliderBinding; label: string }[] = [{ value: 'volume', label: 'System volume' }];
+/** What a slider tile can control. More bindings: `SliderBinding` in types.ts + `SLIDERS` in TileView. */
+const SLIDER_BINDINGS: { value: SliderBinding; label: string; name: string; icon: string }[] = [
+  { value: 'volume', label: 'System volume', name: 'Volume', icon: '🔈' },
+  { value: 'brightness', label: 'Screen brightness', name: 'Brightness', icon: '🔆' },
+];
 
 /** Sections of the config.toml entry list. */
 const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string }[] = [
@@ -65,6 +68,12 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       if (f.type === 'outputs' && catalog) action[f.key] = catalog.outputs.map((o) => o.name);
     }
     setDraft((d) => autoFill({ ...d, action }, def ?? {}, next ?? {}));
+  }
+
+  function changeSlider(slider: SliderBinding) {
+    const prev = SLIDER_BINDINGS.find((b) => b.value === (draft.slider ?? 'volume'));
+    const next = SLIDER_BINDINGS.find((b) => b.value === slider);
+    setDraft((d) => ({ ...autoFill(d, { label: prev?.name, icon: prev?.icon }, { label: next?.name, icon: next?.icon }), slider }));
   }
 
   function setParam(key: string, value: unknown) {
@@ -118,7 +127,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     >
       <div className="editor-preview">
         <div className="grid preview-grid" style={{ '--cols': previewCols, '--cols-portrait': previewCols } as React.CSSProperties}>
-          <TileView tile={draft} editing={false} audio={PREVIEW_AUDIO} onRun={async () => true} />
+          <TileView tile={draft} editing={false} state={PREVIEW_STATE} onRun={async () => true} />
         </div>
       </div>
 
@@ -150,7 +159,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
       {draft.kind === 'slider' && (
         <label className="field">
           <span>Controls</span>
-          <select className="input" value={draft.slider ?? 'volume'} onChange={(e) => set({ slider: e.target.value as SliderBinding })}>
+          <select className="input" value={draft.slider ?? 'volume'} onChange={(e) => changeSlider(e.target.value as SliderBinding)}>
             {SLIDER_BINDINGS.map((b) => (
               <option key={b.value} value={b.value}>
                 {b.label}

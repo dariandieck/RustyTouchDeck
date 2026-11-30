@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isScreenAction } from '../actions';
 import { api } from '../api';
 import { haptic } from '../haptic';
 import { LOCAL_IMAGE, storeImageFromUrl, toDataUrl } from '../image';
 import { ImageRepairContext } from '../imageRepair';
 import { usePager } from '../pager';
-import { useWakeLock } from '../wakeLock';
+import { useWakeLock, wakeLockSupported } from '../wakeLock';
 import { DEFAULT_EDGE, DEFAULT_LAYOUT_ID, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, newLayoutId, uid } from '../layout';
-import type { Action, AudioState, Catalog, Layout, Page, Tile } from '../types';
+import type { Action, AudioState, Catalog, DeckState, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
@@ -272,9 +273,50 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     };
   }, []);
 
+  const changeBrightness = useCallback((v: number) => {
+    setBrightness(v);
+    try {
+      localStorage.setItem(BRIGHTNESS_KEY, String(v));
+    } catch {
+      /* private mode */
+    }
+  }, []);
+
+  const changeKeepAwake = useCallback((on: boolean) => {
+    setKeepAwake(on);
+    try {
+      localStorage.setItem(AWAKE_KEY, on ? '1' : '0');
+    } catch {
+      /* private mode */
+    }
+  }, []);
+
+  /** Screen actions are this device's settings, handled here without the server. */
+  const runScreen = useCallback(
+    (action: Action, silent: boolean): boolean => {
+      if (action.type === 'screen.brightness') {
+        const v = Number(action.value);
+        if (!Number.isFinite(v)) return false;
+        changeBrightness(Math.round(Math.min(100, Math.max(MIN_BRIGHTNESS, v))));
+        return true;
+      }
+      if (action.type === 'screen.keep_awake_toggle') {
+        if (!wakeLockSupported()) {
+          if (!silent) notify('Keep screen on is not available here', 'error');
+          return false;
+        }
+        changeKeepAwake(!keepAwake);
+        return true;
+      }
+      return false;
+    },
+    [changeBrightness, changeKeepAwake, keepAwake, notify],
+  );
+
   const run = useCallback(
     async (action: Action, silent = false): Promise<boolean> => {
       if (!silent) haptic(8);
+      if (isScreenAction(action.type)) return runScreen(action, silent);
       try {
         const res = await api.action(action);
         if (res.state) setAudio(res.state);
@@ -284,17 +326,10 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         return false;
       }
     },
-    [notify],
+    [notify, runScreen],
   );
 
-  function changeBrightness(v: number) {
-    setBrightness(v);
-    try {
-      localStorage.setItem(BRIGHTNESS_KEY, String(v));
-    } catch {
-      /* private mode */
-    }
-  }
+  const deckState = useMemo<DeckState | null>(() => (audio ? { ...audio, brightness, keepAwake } : null), [audio, brightness, keepAwake]);
 
   // --- Page switching by swipe ---------------------------------------------------------
   const pager = usePager({
@@ -442,7 +477,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
                 <GridPage
                   page={page}
                   editing={editing}
-                  audio={audio}
+                  state={deckState}
                   spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
                   onRun={run}
                   onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
@@ -534,14 +569,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             brightness={brightness}
             onBrightness={changeBrightness}
             keepAwake={keepAwake}
-            onKeepAwake={(on) => {
-              setKeepAwake(on);
-              try {
-                localStorage.setItem(AWAKE_KEY, on ? '1' : '0');
-              } catch {
-                /* private mode */
-              }
-            }}
+            onKeepAwake={changeKeepAwake}
             onChange={(patch) => update((l) => ({ ...l, ...patch }))}
             onClose={() => setGlobalOpen(false)}
           />

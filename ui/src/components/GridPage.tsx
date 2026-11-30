@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { haptic } from '../haptic';
 import { portraitColumns } from '../layout';
-import type { Action, AudioState, Page, Tile } from '../types';
+import type { Action, DeckState, Page, Tile } from '../types';
 import { TileView } from './TileView';
 
 interface Drag {
@@ -21,7 +21,7 @@ const LIFT_MS = 300;
 interface Props {
   page: Page;
   editing: boolean;
-  audio: AudioState | null;
+  state: DeckState | null;
   /** Gap as fraction of the tile size (Layout.spacing / 100). */
   spacing: number;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
@@ -85,7 +85,7 @@ function useGridSize(page: Page, spacing: number) {
 }
 
 /** Tile grid of a page. In edit mode: tap = editor, rest briefly then drag = reorder. */
-export function GridPage({ page, editing, audio, spacing, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
+export function GridPage({ page, editing, state, spacing, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const liftTimer = useRef(0);
@@ -165,7 +165,7 @@ export function GridPage({ page, editing, audio, spacing, onRun, onEditTile, onA
             tile={tile}
             span={{ w, h }}
             editing={editing}
-            audio={audio}
+            state={state}
             onRun={onRun}
             dragOffset={drag?.id === tile.id && drag.lifted ? { x: drag.dx, y: drag.dy } : null}
             isDropTarget={drag?.over === tile.id}

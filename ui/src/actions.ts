@@ -1,4 +1,7 @@
-import type { Action, AudioState } from './types';
+import type { Action, DeckState } from './types';
+
+/** Lower limit, so the page can't be dimmed into unusable darkness. */
+export const MIN_BRIGHTNESS = 15;
 
 /**
  * Catalog of all action types for the editor.
@@ -33,10 +36,16 @@ export interface ActionDef {
   icon: string;
   fields?: Field[];
   /** Tile lights up while this state is active (e.g. muted). */
-  active?: (s: AudioState, action: Action) => boolean;
+  active?: (s: DeckState, action: Action) => boolean;
 }
 
-export const GROUPS = ['Programs', 'Media', 'Audio', 'RGB', 'Input', 'Advanced'] as const;
+export const GROUPS = ['Programs', 'Media', 'Audio', 'RGB', 'Input', 'Screen', 'Advanced'] as const;
+
+/**
+ * Screen actions change this device's own settings (Deck.tsx) and never reach the server,
+ * so they don't work as macro steps.
+ */
+export const isScreenAction = (type: string) => type.startsWith('screen.');
 
 export const ACTIONS: ActionDef[] = [
   {
@@ -131,6 +140,15 @@ export const ACTIONS: ActionDef[] = [
     icon: '📋',
     fields: [{ key: 'text', label: 'Text', type: 'textarea', placeholder: 'Pasted all at once via clipboard...' }],
   },
+
+  {
+    type: 'screen.brightness',
+    group: 'Screen',
+    label: 'Screen brightness',
+    icon: '🔆',
+    fields: [{ key: 'value', label: 'Brightness (%)', type: 'number', min: MIN_BRIGHTNESS, max: 100, default: 50 }],
+  },
+  { type: 'screen.keep_awake_toggle', group: 'Screen', label: 'Keep screen on', icon: '☀️', active: (s) => s.keepAwake },
 
   {
     type: 'sequence',
