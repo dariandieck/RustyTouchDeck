@@ -9,8 +9,8 @@ mod static_files;
 
 use std::io::Read;
 use std::panic::AssertUnwindSafe;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 use serde::Deserialize;
@@ -113,8 +113,38 @@ fn read_json<T: for<'de> Deserialize<'de>>(req: &mut Request) -> Result<T, Reply
     serde_json::from_str(&body).map_err(|e| Reply::error(400, format!("Invalid JSON: {e}")))
 }
 
+/// Short description of an action for the log: type plus harmless details. Typed or pasted
+/// text and macro steps stay out of the log.
+fn action_summary(action: &Value) -> String {
+    let mut out = action["type"].as_str().unwrap_or("?").to_string();
+    for key in ["id", "combo", "device", "value", "step"] {
+        match &action[key] {
+            Value::String(s) => out.push_str(&format!(" {key}={s}")),
+            Value::Number(n) => out.push_str(&format!(" {key}={n}")),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A slider sends a value every 80 ms while dragging; one log line per gesture is enough.
+const ACTION_LOG_REPEAT: Duration = Duration::from_secs(1);
+static LAST_ACTION_LOG: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+
+fn log_action(client: &str, action: &Value) {
+    let kind = format!("{client} {}", action["type"].as_str().unwrap_or("?"));
+    let mut last = LAST_ACTION_LOG.lock().unwrap();
+    if last.as_ref().is_some_and(|(k, t)| *k == kind && t.elapsed() < ACTION_LOG_REPEAT) {
+        *last = Some((kind, Instant::now()));
+        return;
+    }
+    *last = Some((kind, Instant::now()));
+    log::info(&format!("Action {} from {client}", action_summary(action)));
+}
+
 fn route(req: &mut Request, app: &App) -> Reply {
     let method = req.method().clone();
+    let client = req.remote_addr().map(|a| a.ip().to_string()).unwrap_or_else(|| "?".into());
     let url = req.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
 
@@ -155,10 +185,11 @@ fn route(req: &mut Request, app: &App) -> Reply {
             if !auth::constant_time_eq(login.password.as_bytes(), cfg.password.as_bytes()) {
                 // Slows down password guessing.
                 std::thread::sleep(Duration::from_millis(800));
-                log::info("Failed login");
+                log::info(&format!("Failed login from {client}"));
                 return Reply::error(401, "Wrong password");
             }
             let token = app.sessions.create();
+            log::info(&format!("Login from {client}"));
             let secure = if app.https { "; Secure" } else { "" };
             Reply::ok().header(
                 "Set-Cookie",
@@ -171,22 +202,34 @@ fn route(req: &mut Request, app: &App) -> Reply {
             if let Some(t) = token {
                 app.sessions.remove(&t);
             }
+            log::info(&format!("Logout from {client}"));
             Reply::ok().header("Set-Cookie", format!("{}=; Path=/; Max-Age=0", auth::COOKIE_NAME))
         }
 
         (Method::Get, "/api/layouts") => Reply::json(200, json!(layouts::list(&app.paths.layouts))),
-        (Method::Get, p) if p.starts_with(layouts::URL_PREFIX) => match layouts::load(&app.paths.layouts, &p[layouts::URL_PREFIX.len()..]) {
-            Some(bytes) => Reply::bytes(bytes, "application/json"),
-            None => Reply::error(404, "Layout not found"),
-        },
+        (Method::Get, p) if p.starts_with(layouts::URL_PREFIX) => {
+            let id = &p[layouts::URL_PREFIX.len()..];
+            match layouts::load(&app.paths.layouts, id) {
+                Some(bytes) => {
+                    log::info(&format!("Layout '{id}' loaded by {client}"));
+                    Reply::bytes(bytes, "application/json")
+                }
+                None => {
+                    log::info(&format!("Layout '{id}' not found ({client})"));
+                    Reply::error(404, "Layout not found")
+                }
+            }
+        }
         // Creates or overwrites. There is deliberately no DELETE: layouts are deleted on the PC.
         (Method::Put, p) if p.starts_with(layouts::URL_PREFIX) => {
             let layout: Value = match read_json(req) {
                 Ok(v) => v,
                 Err(r) => return r,
             };
-            match layouts::save(&app.paths.layouts, &p[layouts::URL_PREFIX.len()..], &layout) {
+            let id = &p[layouts::URL_PREFIX.len()..];
+            match layouts::save(&app.paths.layouts, id, &layout) {
                 Ok(()) => {
+                    log::info(&format!("Layout '{id}' saved by {client}"));
                     images::cleanup(&app.paths.images, &layouts::all_text(&app.paths.layouts));
                     Reply::ok()
                 }
@@ -195,14 +238,19 @@ fn route(req: &mut Request, app: &App) -> Reply {
         }
 
         (Method::Post, "/api/action") => {
-            let action: Action = match read_json(req) {
-                Ok(a) => a,
+            let raw: Value = match read_json(req) {
+                Ok(v) => v,
                 Err(r) => return r,
             };
+            let action: Action = match serde_json::from_value(raw.clone()) {
+                Ok(a) => a,
+                Err(e) => return Reply::error(400, format!("Invalid JSON: {e}")),
+            };
+            log_action(&client, &raw);
             match actions::execute(&action, &cfg) {
                 Ok(()) => Reply::json(200, json!({ "ok": true, "state": audio::state().ok() })),
                 Err(e) => {
-                    log::error(&format!("Action {action:?}: {e:#}"));
+                    log::error(&format!("Action {} from {client} failed: {e:#}", action_summary(&raw)));
                     Reply::error(400, format!("{e:#}"))
                 }
             }
@@ -244,6 +292,7 @@ fn route(req: &mut Request, app: &App) -> Reply {
         }
         (Method::Delete, "/api/clipboard") => {
             clipboard::clear_history();
+            log::info(&format!("Clipboard history cleared by {client}"));
             Reply::ok()
         }
 
@@ -257,8 +306,15 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 Err(r) => return r,
             };
             match images::store(&app.paths.images, &upload.data) {
-                Ok(url) => Reply::json(200, json!({ "ok": true, "url": url })),
-                Err(e) => Reply::error(400, format!("{e:#}")),
+                Ok((url, new)) => {
+                    let state = if new { "stored" } else { "already stored" };
+                    log::info(&format!("Image {} {state} ({client})", &url[images::URL_PREFIX.len()..]));
+                    Reply::json(200, json!({ "ok": true, "url": url }))
+                }
+                Err(e) => {
+                    log::error(&format!("Image upload from {client} failed: {e:#}"));
+                    Reply::error(400, format!("{e:#}"))
+                }
             }
         }
         (Method::Get, "/api/image-fetch") => {
@@ -266,8 +322,14 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 return Reply::error(400, "Parameter 'url' missing");
             };
             match images::download(&app.paths.images, &url) {
-                Ok((bytes, mime)) => Reply::bytes(bytes, mime).header("Cache-Control", "no-store"),
-                Err(e) => Reply::error(502, format!("{e:#}")),
+                Ok((bytes, mime)) => {
+                    log::info(&format!("Image downloaded from {url} ({client})"));
+                    Reply::bytes(bytes, mime).header("Cache-Control", "no-store")
+                }
+                Err(e) => {
+                    log::error(&format!("Image download from {url} ({client}) failed: {e:#}"));
+                    Reply::error(502, format!("{e:#}"))
+                }
             }
         }
         (Method::Get, "/api/images") => Reply::json(200, json!(images::list(&app.paths.images))),

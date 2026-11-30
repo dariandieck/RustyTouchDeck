@@ -39,8 +39,9 @@ fn is_svg(bytes: &[u8]) -> bool {
     head.trim_start().starts_with('<') && head.contains("<svg")
 }
 
-/// Stores a `data:` URL or plain base64 string and returns the URL to reference it.
-pub fn store(dir: &Path, data: &str) -> Result<String> {
+/// Stores a `data:` URL or plain base64 string and returns the URL to reference it
+/// and whether the file is new.
+pub fn store(dir: &Path, data: &str) -> Result<(String, bool)> {
     let b64 = data.split_once(',').map_or(data, |(_, b)| b);
     let bytes = decode_base64(b64).ok_or_else(|| anyhow!("Invalid base64"))?;
     if bytes.len() > MAX_UPLOAD_BYTES {
@@ -51,10 +52,11 @@ pub fn store(dir: &Path, data: &str) -> Result<String> {
     bytes.hash(&mut h);
     let name = format!("{:016x}.{ext}", h.finish());
     let path = dir.join(&name);
-    if !path.exists() {
+    let new = !path.exists();
+    if new {
         std::fs::write(&path, &bytes).context("Cannot save image")?;
     }
-    Ok(format!("{URL_PREFIX}{name}"))
+    Ok((format!("{URL_PREFIX}{name}"), new))
 }
 
 /// Names of all stored images, so devices can put back the ones the PC lost.
@@ -131,8 +133,8 @@ pub fn cleanup(dir: &Path, layout_json: &str) {
             .metadata()
             .and_then(|m| m.modified())
             .is_ok_and(|t| now.duration_since(t).unwrap_or_default() > ORPHAN_AGE);
-        if old {
-            let _ = std::fs::remove_file(entry.path());
+        if old && std::fs::remove_file(entry.path()).is_ok() {
+            crate::log::info(&format!("Image {name} deleted (no layout uses it)"));
         }
     }
 }
