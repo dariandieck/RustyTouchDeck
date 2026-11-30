@@ -247,7 +247,7 @@ path = 'C:\Windows\System32\Taskmgr.exe'
 [actions.spotify]
 name = "Spotify"
 kind = "program"
-path = 'C:\Users\Darian\AppData\Roaming\Spotify\Spotify.exe'
+path = '%APPDATA%\Spotify\Spotify.exe'
 
 [actions.steam_game]
 name = "Clustertruck"

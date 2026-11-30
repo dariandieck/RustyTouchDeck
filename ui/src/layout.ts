@@ -67,42 +67,81 @@ export function makePage(name: string, kind: Page['kind'] = 'grid'): Page {
 
 const a = newAction;
 
+function page(name: string, columns: number, columnsPortrait: number | undefined, tiles: Tile[], kind: Page['kind'] = 'grid'): Page {
+  return { ...makePage(name, kind), columns, columnsPortrait, tiles };
+}
+
+const svg = (name: string, iconColor?: string): Partial<Tile> => ({ iconMode: 'svg', svg: name, iconColor });
+const text = (value: string, iconColor?: string): Partial<Tile> => ({ iconMode: 'text', text: value, iconColor });
+const run = (id: string): Action => ({ type: 'program.run', id });
+
+const WHITE = '#ffffff';
+const RED = '#ef4444';
+const GREEN = '#22c55e';
+
+/**
+ * Built from the user's own layout. Program IDs match the config.toml template; output
+ * devices and the uploaded Spotify image exist on the user's PC only (a missing image
+ * falls back to the placeholder).
+ */
 export function defaultLayout(): Layout {
-  const media = makePage('Media');
-  media.tiles = [
-    makeTile(a('media.previous'), { label: 'Back' }),
-    makeTile(a('media.play_pause'), { color: '#1a9fff' }),
-    makeTile(a('media.next'), { label: 'Skip' }),
-    makeTile(a('audio.mute_toggle'), { label: 'Mute' }),
-    makeTile(a('audio.mic_toggle'), { label: 'Mic', color: '#e11d48' }),
-    makeTile(a('audio.volume_down')),
-    makeTile(a('audio.volume_up')),
-    makeTile(undefined, { kind: 'slider', slider: 'volume', label: 'Volume', icon: '🎚️', w: 2 }),
-    makeTile(a('audio.output_cycle'), { label: 'Output', color: '#7c3aed' }),
-  ];
+  const media = page('Media', 6, 3, [
+    makeTile(a('media.previous'), svg('rewind', RED)),
+    makeTile(a('media.play_pause'), svg('play-pause', WHITE)),
+    makeTile(a('media.next'), svg('fast-forward', GREEN)),
+    makeTile(undefined, {
+      kind: 'slider',
+      slider: 'volume',
+      label: 'Volume',
+      icon: '🔈',
+      w: 2,
+      fillColor: GREEN,
+      iconScale: 1.15,
+      iconFollowsSystem: true,
+      ...svg('pizza', WHITE),
+    }),
+    makeTile({ type: 'audio.volume_set', value: 100 }, { color: '#7c3aed', iconScale: 0.75, ...text('100% Audio', WHITE) }),
+    makeTile(a('audio.volume_down'), { color: '#e11d48', ...svg('volume-minus', WHITE) }),
+    makeTile(a('audio.mute_toggle'), { activeColor: RED, iconFollowsSystem: true, ...svg('volume-high', RED) }),
+    makeTile(a('audio.volume_up'), { color: '#16a34a', ...svg('volume-plus', WHITE) }),
+    makeTile(a('audio.mic_toggle'), { activeColor: RED, iconFollowsSystem: true, ...svg('mic', RED) }),
+    makeTile({ type: 'audio.output_set', device: 'Lautsprecher (7.1 Surround Sound)' }, { activeColor: '#0dfff3', ...svg('headset') }),
+    makeTile({ type: 'audio.output_set', device: 'Lautsprecher (Realtek(R) Audio)' }, { activeColor: '#a855f7', ...svg('speaker') }),
+  ]);
 
-  const apps = makePage('Apps');
-  apps.tiles = [
-    makeTile({ type: 'program.run', id: 'notepad' }, { label: 'Notepad', icon: '📝' }),
-    makeTile({ type: 'program.run', id: 'explorer' }, { label: 'Downloads', icon: '📁', color: '#ca8a04' }),
-    makeTile({ type: 'program.run', id: 'taskmanager' }, { label: 'Task Manager', icon: '📊' }),
-    makeTile({ type: 'input.keys', combo: 'win+d' }, { label: 'Desktop', icon: '🖥️' }),
-    makeTile({ type: 'input.keys', combo: 'win+shift+s' }, { label: 'Screenshot', icon: '📸', color: '#0d9488' }),
-    makeTile({ type: 'input.type', text: '¯\\_(ツ)_/¯' }, { label: 'Shrug', icon: '🤷' }),
-    makeTile({ type: 'input.type', text: '👍' }, { label: 'Thumbs up', icon: '👍' }),
-  ];
+  const app = page('App', 6, 3, [
+    makeTile(undefined, { label: 'Last commit', color: '#1a9fff', w: 3, ...text('Last commit: <<commit_message>>') }),
+    makeTile(undefined, { label: 'Version', color: '#7c3aed', ...text('v<<version>>', WHITE) }),
+    makeTile(undefined, { label: 'Commit', color: '#0d9488', w: 2, ...text('<<commit_hash>>') }),
+  ]);
 
-  const rgb = makePage('RGB');
-  rgb.tiles = [
-    makeTile(a('rgb.toggle'), { color: '#7c3aed' }),
-    makeTile(a('rgb.previous')),
-    makeTile(a('rgb.next')),
-    makeTile(a('rgb.shuffle'), { color: '#c026d3' }),
-    makeTile({ type: 'rgb.brightness', value: 100 }, { label: 'Bright', icon: '☀️' }),
-    makeTile({ type: 'rgb.brightness', value: 30 }, { label: 'Dimmed', icon: '🌙' }),
-  ];
+  const rgb = page('RGB', 6, 3, [
+    makeTile(a('rgb.toggle'), { color: '#7c3aed', ...svg('power', WHITE) }),
+    makeTile({ type: 'rgb.brightness', value: 50 }, { label: 'Dimmed', icon: '🌙', color: '#0d9488', ...text('50% Brightness', WHITE) }),
+    makeTile({ type: 'rgb.brightness', value: 100 }, { label: 'Bright', icon: '☀️', color: '#7c3aed', ...text('100% Brightness', WHITE) }),
+    makeTile(a('rgb.shuffle'), { color: '#2563eb', ...svg('dice', WHITE) }),
+    makeTile(a('rgb.previous'), svg('arrow-left')),
+    makeTile(a('rgb.next'), svg('arrow-right')),
+    makeTile(undefined, { label: 'Current effect', color: '#c026d3', w: 4, ...text('Current effect: <<>>', WHITE) }),
+  ]);
 
-  return { version: 1, name: 'Default', pages: [media, apps, rgb, makePage('Clipboard', 'clipboard')] };
+  const programs = page('Programs', 6, 2, [
+    makeTile(run('notepad'), { label: 'Notepad', ...svg('clipboard') }),
+    makeTile(run('taskmanager'), { label: 'Task Manager', ...svg('chart-line') }),
+    makeTile(run('lock'), { label: 'Lock', ...svg('lock') }),
+    makeTile(run('spotify'), { label: 'Spotify', iconMode: 'image', image: '/api/images/42fdfd0363583413.png' }),
+    makeTile(run('explorer'), { label: 'Downloads', ...svg('folder-open') }),
+    makeTile(run('steam_game'), { label: 'Clustertruck', ...svg('gamepad') }),
+    makeTile(undefined, { label: 'Terminal', icon: '🧩', ...svg('terminal') }),
+  ]);
+
+  return {
+    version: 1,
+    name: 'Default',
+    edge: 55,
+    spacing: 11,
+    pages: [media, app, rgb, programs, page('Clipboard', 5, undefined, [], 'clipboard')],
+  };
 }
 
 /** Roughly checks the structure so a broken import doesn't break the UI. */
