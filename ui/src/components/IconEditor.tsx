@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import { normalizeImage } from '../image';
+import { storeImage } from '../image';
 import { VARIABLES, tileText } from '../appInfo';
 import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
@@ -34,13 +34,11 @@ export function IconEditor({ tile, set }: Props) {
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
-  async function importImage(source: () => Promise<Blob>) {
+  async function importImage(source: () => Promise<Blob>, imageUrl?: string) {
     setBusy(true);
     setError('');
     try {
-      const data = await normalizeImage(await source());
-      const res = await api.uploadImage(data);
-      set({ image: res.url, iconMode: 'image' });
+      set({ image: await storeImage(await source()), imageUrl, iconMode: 'image' });
       setUrl('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Image could not be loaded');
@@ -73,7 +71,7 @@ export function IconEditor({ tile, set }: Props) {
               className="row nowrap"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (url.trim()) importImage(() => api.fetchImage(url.trim()));
+                if (url.trim()) importImage(() => api.fetchImage(url.trim()), url.trim());
               }}
             >
               <input
@@ -95,7 +93,7 @@ export function IconEditor({ tile, set }: Props) {
                 Upload from device
               </button>
               {tile.image && (
-                <button className="btn ghost" disabled={busy} onClick={() => set({ image: undefined })}>
+                <button className="btn ghost" disabled={busy} onClick={() => set({ image: undefined, imageUrl: undefined })}>
                   Remove image
                 </button>
               )}

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { expandVariables, hasVariable, tileText, useAppInfo } from '../appInfo';
 import { initials, placeholderColor } from '../icon';
+import { ImageRepairContext } from '../imageRepair';
 import { svgMarkup } from '../svgIcons';
 import type { Tile } from '../types';
 
@@ -11,6 +12,13 @@ import type { Tile } from '../types';
  */
 export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
+  const repair = useContext(ImageRepairContext);
+  const imageMode = tile.iconMode !== 'svg' && tile.iconMode !== 'emoji' && tile.iconMode !== 'text';
+  const missing = imageMode && !!tile.imageUrl && (!tile.image || broken === tile.image);
+  useEffect(() => {
+    // Only when the image goes missing, not on every tile change.
+    if (missing) repair(tile);
+  }, [missing, repair]);
   const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : undefined;
   const raw = tile.iconMode === 'text' ? tileText(tile) : '';
   const info = useAppInfo(hasVariable(raw));

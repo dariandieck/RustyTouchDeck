@@ -3,6 +3,8 @@
  * serves small files and the tablet doesn't decode huge photos.
  */
 
+import { api } from './api';
+
 const MAX_SIDE = 512;
 
 function load(src: string): Promise<HTMLImageElement> {
@@ -35,4 +37,14 @@ export async function normalizeImage(blob: Blob): Promise<string> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Scales an image and stores it on the PC; returns its server path. */
+export async function storeImage(blob: Blob): Promise<string> {
+  return (await api.uploadImage(await normalizeImage(blob))).url;
+}
+
+/** Downloads a web image through the PC and stores it there. */
+export async function storeImageFromUrl(url: string): Promise<string> {
+  return storeImage(await api.fetchImage(url));
 }

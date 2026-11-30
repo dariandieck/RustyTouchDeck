@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { haptic } from '../haptic';
+import { storeImageFromUrl } from '../image';
+import { ImageRepairContext } from '../imageRepair';
 import { usePager } from '../pager';
 import { useWakeLock } from '../wakeLock';
 import { DEFAULT_EDGE, DEFAULT_LAYOUT_ID, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, newLayoutId, uid } from '../layout';
@@ -180,6 +182,30 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       });
     },
     [flushSave],
+  );
+
+  // --- Missing images ---------------------------------------------------------------
+  /** Web addresses already tried in this page load, so a dead link isn't retried in a loop. */
+  const repairing = useRef(new Set<string>());
+  const repairImage = useCallback(
+    async (tile: Tile) => {
+      const url = tile.imageUrl;
+      if (!url || repairing.current.has(url)) return;
+      repairing.current.add(url);
+      try {
+        const image = await storeImageFromUrl(url);
+        update((l) => ({
+          ...l,
+          pages: l.pages.map((p) => ({
+            ...p,
+            tiles: p.tiles.map((t) => (t.imageUrl === url && t.image === tile.image ? { ...t, image } : t)),
+          })),
+        }));
+      } catch {
+        // Stays the placeholder; the user can load the image again in the editor.
+      }
+    },
+    [update],
   );
 
   async function createLayout(name: string, copy: boolean) {
@@ -368,143 +394,145 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const current = layout.pages[Math.min(pageIdx, layout.pages.length - 1)];
 
   return (
-    <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} onClickCapture={swallowLongPressClick} {...longPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
-      <main className="pages" {...pager.handlers}>
-        <div className="pages-track" ref={pager.trackRef}>
-        {layout.pages.map((page, i) => (
-          <section className="page" key={page.id}>
-            {page.kind === 'clipboard' ? (
-              <ClipboardPage active={i === pageIdx} onRun={run} notify={notify} />
-            ) : (
-              <GridPage
-                page={page}
-                editing={editing}
-                audio={audio}
-                spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
-                onRun={run}
-                onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
-                onAddTile={() => setTileEdit({ pageId: page.id, tile: makeTile(undefined), isNew: true })}
-                onDeleteTile={(tile) => confirm(`Delete “${tile.label || 'button'}”?`) && deleteTile(page.id, tile.id)}
-                onMoveTile={(from, to) => moveTile(page.id, from, to)}
+    <ImageRepairContext.Provider value={repairImage}>
+      <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} onClickCapture={swallowLongPressClick} {...longPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
+        <main className="pages" {...pager.handlers}>
+          <div className="pages-track" ref={pager.trackRef}>
+          {layout.pages.map((page, i) => (
+            <section className="page" key={page.id}>
+              {page.kind === 'clipboard' ? (
+                <ClipboardPage active={i === pageIdx} onRun={run} notify={notify} />
+              ) : (
+                <GridPage
+                  page={page}
+                  editing={editing}
+                  audio={audio}
+                  spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
+                  onRun={run}
+                  onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
+                  onAddTile={() => setTileEdit({ pageId: page.id, tile: makeTile(undefined), isNew: true })}
+                  onDeleteTile={(tile) => confirm(`Delete “${tile.label || 'button'}”?`) && deleteTile(page.id, tile.id)}
+                  onMoveTile={(from, to) => moveTile(page.id, from, to)}
+                />
+              )}
+            </section>
+          ))}
+          </div>
+        </main>
+
+        {/* Fixed height in both modes, so entering edit mode doesn't move the tiles. */}
+        <footer className="bottombar">
+          <div className="bar-side">
+            {editing && current && (
+              <button className="icon-btn" onClick={() => setPageEdit(current)} aria-label={`Current page: ${current.name}`}>
+                <PageIcon />
+              </button>
+            )}
+          </div>
+          <nav className="dots" style={{ '--dot-count': layout.pages.length } as React.CSSProperties}>
+            {layout.pages.map((p, i) => (
+              <button key={p.id} className="dot" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === pageIdx} />
+            ))}
+            <span className="dot-pill" ref={(el) => { pillRef.current = el; movePill(el, pageIdxRef.current); }} />
+          </nav>
+          <div className="bar-side right">
+            {editing && current && (
+              <MainMenu
+                onNewPage={addPage}
+                onGlobal={() => setGlobalOpen(true)}
+                onLayouts={() => setLayoutsOpen(true)}
+                onLogout={logout}
+                notify={notify}
               />
             )}
-          </section>
-        ))}
-        </div>
-      </main>
+          </div>
+        </footer>
 
-      {/* Fixed height in both modes, so entering edit mode doesn't move the tiles. */}
-      <footer className="bottombar">
-        <div className="bar-side">
-          {editing && current && (
-            <button className="icon-btn" onClick={() => setPageEdit(current)} aria-label={`Current page: ${current.name}`}>
-              <PageIcon />
-            </button>
-          )}
-        </div>
-        <nav className="dots" style={{ '--dot-count': layout.pages.length } as React.CSSProperties}>
-          {layout.pages.map((p, i) => (
-            <button key={p.id} className="dot" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === pageIdx} />
-          ))}
-          <span className="dot-pill" ref={(el) => { pillRef.current = el; movePill(el, pageIdxRef.current); }} />
-        </nav>
-        <div className="bar-side right">
-          {editing && current && (
-            <MainMenu
-              onNewPage={addPage}
-              onGlobal={() => setGlobalOpen(true)}
-              onLayouts={() => setLayoutsOpen(true)}
-              onLogout={logout}
-              notify={notify}
-            />
-          )}
-        </div>
-      </footer>
+        {tileEdit && (
+          <TileEditor
+            tile={tileEdit.tile}
+            isNew={tileEdit.isNew}
+            pageId={tileEdit.pageId}
+            pages={layout.pages}
+            catalog={catalog}
+            onSave={(tile, target) => {
+              saveTile(tileEdit.pageId, tile, target);
+              setTileEdit(null);
+            }}
+            onDelete={() => {
+              deleteTile(tileEdit.pageId, tileEdit.tile.id);
+              setTileEdit(null);
+            }}
+            onDuplicate={(tile) => {
+              saveTile(tileEdit.pageId, { ...tile, id: uid() }, tileEdit.pageId);
+              setTileEdit(null);
+            }}
+            onTest={(action) => run(action)}
+            onClose={() => setTileEdit(null)}
+          />
+        )}
 
-      {tileEdit && (
-        <TileEditor
-          tile={tileEdit.tile}
-          isNew={tileEdit.isNew}
-          pageId={tileEdit.pageId}
-          pages={layout.pages}
-          catalog={catalog}
-          onSave={(tile, target) => {
-            saveTile(tileEdit.pageId, tile, target);
-            setTileEdit(null);
-          }}
-          onDelete={() => {
-            deleteTile(tileEdit.pageId, tileEdit.tile.id);
-            setTileEdit(null);
-          }}
-          onDuplicate={(tile) => {
-            saveTile(tileEdit.pageId, { ...tile, id: uid() }, tileEdit.pageId);
-            setTileEdit(null);
-          }}
-          onTest={(action) => run(action)}
-          onClose={() => setTileEdit(null)}
-        />
-      )}
+        {pageEdit && (
+          <PageEditor
+            page={pageEdit}
+            canDelete={layout.pages.length > 1}
+            onSave={(p) => {
+              savePage(p);
+              setPageEdit(null);
+            }}
+            onDelete={() => {
+              deletePage(pageEdit.id);
+              setPageEdit(null);
+            }}
+            onShift={(dir) => shiftPage(pageEdit.id, dir)}
+            position={layout.pages.findIndex((p) => p.id === pageEdit.id) + 1}
+            total={layout.pages.length}
+            onClose={() => setPageEdit(null)}
+          />
+        )}
 
-      {pageEdit && (
-        <PageEditor
-          page={pageEdit}
-          canDelete={layout.pages.length > 1}
-          onSave={(p) => {
-            savePage(p);
-            setPageEdit(null);
-          }}
-          onDelete={() => {
-            deletePage(pageEdit.id);
-            setPageEdit(null);
-          }}
-          onShift={(dir) => shiftPage(pageEdit.id, dir)}
-          position={layout.pages.findIndex((p) => p.id === pageEdit.id) + 1}
-          total={layout.pages.length}
-          onClose={() => setPageEdit(null)}
-        />
-      )}
+        {globalOpen && (
+          <GlobalSheet
+            edge={layout.edge ?? DEFAULT_EDGE}
+            spacing={layout.spacing ?? DEFAULT_SPACING}
+            brightness={brightness}
+            onBrightness={changeBrightness}
+            keepAwake={keepAwake}
+            onKeepAwake={(on) => {
+              setKeepAwake(on);
+              try {
+                localStorage.setItem(AWAKE_KEY, on ? '1' : '0');
+              } catch {
+                /* private mode */
+              }
+            }}
+            onChange={(patch) => update((l) => ({ ...l, ...patch }))}
+            onClose={() => setGlobalOpen(false)}
+          />
+        )}
 
-      {globalOpen && (
-        <GlobalSheet
-          edge={layout.edge ?? DEFAULT_EDGE}
-          spacing={layout.spacing ?? DEFAULT_SPACING}
-          brightness={brightness}
-          onBrightness={changeBrightness}
-          keepAwake={keepAwake}
-          onKeepAwake={(on) => {
-            setKeepAwake(on);
-            try {
-              localStorage.setItem(AWAKE_KEY, on ? '1' : '0');
-            } catch {
-              /* private mode */
-            }
-          }}
-          onChange={(patch) => update((l) => ({ ...l, ...patch }))}
-          onClose={() => setGlobalOpen(false)}
-        />
-      )}
+        {layoutsOpen && (
+          <LayoutsSheet
+            layout={layout}
+            currentId={layoutId}
+            currentName={layout.name ?? (layoutId === DEFAULT_LAYOUT_ID ? 'Default' : '')}
+            onSelect={(id) => openLayout(id).catch((e) => notify(`Could not load layout: ${e.message}`, 'error'))}
+            onRename={(name) => update((l) => ({ ...l, name }))}
+            onCreate={createLayout}
+            onImport={(l) => update((cur) => ({ ...l, name: l.name ?? cur.name }))}
+            onReset={() => update((l) => ({ ...defaultLayout(), name: l.name }))}
+            onClose={() => setLayoutsOpen(false)}
+          />
+        )}
 
-      {layoutsOpen && (
-        <LayoutsSheet
-          layout={layout}
-          currentId={layoutId}
-          currentName={layout.name ?? (layoutId === DEFAULT_LAYOUT_ID ? 'Default' : '')}
-          onSelect={(id) => openLayout(id).catch((e) => notify(`Could not load layout: ${e.message}`, 'error'))}
-          onRename={(name) => update((l) => ({ ...l, name }))}
-          onCreate={createLayout}
-          onImport={(l) => update((cur) => ({ ...l, name: l.name ?? cur.name }))}
-          onReset={() => update((l) => ({ ...defaultLayout(), name: l.name }))}
-          onClose={() => setLayoutsOpen(false)}
-        />
-      )}
+        {brightness < 100 && <div className="dimmer" style={{ opacity: 1 - brightness / 100 }} />}
 
-      {brightness < 100 && <div className="dimmer" style={{ opacity: 1 - brightness / 100 }} />}
-
-      {toast && (
-        <div key={toast.id} className={`toast ${toast.kind}`}>
-          {toast.text}
-        </div>
-      )}
-    </div>
+        {toast && (
+          <div key={toast.id} className={`toast ${toast.kind}`}>
+            {toast.text}
+          </div>
+        )}
+      </div>
+    </ImageRepairContext.Provider>
   );
 }

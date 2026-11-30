@@ -33,6 +33,8 @@ export interface Tile {
   textSource?: TextSource;
   /** Server path of an uploaded image (`/api/images/<name>`). */
   image?: string;
+  /** Web address the image was loaded from; a missing local copy is downloaded again from here. */
+  imageUrl?: string;
   /** Fine-tuning of the picture: scale factor and offset in % of the icon box. */
   iconScale?: number;
   iconX?: number;
