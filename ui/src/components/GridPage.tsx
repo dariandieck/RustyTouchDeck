@@ -83,11 +83,12 @@ const MIN_CELL_SCALE = 1.0;
  */
 function useGridSize(page: Page, spacing: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ cols: number; rows: number; cell?: number; unit: number; height: number }>({
+  const [size, setSize] = useState<{ cols: number; rows: number; cell?: number; unit: number; height: number; middle: number }>({
     cols: page.columns,
     rows: 0,
     unit: 0,
     height: 0,
+    middle: 0,
   });
   useEffect(() => {
     const el = ref.current;
@@ -95,17 +96,21 @@ function useGridSize(page: Page, spacing: number) {
     const measure = () => {
       const portrait = window.matchMedia('(orientation: portrait)').matches;
       const cols = portrait ? portraitColumns(page) : page.columns;
-      const { width, height } = el.getBoundingClientRect();
+      const { width, height, top } = el.getBoundingClientRect();
       if (width === 0) return;
+      // Middle of the page between the top safe area and the page dots bar, relative to this
+      // box: the edge padding differs above (from the safe area) and below (from the screen edge).
+      const pageEl = el.parentElement;
+      const middle = pageEl ? pageEl.getBoundingClientRect().top + pageEl.clientHeight / 2 - top : height / 2;
       const rowsFor = (cell: number) => Math.max(1, Math.floor((height + cell * spacing + 0.5) / (cell * (1 + spacing))));
       // Same formula as --cell in styles.css.
       const full = width / (cols + (cols - 1) * spacing);
       const rows = rowsFor(full);
       for (let r = Math.min(rowsNeeded(page.tiles, cols), rowsFor(full * MIN_CELL_SCALE)); r > rows; r--) {
         const cell = height / (r + (r - 1) * spacing);
-        if (cell >= full * MIN_CELL_SCALE) return setSize({ cols, rows: r, cell, unit: cell, height });
+        if (cell >= full * MIN_CELL_SCALE) return setSize({ cols, rows: r, cell, unit: cell, height, middle });
       }
-      setSize({ cols, rows, unit: full, height });
+      setSize({ cols, rows, unit: full, height, middle });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -126,12 +131,13 @@ export function GridPage({ page, editing, state, spacing, center, onRun, onEditT
     [page.tiles, grid.cols, grid.rows],
   );
   const hidden = page.tiles.length - visible.length;
-  // Centered by the rows the tiles take, so edit mode doesn't move them; only when its "+"
-  // needs an extra row and would be cut off, the tiles move up just enough.
+  // Centered on the page middle by the rows the tiles take, so edit mode doesn't move them.
+  // The edge spacing stays a minimum: tiles never leave this box, and when the edit-mode "+"
+  // needs an extra row that would be cut off, they move up just enough.
   const rowsHeight = (n: number) => grid.unit * (n + (n - 1) * spacing);
   const plusRow = editing && hasRoom && !roomInUsed;
   const centerOffset =
-    center && used ? Math.max(0, Math.min((grid.height - rowsHeight(used)) / 2, grid.height - rowsHeight(used + (plusRow ? 1 : 0)))) : 0;
+    center && used ? Math.max(0, Math.min(grid.middle - rowsHeight(used) / 2, grid.height - rowsHeight(used + (plusRow ? 1 : 0)))) : 0;
 
   const endDrag = () => {
     window.clearTimeout(liftTimer.current);
