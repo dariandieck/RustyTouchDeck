@@ -71,7 +71,7 @@ function rowsNeeded(tiles: Tile[], cols: number) {
  * Tiles may shrink to this share of their width-based size when that fits more rows
  * (wide pages in landscape are short).
  */
-const MIN_CELL_SCALE = 0.8;
+const MIN_CELL_SCALE = 1.0;
 
 /**
  * Rows that fit into the page height: the page never scrolls. Cells are as wide as the

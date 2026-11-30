@@ -281,11 +281,11 @@ textarea.input {
   flex: 0 0 100%;
   min-width: 0;
   overflow: hidden;
-  /* Edge spacing is a layout setting (--edge). Top and bottom count from the screen edge:
-     the status bar inset and the page dots bar lie inside it. At least 14px on top for the
-     edit-mode corner badges, the same in both modes. */
-  padding: max(14px, calc(var(--edge, 24px) - env(safe-area-inset-top))) var(--edge, 24px)
-    max(0px, calc(var(--edge, 24px) - var(--bar-height) - var(--inset-bottom)));
+  /* Edge spacing is a layout setting (--edge). Top and sides start after the safe area
+     (camera cutout, status bar; .deck pads by it, on the side in landscape); the bottom
+     counts from the screen edge, the page dots bar lies inside it. At least 14px on top
+     for the edit-mode corner badges, the same in both modes. */
+  padding: max(14px, var(--edge, 24px)) var(--edge, 24px) max(0px, calc(var(--edge, 24px) - var(--bar-height) - var(--inset-bottom)));
 }
 
 /* Tile size from container width: square cells, any number of columns. */
