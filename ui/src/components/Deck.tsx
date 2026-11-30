@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { haptic } from '../haptic';
-import { storeImageFromUrl } from '../image';
+import { LOCAL_IMAGE, storeImageFromUrl, toDataUrl } from '../image';
 import { ImageRepairContext } from '../imageRepair';
 import { usePager } from '../pager';
 import { useWakeLock } from '../wakeLock';
@@ -207,6 +207,42 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     },
     [update],
   );
+
+  /**
+   * Puts images back on the PC that it lost (data folder deleted, new PC). Stored images
+   * are cached for a year, so this device may still have them and uploads them unchanged
+   * (same content, same name); otherwise the web address is used, if known.
+   */
+  const restoreImages = useCallback(
+    async (l: Layout) => {
+      const tiles = l.pages.flatMap((p) => p.tiles);
+      const used = new Set(tiles.map((t) => t.image).filter((p): p is string => !!p?.startsWith(LOCAL_IMAGE)));
+      if (!used.size) return;
+      const stored = await api.images().catch(() => null);
+      if (!stored) return;
+      for (const path of used) {
+        if (stored.includes(path.slice(LOCAL_IMAGE.length))) continue;
+        try {
+          const res = await fetch(path, { cache: 'force-cache', credentials: 'same-origin' });
+          if (res.ok) {
+            await api.uploadImage(await toDataUrl(await res.blob()));
+            continue;
+          }
+        } catch {
+          // Not cached here either.
+        }
+        const withUrl = tiles.find((t) => t.image === path && t.imageUrl);
+        if (withUrl) repairImage(withUrl);
+      }
+    },
+    [repairImage],
+  );
+  const imagesChecked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!layout || imagesChecked.current === layoutId) return;
+    imagesChecked.current = layoutId;
+    restoreImages(layout);
+  }, [layout, layoutId, restoreImages]);
 
   async function createLayout(name: string, copy: boolean) {
     if (!layout) return;

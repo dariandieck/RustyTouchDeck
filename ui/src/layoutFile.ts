@@ -1,20 +1,10 @@
 import { api } from './api';
+import { LOCAL_IMAGE, toDataUrl } from './image';
 import { isLayout } from './layout';
 import type { Layout } from './types';
 
 /** A downloaded layout: the layout plus its stored images as data URLs, keyed by server path. */
 type LayoutFile = Layout & { images?: Record<string, string> };
-
-const LOCAL_IMAGE = '/api/images/';
-
-function toDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
 
 /**
  * The layout as file content with every stored image embedded, so the file alone is a

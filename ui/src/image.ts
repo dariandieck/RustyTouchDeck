@@ -7,6 +7,18 @@ import { api } from './api';
 
 const MAX_SIDE = 512;
 
+/** Path prefix of images stored on the PC. */
+export const LOCAL_IMAGE = '/api/images/';
+
+export function toDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
 function load(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();

@@ -50,6 +50,8 @@ export const api = {
   clipboard: () => request<string[]>('GET', '/api/clipboard'),
   clearClipboard: () => request<{ ok: true }>('DELETE', '/api/clipboard', {}),
 
+  /** File names of the images stored on the PC. */
+  images: () => request<string[]>('GET', '/api/images'),
   uploadImage: (data: string) => request<{ ok: true; url: string }>('POST', '/api/images', { data }),
   /** The server downloads web images for us (CORS prevents the browser from reading them). */
   fetchImage: async (url: string): Promise<Blob> => {

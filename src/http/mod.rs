@@ -270,6 +270,7 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 Err(e) => Reply::error(502, format!("{e:#}")),
             }
         }
+        (Method::Get, "/api/images") => Reply::json(200, json!(images::list(&app.paths.images))),
         (Method::Get, p) if p.starts_with(images::URL_PREFIX) => {
             match images::load(&app.paths.images, &p[images::URL_PREFIX.len()..]) {
                 // Content-hash names never change their content.

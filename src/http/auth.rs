@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-const MAX_SESSIONS: usize = 20;
+const MAX_SESSIONS: usize = 5;
 pub const COOKIE_NAME: &str = "rtd_session";
 
 #[derive(Default, Serialize, Deserialize)]

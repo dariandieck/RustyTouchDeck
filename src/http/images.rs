@@ -57,6 +57,13 @@ pub fn store(dir: &Path, data: &str) -> Result<String> {
     Ok(format!("{URL_PREFIX}{name}"))
 }
 
+/// Names of all stored images, so devices can put back the ones the PC lost.
+pub fn list(dir: &Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .map(|entries| entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
+        .unwrap_or_default()
+}
+
 /// Reads a stored image. Names are checked strictly, so no path can escape the folder.
 pub fn load(dir: &Path, name: &str) -> Option<(Vec<u8>, &'static str)> {
     let (stem, ext) = name.split_once('.')?;
