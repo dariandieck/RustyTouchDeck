@@ -24,7 +24,9 @@ try {
 
 # On a compile error cargo leaves the old .exe untouched, so the tablet keeps working with it.
 if (Test-Path $exe) {
-    Start-Process -FilePath $exe -WorkingDirectory $PSScriptRoot
+    # Started through explorer.exe, so a packaged parent app (e.g. an AI desktop app) can't
+    # redirect the server's %APPDATA% writes into its own package folder.
+    Start-Process -FilePath explorer.exe -ArgumentList "`"$exe`""
     if ($ok) {
         Write-Host "`nServer restarted with the new build. Reload the page on the tablet." -ForegroundColor Green
     } else {

@@ -194,7 +194,8 @@ pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
     }
     let password = random_password();
     std::fs::write(path, DEFAULT_CONFIG.replace("{PASSWORD}", &password))?;
-    Ok(Some(password))
+    // The template may hold a fixed password instead of the placeholder.
+    Ok(Some(read(path)?.password))
 }
 
 fn random_password() -> String {
