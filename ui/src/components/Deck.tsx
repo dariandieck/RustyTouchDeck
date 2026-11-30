@@ -483,6 +483,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
                   editing={editing}
                   state={deckState}
                   spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
+                  center={!!layout.center}
                   onRun={run}
                   onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
                   onAddTile={() => setTileEdit({ pageId: page.id, tile: makeTile(undefined), isNew: true })}
@@ -570,6 +571,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           <GlobalSheet
             edge={layout.edge ?? DEFAULT_EDGE}
             spacing={layout.spacing ?? DEFAULT_SPACING}
+            center={!!layout.center}
             brightness={brightness}
             onBrightness={changeBrightness}
             keepAwake={keepAwake}

@@ -294,12 +294,6 @@ textarea.input {
   container-type: inline-size;
   height: 100%;
 }
-/* Full page (tiles in the last row that fits): centered vertically. */
-.grid-full {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
 .grid-notice {
   position: absolute;
   left: 50%;

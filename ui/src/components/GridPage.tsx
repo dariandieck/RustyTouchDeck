@@ -24,6 +24,8 @@ interface Props {
   state: DeckState | null;
   /** Gap as fraction of the tile size (Layout.spacing / 100). */
   spacing: number;
+  /** Tiles centered vertically (Layout.center). */
+  center: boolean;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
   onEditTile: (tile: Tile) => void;
   onAddTile: () => void;
@@ -58,7 +60,7 @@ function pack(tiles: Tile[], cols: number, rows: number) {
     }
     if (placed) visible.push({ tile, w, h });
   }
-  return { visible, hasRoom: used.some((row) => row.includes(false)), used: bottom };
+  return { visible, hasRoom: used.some((row) => row.includes(false)), used: bottom, roomInUsed: used.slice(0, bottom).some((row) => row.includes(false)) };
 }
 
 /** Rows all tiles of a page take with this many columns. */
@@ -76,11 +78,17 @@ const MIN_CELL_SCALE = 1.0;
 /**
  * Rows that fit into the page height: the page never scrolls. Cells are as wide as the
  * columns allow; when that hides rows, they shrink (down to MIN_CELL_SCALE) to fit more.
- * `cell` is set only when shrunk, otherwise CSS derives it from the width.
+ * `cell` is set only when shrunk, otherwise CSS derives it from the width; `unit` is the
+ * cell size in use either way.
  */
 function useGridSize(page: Page, spacing: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ cols: number; rows: number; cell?: number }>({ cols: page.columns, rows: 0 });
+  const [size, setSize] = useState<{ cols: number; rows: number; cell?: number; unit: number; height: number }>({
+    cols: page.columns,
+    rows: 0,
+    unit: 0,
+    height: 0,
+  });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -95,9 +103,9 @@ function useGridSize(page: Page, spacing: number) {
       const rows = rowsFor(full);
       for (let r = Math.min(rowsNeeded(page.tiles, cols), rowsFor(full * MIN_CELL_SCALE)); r > rows; r--) {
         const cell = height / (r + (r - 1) * spacing);
-        if (cell >= full * MIN_CELL_SCALE) return setSize({ cols, rows: r, cell });
+        if (cell >= full * MIN_CELL_SCALE) return setSize({ cols, rows: r, cell, unit: cell, height });
       }
-      setSize({ cols, rows });
+      setSize({ cols, rows, unit: full, height });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -108,18 +116,22 @@ function useGridSize(page: Page, spacing: number) {
 }
 
 /** Tile grid of a page. In edit mode: tap = editor, rest briefly then drag = reorder. */
-export function GridPage({ page, editing, state, spacing, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
+export function GridPage({ page, editing, state, spacing, center, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const liftTimer = useRef(0);
   const grid = useGridSize(page, spacing);
-  const { visible, hasRoom, used } = useMemo(
-    () => (grid.rows ? pack(page.tiles, grid.cols, grid.rows) : { visible: [], hasRoom: false, used: 0 }),
+  const { visible, hasRoom, used, roomInUsed } = useMemo(
+    () => (grid.rows ? pack(page.tiles, grid.cols, grid.rows) : { visible: [], hasRoom: false, used: 0, roomInUsed: false }),
     [page.tiles, grid.cols, grid.rows],
   );
   const hidden = page.tiles.length - visible.length;
-  // Tiles in the last row that fits: the page is full, so the leftover height is split above and below.
-  const full = used > 0 && used === grid.rows;
+  // Centered by the rows the tiles take, so edit mode doesn't move them; only when its "+"
+  // needs an extra row and would be cut off, the tiles move up just enough.
+  const rowsHeight = (n: number) => grid.unit * (n + (n - 1) * spacing);
+  const plusRow = editing && hasRoom && !roomInUsed;
+  const centerOffset =
+    center && used ? Math.max(0, Math.min((grid.height - rowsHeight(used)) / 2, grid.height - rowsHeight(used + (plusRow ? 1 : 0)))) : 0;
 
   const endDrag = () => {
     window.clearTimeout(liftTimer.current);
@@ -182,13 +194,14 @@ export function GridPage({ page, editing, state, spacing, onRun, onEditTile, onA
       : {};
 
   return (
-    <div className={`grid-wrap${full ? ' grid-full' : ''}`} ref={grid.ref}>
+    <div className="grid-wrap" ref={grid.ref}>
       <div
         className="grid"
         style={
           {
             '--cols': page.columns,
             '--cols-portrait': portraitColumns(page),
+            marginTop: centerOffset || undefined,
             ...(grid.cell && { '--cell': `${grid.cell}px`, width: grid.cell * (grid.cols + (grid.cols - 1) * spacing), marginInline: 'auto' }),
           } as React.CSSProperties
         }

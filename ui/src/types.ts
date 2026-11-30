@@ -78,6 +78,8 @@ export interface Layout {
   edge?: number;
   /** Space between tiles in % of the tile size, so it scales with it. Missing = DEFAULT_SPACING. */
   spacing?: number;
+  /** Tiles centered vertically on every page. Missing = top. */
+  center?: boolean;
 }
 
 /** Entry of the layout list (`GET /api/layouts`). */
