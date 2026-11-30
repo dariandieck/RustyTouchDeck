@@ -129,6 +129,7 @@ const LIST: [Category, string, string][] = [
   ['System', 'zoom-out', SEARCH + '<path d="M8 11h6"/>'],
   ['System', 'eye', EYE],
   ['System', 'eye-off', EYE + SLASH],
+  ['System', 'eye-closed', '<path d="M2 10s3.6 6 10 6 10-6 10-6"/><path d="M4.6 13.4l-2 2.1M9 15.6l-.8 2.8M15 15.6l.8 2.8M19.4 13.4l2 2.1"/>'],
   ['System', 'bell', BELL],
   ['System', 'bell-off', BELL + SLASH],
   ['System', 'command', '<path d="M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/>'],
@@ -240,7 +241,8 @@ const LIST: [Category, string, string][] = [
 
   // Home & weather
   ['Home & weather', 'home', '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
-  ['Home & weather', 'sun', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  ['Home & weather', 'sun-dim', `<circle cx="12" cy="12" r="4"/>${[[12, 4], [12, 20], [4, 12], [20, 12], [6.3, 6.3], [17.7, 17.7], [6.3, 17.7], [17.7, 6.3]].map(([x, y]) => dot(x, y, 1.1)).join('')}`],
+  ['Home & weather', 'sun','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
   ['Home & weather', 'moon', '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'],
   ['Home & weather', 'sleep', '<path d="M4 5h5l-5 6h5M13 11h4l-4 5h4M18.5 3h3l-3 4h3"/>'],
   ['Home & weather', 'cloud-rain', SMALL_CLOUD + '<path d="M8 18v2M12 19v3M16 18v2"/>'],

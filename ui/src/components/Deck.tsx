@@ -329,7 +329,11 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     [notify, runScreen],
   );
 
-  const deckState = useMemo<DeckState | null>(() => (audio ? { ...audio, brightness, keepAwake } : null), [audio, brightness, keepAwake]);
+  // Without Wake Lock support (no HTTPS) the screen isn't kept on, whatever the setting says.
+  const deckState = useMemo<DeckState | null>(
+    () => (audio ? { ...audio, brightness, keepAwake: keepAwake && wakeLockSupported() } : null),
+    [audio, brightness, keepAwake],
+  );
 
   // --- Page switching by swipe ---------------------------------------------------------
   const pager = usePager({

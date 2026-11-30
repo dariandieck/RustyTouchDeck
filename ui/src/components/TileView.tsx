@@ -167,7 +167,7 @@ function SliderTile({
 
 /** Emoji or SVG next to the slider value. Scale and offset move it like the picture of a button. */
 function SliderIcon({ tile, muted, value }: { tile: Tile; muted: boolean; value: number }) {
-  const shown = systemIcon(tile, { volume: value, muted, mic_muted: null });
+  const shown = systemIcon(tile, { volume: value, brightness: value, muted, mic_muted: null, keepAwake: false });
   const style = { transform: `translate(${tile.iconX ?? 0}%, ${tile.iconY ?? 0}%) scale(${tile.iconScale ?? 1})` };
   const svg = tile.iconMode === 'svg' ? svgMarkup(shown.svg) : undefined;
   return (

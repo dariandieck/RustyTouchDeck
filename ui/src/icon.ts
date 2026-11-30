@@ -1,4 +1,4 @@
-import type { AudioState, Tile } from './types';
+import type { DeckState, Tile } from './types';
 
 const PLACEHOLDER_COLORS = [
   '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e', '#14b8a6',
@@ -80,34 +80,55 @@ const VOLUME_SVGS = [
   { icon: 'volume-high', from: 66 },
 ];
 
-/** Which system state a tile's picture can follow. */
-export function followedState(tile: Tile): 'volume' | 'mic' | null {
-  if (tile.kind === 'slider') return (tile.slider ?? 'volume') === 'volume' ? 'volume' : null;
+/** Dimmed and bright sun; emoji and SVG share the steps. */
+const BRIGHTNESS_EMOJIS = [
+  { icon: '🔅', from: 0 },
+  { icon: '🔆', from: 50 },
+];
+const BRIGHTNESS_SVGS = [
+  { icon: 'sun-dim', from: 0 },
+  { icon: 'sun', from: 50 },
+];
+
+export type FollowedState = 'volume' | 'mic' | 'brightness' | 'awake';
+
+/** Which system or device state a tile's picture can follow. */
+export function followedState(tile: Tile): FollowedState | null {
+  if (tile.kind === 'slider') return tile.slider === 'brightness' ? 'brightness' : 'volume';
   if (tile.action?.type === 'audio.mute_toggle') return 'volume';
   if (tile.action?.type === 'audio.mic_toggle') return 'mic';
+  if (tile.action?.type === 'screen.keep_awake_toggle') return 'awake';
   return null;
 }
 
-/** Picture modes that can follow: there is no emoji for a muted microphone. */
+/** Picture modes that can follow: no emoji exists for a muted microphone or a closed eye. */
 export function canFollowSystem(tile: Tile): boolean {
   const state = followedState(tile);
-  if (state === 'mic') return tile.iconMode === 'svg';
-  return state === 'volume' && (tile.kind === 'slider' || tile.iconMode === 'emoji' || tile.iconMode === 'svg');
+  if (state === 'mic' || state === 'awake') return tile.iconMode === 'svg';
+  return state !== null && (tile.kind === 'slider' || tile.iconMode === 'emoji' || tile.iconMode === 'svg');
 }
 
+const level = (levels: { icon: string; from: number }[], value: number) => (levels.filter((l) => Math.round(value) >= l.from).at(-1) ?? levels[0]).icon;
+
 /**
- * With `iconFollowsSystem`, an emoji or SVG picture is replaced by the icon for the system
- * state: the speaker matching the volume (mute icon while muted) or the mic on/off.
+ * With `iconFollowsSystem`, an emoji or SVG picture is replaced by the icon for the state:
+ * the speaker matching the volume (mute icon while muted), mic on/off, the sun matching
+ * the page brightness or an open/closed eye for keep screen on.
  * Without it the picture never changes.
  */
-export function systemIcon(tile: Tile, audio: Pick<AudioState, 'volume' | 'muted' | 'mic_muted'>): Tile {
+export function systemIcon(tile: Tile, s: Pick<DeckState, 'volume' | 'muted' | 'mic_muted' | 'brightness' | 'keepAwake'>): Tile {
   if (!(tile.iconFollowsSystem ?? tile.iconFollowsVolume) || !canFollowSystem(tile)) return tile;
-  if (followedState(tile) === 'mic') {
-    // null = no microphone: keep the picked icon.
-    return audio.mic_muted === null ? tile : { ...tile, svg: audio.mic_muted ? 'mic-off' : 'mic' };
+  const svg = tile.iconMode === 'svg';
+  switch (followedState(tile)) {
+    case 'mic':
+      // null = no microphone: keep the picked icon.
+      return s.mic_muted === null ? tile : { ...tile, svg: s.mic_muted ? 'mic-off' : 'mic' };
+    case 'awake':
+      return { ...tile, svg: s.keepAwake ? 'eye' : 'eye-closed' };
+    case 'brightness':
+      return svg ? { ...tile, svg: level(BRIGHTNESS_SVGS, s.brightness) } : { ...tile, icon: level(BRIGHTNESS_EMOJIS, s.brightness) };
+    default:
+      if (svg) return { ...tile, svg: s.muted ? 'volume-mute' : level(VOLUME_SVGS, s.volume) };
+      return { ...tile, icon: s.muted ? '🔇' : level(VOLUME_EMOJIS, s.volume) };
   }
-  const pick = (levels: { icon: string; from: number }[], mute: string) =>
-    audio.muted ? mute : (levels.filter((l) => Math.round(audio.volume) >= l.from).at(-1) ?? levels[0]).icon;
-  if (tile.iconMode === 'svg') return { ...tile, svg: pick(VOLUME_SVGS, 'volume-mute') };
-  return { ...tile, icon: pick(VOLUME_EMOJIS, '🔇') };
 }

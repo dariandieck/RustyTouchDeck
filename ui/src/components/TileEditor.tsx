@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
-import { canFollowSystem, followedState } from '../icon';
+import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
 import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
 import { IconEditor } from './IconEditor';
@@ -22,13 +22,20 @@ interface Props {
 }
 
 /** Sample state so the preview of a slider shows its fill color. */
-const PREVIEW_STATE: DeckState = { volume: 60, muted: false, mic_muted: false, output: null, brightness: 60, keepAwake: false };
+const PREVIEW_STATE: DeckState = { volume: 60, muted: false, mic_muted: false, output: null, brightness: 60, keepAwake: true };
 
 /** What a slider tile can control. More bindings: `SliderBinding` in types.ts + `SLIDERS` in TileView. */
 const SLIDER_BINDINGS: { value: SliderBinding; label: string; name: string; icon: string }[] = [
   { value: 'volume', label: 'System volume', name: 'Volume', icon: '🔈' },
   { value: 'brightness', label: 'Screen brightness', name: 'Brightness', icon: '🔆' },
 ];
+
+const FOLLOW_LABELS: Record<FollowedState, string> = {
+  volume: 'Icon follows system volume',
+  mic: 'Icon follows microphone',
+  brightness: 'Icon follows brightness',
+  awake: 'Icon follows keep screen on',
+};
 
 /** Sections of the config.toml entry list. */
 const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string }[] = [
@@ -212,7 +219,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
             checked={!!(draft.iconFollowsSystem ?? draft.iconFollowsVolume)}
             onChange={(e) => set({ iconFollowsSystem: e.target.checked, iconFollowsVolume: undefined })}
           />
-          {followedState(draft) === 'mic' ? 'Icon follows microphone' : 'Icon follows system volume'}
+          {FOLLOW_LABELS[followedState(draft) ?? 'volume']}
         </label>
       )}
 
