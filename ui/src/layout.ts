@@ -137,7 +137,17 @@ export function defaultLayout(): Layout {
     }),
     makeTile(run('explorer'), { label: 'Downloads', ...svg('folder-open') }),
     makeTile(run('steam_game'), { label: 'Clustertruck', ...svg('gamepad') }),
-    makeTile(undefined, { label: 'Terminal', icon: '🧩', ...svg('terminal') }),
+    makeTile(
+      {
+        type: 'sequence',
+        delay_ms: 150,
+        steps: [
+          { type: 'input.keys', combo: 'win+r' },
+          { type: 'input.type', text: 'cmd\n' },
+        ],
+      },
+      { label: 'Terminal', icon: '🧩', ...svg('terminal') },
+    ),
   ]);
 
   return {
