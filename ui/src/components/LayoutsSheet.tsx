@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { isLayout } from '../layout';
+import { layoutFile, readLayoutFile } from '../layoutFile';
 import type { Layout, LayoutInfo } from '../types';
 import { CheckIcon, DownloadIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -143,14 +143,21 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
   );
 }
 
-/** Current layout as JSON: back up, edit by hand or move to another PC. */
+/**
+ * Current layout as JSON: back up, edit by hand or move to another PC. The text field
+ * shows the layout only; downloaded files also carry the stored images.
+ */
 function JsonEditor({ layout, onImport, onReset, onDone }: { layout: Layout; onImport: (l: Layout) => void; onReset: () => void; onDone: () => void }) {
   const [json, setJson] = useState(() => JSON.stringify(layout, null, 2));
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  /** Saves the current layout as a .json file (iOS: Files app / share sheet). */
-  function download() {
-    const blob = new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' });
+  /** Saves the current layout with its images as a .json file (iOS: Files app / share sheet). */
+  async function download() {
+    setBusy(true);
+    const blob = new Blob([await layoutFile(layout)], { type: 'application/json' });
+    setBusy(false);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -162,14 +169,16 @@ function JsonEditor({ layout, onImport, onReset, onDone }: { layout: Layout; onI
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function apply() {
+  async function apply(text: string) {
+    setBusy(true);
+    setError('');
     try {
-      const parsed = JSON.parse(json);
-      if (!isLayout(parsed)) throw new Error('Not a valid layout');
-      onImport(parsed);
+      onImport(await readLayoutFile(text));
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Invalid JSON');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -190,14 +199,28 @@ function JsonEditor({ layout, onImport, onReset, onDone }: { layout: Layout; onI
           Reset to default
         </button>
         <span className="spacer" />
-        <button className="btn icon-text" onClick={download} aria-label="Download">
+        <button className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>
+          Open file
+        </button>
+        <button className="btn icon-text" disabled={busy} onClick={download} aria-label="Download">
           <DownloadIcon />
           <span className="btn-text">Download</span>
         </button>
-        <button className="btn primary" onClick={apply}>
+        <button className="btn primary" disabled={busy} onClick={() => apply(json)}>
           Apply JSON
         </button>
       </div>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) apply(await file.text());
+        }}
+      />
     </>
   );
 }
