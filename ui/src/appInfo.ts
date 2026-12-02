@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import type { AppInfo, Tile } from './types';
+import type { AppInfo, AudioState, Layout, Tile } from './types';
 
 let cached: Promise<AppInfo> | null = null;
 
@@ -22,12 +22,35 @@ export function useAppInfo(enabled = true): AppInfo | null {
   return info;
 }
 
+/** Live sources the state poll asks for only while the shown layout uses them. */
+export type LiveSource = 'rgb';
+
+type Variable = { key: string; label: string } & (
+  | { value: (i: AppInfo) => string; source?: undefined }
+  | { live: (s: AudioState) => string | null | undefined; source: LiveSource }
+);
+
 /** Values that can be inserted into a text picture as `<<key>>`. */
-export const VARIABLES: { key: string; label: string; value: (i: AppInfo) => string }[] = [
+export const VARIABLES: Variable[] = [
   { key: 'version', label: 'App version', value: (i) => i.version },
   { key: 'commit_hash', label: 'Commit hash', value: (i) => i.commit },
   { key: 'commit_message', label: 'Commit message', value: (i) => i.message },
+  { key: 'rgb_effect', label: 'RGB effect', source: 'rgb', live: (s) => s.rgb?.effect },
 ];
+
+/** Live sources a layout needs: text values and slider bindings. */
+export function liveSources(layout: Layout): LiveSource[] {
+  const used = new Set<LiveSource>();
+  for (const tile of layout.pages.flatMap((p) => p.tiles)) {
+    if (tile.kind === 'slider' && tile.slider === 'rgb_brightness') used.add('rgb');
+    if (tile.iconMode !== 'text') continue;
+    for (const m of tileText(tile).matchAll(TOKEN)) {
+      const source = VARIABLES.find((v) => v.key === m[1])?.source;
+      if (source) used.add(source);
+    }
+  }
+  return [...used].sort();
+}
 
 const TOKEN = /<<(\w+)>>/g;
 
@@ -38,15 +61,18 @@ export function tokenRanges(text: string): [number, number][] {
     .map((m) => [m.index, m.index + m[0].length]);
 }
 
-export function hasVariable(text: string): boolean {
-  return tokenRanges(text).length > 0;
+/** Whether the text uses a build value (fetched once from /api/info). */
+export function hasBuildVariable(text: string): boolean {
+  return Array.from(text.matchAll(TOKEN)).some((m) => VARIABLES.some((v) => v.key === m[1] && !v.source));
 }
 
-/** Replaces known `<<key>>` tokens; unknown ones stay as typed. */
-export function expandVariables(text: string, info: AppInfo | null): string {
+/** Replaces known `<<key>>` tokens; unknown ones stay as typed. Missing live values are empty. */
+export function expandVariables(text: string, info: AppInfo | null, state: AudioState | null): string {
   return text.replace(TOKEN, (token, key: string) => {
     const v = VARIABLES.find((x) => x.key === key);
-    return v ? (info ? v.value(info) : '…') : token;
+    if (!v) return token;
+    if (v.source) return state ? (v.live(state) ?? '') : '…';
+    return info ? v.value(info) : '…';
   });
 }
 

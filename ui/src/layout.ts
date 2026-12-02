@@ -122,7 +122,7 @@ export function defaultLayout(): Layout {
     makeTile(a('rgb.shuffle'), { color: '#2563eb', ...svg('dice', WHITE) }),
     makeTile(a('rgb.previous'), svg('arrow-left')),
     makeTile(a('rgb.next'), svg('arrow-right')),
-    makeTile(undefined, { label: 'Current effect', color: '#c026d3', w: 4, ...text('Current effect: <<>>', WHITE) }),
+    makeTile(undefined, { label: 'Current effect', color: '#c026d3', w: 4, ...text('Current effect: <<rgb_effect>>', WHITE) }),
   ]);
 
   const programs = page('Programs', 6, 2, [

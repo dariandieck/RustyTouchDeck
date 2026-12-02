@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
-use crate::actions::{self, Action, audio, clipboard};
+use crate::actions::{self, Action, audio, clipboard, rgb};
 use crate::app::App;
 use crate::log;
 
@@ -95,6 +95,11 @@ fn handle(mut req: Request, app: &App) {
         }
     }
     let _ = req.respond(response);
+}
+
+/// `rgb` in `?rgb&media`.
+fn has_flag(query: &str, name: &str) -> bool {
+    query.split('&').any(|p| p == name)
 }
 
 fn header<'a>(req: &'a Request, name: &str) -> Option<&'a str> {
@@ -256,10 +261,17 @@ fn route(req: &mut Request, app: &App) -> Reply {
             }
         }
 
-        (Method::Get, "/api/state") => match audio::state() {
-            Ok(state) => Reply::json(200, json!(state)),
-            Err(e) => Reply::error(500, format!("{e:#}")),
-        },
+        (Method::Get, "/api/state") => {
+            let mut state = match audio::state() {
+                Ok(s) => json!(s),
+                Err(e) => return Reply::error(500, format!("{e:#}")),
+            };
+            // Only asked for when the shown layout uses them, so idle decks cost nothing extra.
+            if has_flag(query, "rgb") {
+                state["rgb"] = json!(rgb::state(&cfg.signalrgb).ok());
+            }
+            Reply::json(200, state)
+        }
 
         (Method::Get, "/api/info") => Reply::json(
             200,

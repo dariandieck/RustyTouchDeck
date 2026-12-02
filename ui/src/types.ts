@@ -13,7 +13,7 @@ export interface AppInfo {
 }
 
 export type TileKind = 'button' | 'slider';
-export type SliderBinding = 'volume' | 'brightness';
+export type SliderBinding = 'volume' | 'brightness' | 'rgb_brightness';
 export type Span = 1 | 2 | 3 | 4;
 /** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
 export type IconMode = 'image' | 'emoji' | 'svg' | 'text';
@@ -93,6 +93,14 @@ export interface AudioState {
   muted: boolean;
   mic_muted: boolean | null;
   output: string | null;
+  /** SignalRGB, only when asked for (`?rgb`); null = not reachable. */
+  rgb?: RgbState | null;
+}
+
+export interface RgbState {
+  effect: string | null;
+  brightness: number | null;
+  enabled: boolean | null;
 }
 
 /** Server state plus this device's own screen settings, for active borders and sliders. */

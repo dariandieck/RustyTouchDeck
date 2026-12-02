@@ -28,6 +28,7 @@ const PREVIEW_STATE: DeckState = { volume: 60, muted: false, mic_muted: false, o
 const SLIDER_BINDINGS: { value: SliderBinding; label: string; name: string; icon: string }[] = [
   { value: 'volume', label: 'System volume', name: 'Volume', icon: '🔈' },
   { value: 'brightness', label: 'Screen brightness', name: 'Brightness', icon: '🔆' },
+  { value: 'rgb_brightness', label: 'SignalRGB brightness', name: 'RGB brightness', icon: '💡' },
 ];
 
 const FOLLOW_LABELS: Record<FollowedState, string> = {

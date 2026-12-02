@@ -43,7 +43,8 @@ export const api = {
   saveLayout: (id: string, layout: Layout) => request<{ ok: true }>('PUT', `/api/layouts/${id}`, layout),
 
   action: (action: Action) => request<{ ok: true; state: AudioState | null }>('POST', '/api/action', action),
-  state: () => request<AudioState>('GET', '/api/state'),
+  /** `live`: extra sources to include, e.g. ['rgb']. */
+  state: (live: string[] = []) => request<AudioState>('GET', `/api/state${live.length ? `?${live.join('&')}` : ''}`),
   catalog: () => request<Catalog>('GET', '/api/catalog'),
   info: () => request<AppInfo>('GET', '/api/info'),
 

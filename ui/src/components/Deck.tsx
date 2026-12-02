@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isScreenAction } from '../actions';
 import { api } from '../api';
+import { liveSources } from '../appInfo';
 import { haptic } from '../haptic';
 import { LOCAL_IMAGE, storeImageFromUrl, toDataUrl } from '../image';
 import { ImageRepairContext } from '../imageRepair';
@@ -259,10 +260,12 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     }
   }
 
-  // --- Audio state (for volume display, mute/mic tiles) --------------------------------
+  // --- System state (volume, mute/mic tiles; live sources only when the layout uses them) ---
+  const liveKey = useMemo(() => (layout ? liveSources(layout).join(',') : ''), [layout]);
   useEffect(() => {
+    const live = liveKey ? liveKey.split(',') : [];
     const tick = () => {
-      if (!document.hidden) api.state().then(setAudio).catch(() => {});
+      if (!document.hidden) api.state(live).then(setAudio).catch(() => {});
     };
     tick();
     const timer = window.setInterval(tick, STATE_POLL_MS);
@@ -271,7 +274,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, []);
+  }, [liveKey]);
 
   const changeBrightness = useCallback((v: number) => {
     setBrightness(v);
@@ -319,7 +322,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       if (isScreenAction(action.type)) return runScreen(action, silent);
       try {
         const res = await api.action(action);
-        if (res.state) setAudio(res.state);
+        // The reply carries only the audio part; live values stay until the next poll.
+        if (res.state) setAudio((prev) => ({ ...prev, ...res.state! }));
         return true;
       } catch (e) {
         if (!silent) notify(e instanceof Error ? e.message : 'Error', 'error');

@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
+use serde::Serialize;
 use serde_json::{Value, json};
 use ureq::Agent;
 
@@ -58,3 +59,21 @@ pub fn toggle(cfg: &SignalRgbConfig) -> Result<()> {
     patch(cfg, "/api/v1/lighting/enabled", json!({ "enabled": !enabled }))
 }
 
+
+/// Current effect and global brightness, for text values and the RGB brightness slider.
+#[derive(Serialize)]
+pub struct RgbState {
+    pub effect: Option<String>,
+    pub brightness: Option<u8>,
+    pub enabled: Option<bool>,
+}
+
+pub fn state(cfg: &SignalRgbConfig) -> Result<RgbState> {
+    let body = get(cfg, "/api/v1/lighting")?;
+    let a = &body["data"]["attributes"];
+    Ok(RgbState {
+        effect: a["name"].as_str().map(str::to_string),
+        brightness: a["global_brightness"].as_u64().map(|v| v.min(100) as u8),
+        enabled: a["enabled"].as_bool(),
+    })
+}

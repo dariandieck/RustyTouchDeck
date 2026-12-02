@@ -1,16 +1,16 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { expandVariables, hasVariable, tileText, useAppInfo } from '../appInfo';
+import { expandVariables, hasBuildVariable, tileText, useAppInfo } from '../appInfo';
 import { initials, placeholderColor } from '../icon';
 import { ImageRepairContext } from '../imageRepair';
 import { svgMarkup } from '../svgIcons';
-import type { Tile } from '../types';
+import type { AudioState, Tile } from '../types';
 
 /**
  * The picture of a button: uploaded image, generated placeholder, emoji, built-in SVG
  * or text. The frame is fixed in the middle of the tile and clips its content; scale
  * and offset only move the content inside the frame (like cropping).
  */
-export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: string }) {
+export function TileIcon({ tile, fallbackLabel, state = null }: { tile: Tile; fallbackLabel?: string; state?: AudioState | null }) {
   const [broken, setBroken] = useState<string | null>(null);
   const repair = useContext(ImageRepairContext);
   const imageMode = tile.iconMode !== 'svg' && tile.iconMode !== 'emoji' && tile.iconMode !== 'text';
@@ -21,8 +21,8 @@ export function TileIcon({ tile, fallbackLabel }: { tile: Tile; fallbackLabel?: 
   }, [missing, repair]);
   const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : undefined;
   const raw = tile.iconMode === 'text' ? tileText(tile) : '';
-  const info = useAppInfo(hasVariable(raw));
-  const text = expandVariables(raw, info).trim() || undefined;
+  const info = useAppInfo(hasBuildVariable(raw));
+  const text = expandVariables(raw, info, state).trim() || undefined;
   const scale = tile.iconScale ?? 1;
   // Shrunk text keeps the full line width and gets a smaller font instead, so words that
   // fit side by side again move back into one line.
