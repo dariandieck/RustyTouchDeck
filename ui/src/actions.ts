@@ -60,6 +60,20 @@ export const ACTIONS: ActionDef[] = [
   { type: 'media.next', group: 'Media', label: 'Next track', icon: '⏭️' },
   { type: 'media.previous', group: 'Media', label: 'Previous track', icon: '⏮️' },
   { type: 'media.stop', group: 'Media', label: 'Stop', icon: '⏹️' },
+  {
+    type: 'media.seek_forward',
+    group: 'Media',
+    label: 'Skip forward',
+    icon: '⏩',
+    fields: [{ key: 'seconds', label: 'Seconds', type: 'number', min: 1, max: 600, default: 10 }],
+  },
+  {
+    type: 'media.seek_back',
+    group: 'Media',
+    label: 'Skip back',
+    icon: '⏪',
+    fields: [{ key: 'seconds', label: 'Seconds', type: 'number', min: 1, max: 600, default: 10 }],
+  },
 
   {
     type: 'audio.volume_up',

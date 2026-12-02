@@ -122,7 +122,7 @@ fn read_json<T: for<'de> Deserialize<'de>>(req: &mut Request) -> Result<T, Reply
 /// text and macro steps stay out of the log.
 fn action_summary(action: &Value) -> String {
     let mut out = action["type"].as_str().unwrap_or("?").to_string();
-    for key in ["id", "combo", "device", "value", "step"] {
+    for key in ["id", "combo", "device", "value", "step", "seconds"] {
         match &action[key] {
             Value::String(s) => out.push_str(&format!(" {key}={s}")),
             Value::Number(n) => out.push_str(&format!(" {key}={n}")),

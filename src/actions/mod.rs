@@ -44,6 +44,11 @@ pub enum Action {
     MediaPrevious,
     #[serde(rename = "media.stop")]
     MediaStop,
+    /// Jumps within the playing track (needs a player that allows seeking via Windows).
+    #[serde(rename = "media.seek_forward")]
+    SeekForward { seconds: f64 },
+    #[serde(rename = "media.seek_back")]
+    SeekBack { seconds: f64 },
 
     #[serde(rename = "audio.volume_up")]
     VolumeUp { step: Option<f32> },
@@ -98,6 +103,8 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
         Action::MediaNext => input::media(input::MediaKey::Next),
         Action::MediaPrevious => input::media(input::MediaKey::Previous),
         Action::MediaStop => input::media(input::MediaKey::Stop),
+        Action::SeekForward { seconds } => media::seek(seconds.abs()),
+        Action::SeekBack { seconds } => media::seek(-seconds.abs()),
 
         Action::VolumeUp { step } => audio::change_volume(step.unwrap_or(5.0)),
         Action::VolumeDown { step } => audio::change_volume(-step.unwrap_or(5.0)),

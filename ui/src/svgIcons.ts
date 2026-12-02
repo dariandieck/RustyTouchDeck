@@ -56,6 +56,8 @@ const LIST: [Category, string, string][] = [
   ['Media', 'previous', `<path d="M19 5v14L9 12z" ${FILL}/><path d="M5 5v14"/>`],
   ['Media', 'fast-forward', `<path d="M3 6v12l8-6zM13 6v12l8-6z" ${FILL}/>`],
   ['Media', 'rewind', `<path d="M21 6v12l-8-6zM11 6v12l-8-6z" ${FILL}/>`],
+  ['Media', 'skip-forward', `<path d="M2 6v12l7.5-6zM10.5 6v12l7.5-6z" ${FILL}/><path d="M21 6v12"/>`],
+  ['Media', 'skip-back', `<path d="M22 6v12l-7.5-6zM13.5 6v12L6 12z" ${FILL}/><path d="M3 6v12"/>`],
   ['Media', 'record', `<circle cx="12" cy="12" r="7" ${FILL}/>`],
   ['Media', 'eject', `<path d="M12 5l7 8H5z" ${FILL}/><path d="M5 18h14"/>`],
   ['Media', 'shuffle', '<path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8C14.3 16 15.5 17 17.5 17H21M3 17h3.5c1.3 0 2.3-.5 3.1-1.3M14.4 8.3C15.2 7.5 16.2 7 17.5 7H21M18 4l3 3-3 3M18 14l3 3-3 3"/>'],
