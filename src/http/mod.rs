@@ -3,7 +3,7 @@
 //! New API route: add it to the `match` in `route`.
 
 pub mod auth;
-mod images;
+pub mod files;
 pub mod layouts;
 mod static_files;
 
@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
-use crate::actions::{self, Action, audio, clipboard, media, rgb};
+use crate::actions::{self, Action, audio, clipboard, media, rgb, sound};
 use crate::app::App;
 use crate::log;
 
@@ -25,6 +25,7 @@ use crate::log;
 /// or a SignalRGB timeout from blocking everything.
 const WORKERS: usize = 3;
 const MAX_BODY: u64 = 2 * 1024 * 1024;
+const IMAGE_PREFIX: &str = "/api/images/";
 
 pub struct Reply {
     status: u16,
@@ -45,6 +46,10 @@ impl Reply {
     }
     pub fn bytes(body: Vec<u8>, content_type: &'static str) -> Self {
         Self { status: 200, body, content_type, headers: vec![] }
+    }
+    fn status(mut self, status: u16) -> Self {
+        self.status = status;
+        self
     }
     pub fn header(mut self, name: &str, value: impl Into<String>) -> Self {
         self.headers.push((name.into(), value.into()));
@@ -110,9 +115,13 @@ fn header<'a>(req: &'a Request, name: &str) -> Option<&'a str> {
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(req: &mut Request) -> Result<T, Reply> {
+    read_json_max(req, MAX_BODY)
+}
+
+fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> Result<T, Reply> {
     let mut body = String::new();
     req.as_reader()
-        .take(MAX_BODY)
+        .take(max)
         .read_to_string(&mut body)
         .map_err(|_| Reply::error(400, "Cannot read body"))?;
     serde_json::from_str(&body).map_err(|e| Reply::error(400, format!("Invalid JSON: {e}")))
@@ -122,7 +131,7 @@ fn read_json<T: for<'de> Deserialize<'de>>(req: &mut Request) -> Result<T, Reply
 /// text and macro steps stay out of the log.
 fn action_summary(action: &Value) -> String {
     let mut out = action["type"].as_str().unwrap_or("?").to_string();
-    for key in ["id", "combo", "device", "value", "step", "seconds"] {
+    for key in ["id", "combo", "device", "value", "step", "seconds", "file"] {
         match &action[key] {
             Value::String(s) => out.push_str(&format!(" {key}={s}")),
             Value::Number(n) => out.push_str(&format!(" {key}={n}")),
@@ -235,7 +244,6 @@ fn route(req: &mut Request, app: &App) -> Reply {
             match layouts::save(&app.paths.layouts, id, &layout) {
                 Ok(()) => {
                     log::info(&format!("Layout '{id}' saved by {client}"));
-                    images::cleanup(&app.paths.images, &layouts::all_text(&app.paths.layouts));
                     Reply::ok()
                 }
                 Err(e) => Reply::error(400, e),
@@ -253,7 +261,13 @@ fn route(req: &mut Request, app: &App) -> Reply {
             };
             log_action(&client, &raw);
             match actions::execute(&action, &cfg) {
-                Ok(()) => Reply::json(200, json!({ "ok": true, "state": audio::state().ok() })),
+                Ok(()) => {
+                    let mut state = json!(audio::state().ok());
+                    if sound::started() && state.is_object() {
+                        state["sounds"] = json!(sound::playing());
+                    }
+                    Reply::json(200, json!({ "ok": true, "state": state }))
+                }
                 Err(e) => {
                     log::error(&format!("Action {} from {client} failed: {e:#}", action_summary(&raw)));
                     Reply::error(400, format!("{e:#}"))
@@ -272,6 +286,9 @@ fn route(req: &mut Request, app: &App) -> Reply {
             }
             if has_flag(query, "media") {
                 state["media"] = json!(media::now_playing().ok().flatten());
+            }
+            if has_flag(query, "sounds") {
+                state["sounds"] = json!(sound::playing());
             }
             Reply::json(200, state)
         }
@@ -312,31 +329,18 @@ fn route(req: &mut Request, app: &App) -> Reply {
         }
 
         (Method::Post, "/api/images") => {
-            #[derive(Deserialize)]
-            struct Upload {
-                data: String,
-            }
             let upload: Upload = match read_json(req) {
                 Ok(u) => u,
                 Err(r) => return r,
             };
-            match images::store(&app.paths.images, &upload.data) {
-                Ok((url, new)) => {
-                    let state = if new { "stored" } else { "already stored" };
-                    log::info(&format!("Image {} {state} ({client})", &url[images::URL_PREFIX.len()..]));
-                    Reply::json(200, json!({ "ok": true, "url": url }))
-                }
-                Err(e) => {
-                    log::error(&format!("Image upload from {client} failed: {e:#}"));
-                    Reply::error(400, format!("{e:#}"))
-                }
-            }
+            let result = files::store_base64(&app.paths.images, &files::IMAGES, &upload.data, upload.name.as_deref());
+            stored_reply(result, "Image", &client)
         }
         (Method::Get, "/api/image-fetch") => {
-            let Some(url) = images::query_param(query, "url") else {
+            let Some(url) = files::query_param(query, "url") else {
                 return Reply::error(400, "Parameter 'url' missing");
             };
-            match images::download(&app.paths.images, &url) {
+            match files::download_image(&app.paths.images, &url) {
                 Ok((bytes, mime)) => {
                     log::info(&format!("Image downloaded from {url} ({client})"));
                     Reply::bytes(bytes, mime).header("Cache-Control", "no-store")
@@ -347,15 +351,74 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 }
             }
         }
-        (Method::Get, "/api/images") => Reply::json(200, json!(images::list(&app.paths.images))),
-        (Method::Get, p) if p.starts_with(images::URL_PREFIX) => {
-            match images::load(&app.paths.images, &p[images::URL_PREFIX.len()..]) {
-                // Content-hash names never change their content.
-                Some((bytes, mime)) => Reply::bytes(bytes, mime).header("Cache-Control", "private, max-age=31536000, immutable"),
+        (Method::Get, "/api/images") => Reply::json(200, json!(files::list(&app.paths.images, &files::IMAGES))),
+        (Method::Get, p) if p.starts_with(IMAGE_PREFIX) => {
+            let name = files::decode_percent(&p[IMAGE_PREFIX.len()..], false);
+            let etag = files::etag(&app.paths.images, &name);
+            if etag.is_some() && etag.as_deref() == header(req, "If-None-Match") {
+                return Reply::bytes(vec![], "text/plain").status(304);
+            }
+            match files::load(&app.paths.images, &files::IMAGES, &name) {
+                // Files can be replaced on the PC, so cached copies are checked on every use.
+                Some((bytes, mime)) => {
+                    let reply = Reply::bytes(bytes, mime).header("Cache-Control", "private, no-cache");
+                    match etag {
+                        Some(tag) => reply.header("ETag", tag),
+                        None => reply,
+                    }
+                }
                 None => Reply::error(404, "Image not found"),
             }
         }
 
+        (Method::Get, "/api/sounds") => Reply::json(200, json!(files::list(&app.paths.sounds, &files::SOUNDS))),
+        (Method::Post, "/api/sounds") => {
+            let upload: Upload = match read_json_max(req, files::max_body(&files::SOUNDS)) {
+                Ok(u) => u,
+                Err(r) => return r,
+            };
+            let result = files::store_base64(&app.paths.sounds, &files::SOUNDS, &upload.data, upload.name.as_deref());
+            stored_reply(result, "Sound", &client)
+        }
+        // The PC downloads and keeps the file itself; the tablet only gets the name.
+        (Method::Post, "/api/sound-fetch") => {
+            #[derive(Deserialize)]
+            struct Fetch {
+                url: String,
+            }
+            let fetch: Fetch = match read_json(req) {
+                Ok(f) => f,
+                Err(r) => return r,
+            };
+            let result = files::download_sound(&app.paths.sounds, &fetch.url, None);
+            if result.is_ok() {
+                log::info(&format!("Sound downloaded from {} ({client})", fetch.url));
+            }
+            stored_reply(result, "Sound", &client)
+        }
+
         _ => Reply::error(404, "Unknown route"),
+    }
+}
+
+#[derive(Deserialize)]
+struct Upload {
+    data: String,
+    /// Original file name; the stored name is derived from it.
+    name: Option<String>,
+}
+
+fn stored_reply(result: Result<(String, bool)>, label: &str, client: &str) -> Reply {
+    match result {
+        Ok((name, new)) => {
+            let state = if new { "stored" } else { "already stored" };
+            log::info(&format!("{label} {name} {state} ({client})"));
+            let url = (label == "Image").then(|| format!("{IMAGE_PREFIX}{}", files::encode_component(&name)));
+            Reply::json(200, json!({ "ok": true, "name": name, "url": url }))
+        }
+        Err(e) => {
+            log::error(&format!("{label} from {client} failed: {e:#}"));
+            Reply::error(400, format!("{e:#}"))
+        }
     }
 }

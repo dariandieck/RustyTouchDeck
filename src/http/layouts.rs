@@ -60,17 +60,6 @@ pub fn save(dir: &Path, id: &str, layout: &Value) -> std::io::Result<()> {
     std::fs::rename(&tmp, &path)
 }
 
-/// Text of all layouts, to find out which images are still referenced.
-pub fn all_text(dir: &Path) -> String {
-    std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

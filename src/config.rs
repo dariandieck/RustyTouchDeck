@@ -24,6 +24,8 @@ pub struct Paths {
     pub legacy_layout: PathBuf,
     pub sessions: PathBuf,
     pub images: PathBuf,
+    /// Soundboard files.
+    pub sounds: PathBuf,
     pub log: PathBuf,
     /// TLS certificate and key (PEM, e.g. from mkcert). Both present = HTTPS.
     pub cert: PathBuf,
@@ -39,8 +41,9 @@ impl Paths {
             None => PathBuf::from(std::env::var_os("APPDATA").context("APPDATA not set")?).join(APP_NAME),
         };
         let images = data_dir.join("images");
+        let sounds = data_dir.join("sounds");
         let layouts = data_dir.join("layouts");
-        for dir in [&images, &layouts] {
+        for dir in [&images, &sounds, &layouts] {
             std::fs::create_dir_all(dir).with_context(|| format!("Cannot create data folder {}", dir.display()))?;
         }
         Ok(Self {
@@ -49,6 +52,7 @@ impl Paths {
             legacy_layout: data_dir.join("layout.json"),
             sessions: data_dir.join("sessions.json"),
             images,
+            sounds,
             log: data_dir.join("rustytouchdeck.log"),
             cert: data_dir.join("cert.pem"),
             key: data_dir.join("key.pem"),

@@ -11,6 +11,7 @@ pub mod input;
 pub mod media;
 pub mod process;
 pub mod rgb;
+pub mod sound;
 
 use std::time::Duration;
 
@@ -49,6 +50,18 @@ pub enum Action {
     SeekForward { seconds: f64 },
     #[serde(rename = "media.seek_back")]
     SeekBack { seconds: f64 },
+
+    /// Soundboard: plays a file from the `sounds` folder. `url` is where it came from, so a
+    /// lost file can be downloaded again.
+    #[serde(rename = "sound.play")]
+    SoundPlay {
+        file: String,
+        url: Option<String>,
+        #[serde(default)]
+        repeat: sound::Repeat,
+        volume: Option<f32>,
+        device: Option<String>,
+    },
 
     #[serde(rename = "audio.volume_up")]
     VolumeUp { step: Option<f32> },
@@ -106,6 +119,11 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
         Action::SeekForward { seconds } => media::seek(seconds.abs()),
         Action::SeekBack { seconds } => media::seek(-seconds.abs()),
 
+        Action::SoundPlay { file, url, repeat, volume, device } => {
+            restore_sound(file, url.as_deref())?;
+            sound::play(file, volume.unwrap_or(100.0), device.as_deref(), *repeat)
+        }
+
         Action::VolumeUp { step } => audio::change_volume(step.unwrap_or(5.0)),
         Action::VolumeDown { step } => audio::change_volume(-step.unwrap_or(5.0)),
         Action::VolumeSet { value } => audio::set_volume(*value),
@@ -130,4 +148,18 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// Downloads a sound again when its file is gone (data folder deleted, new PC).
+fn restore_sound(file: &str, url: Option<&str>) -> Result<()> {
+    use crate::http::files;
+    let dir = sound::dir()?;
+    if !files::valid_name(file) {
+        anyhow::bail!("Invalid sound name");
+    }
+    if let Some(url) = url.filter(|_| !dir.join(file).is_file()) {
+        let (name, _) = files::download_sound(dir, url, Some(file))?;
+        crate::log::info(&format!("Sound {name} downloaded again from {url}"));
+    }
+    Ok(())
 }

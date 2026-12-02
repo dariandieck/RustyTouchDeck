@@ -3,7 +3,7 @@ import { isScreenAction } from '../actions';
 import { api } from '../api';
 import { liveSources } from '../appInfo';
 import { haptic } from '../haptic';
-import { LOCAL_IMAGE, storeImageFromUrl, toDataUrl } from '../image';
+import { LOCAL_IMAGE, imageName, storeImageFromUrl, toDataUrl } from '../image';
 import { ImageRepairContext } from '../imageRepair';
 import { usePager } from '../pager';
 import { useWakeLock, wakeLockSupported } from '../wakeLock';
@@ -25,6 +25,8 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
 const MEDIA_REFRESH_MS = 700;
+/** Asks again this long after a sound should have ended, so its border goes off on time. */
+const SOUND_END_SLACK_MS = 150;
 const SAVE_DELAY_MS = 400;
 
 type Toast = { id: number; text: string; kind: 'error' | 'info' };
@@ -212,9 +214,9 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   );
 
   /**
-   * Puts images back on the PC that it lost (data folder deleted, new PC). Stored images
-   * are cached for a year, so this device may still have them and uploads them unchanged
-   * (same content, same name); otherwise the web address is used, if known.
+   * Puts images back on the PC that it lost (data folder deleted, new PC). This device may
+   * still have them in its cache and uploads them under their name; otherwise the web
+   * address is used, if known.
    */
   const restoreImages = useCallback(
     async (l: Layout) => {
@@ -224,11 +226,19 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       const stored = await api.images().catch(() => null);
       if (!stored) return;
       for (const path of used) {
-        if (stored.includes(path.slice(LOCAL_IMAGE.length))) continue;
+        const name = imageName(path);
+        if (!name || stored.includes(name)) continue;
         try {
           const res = await fetch(path, { cache: 'force-cache', credentials: 'same-origin' });
           if (res.ok) {
-            await api.uploadImage(await toDataUrl(await res.blob()));
+            const { url } = await api.uploadImage(await toDataUrl(await res.blob()), name);
+            // The same picture may already be on the PC under another name.
+            if (url !== path) {
+              update((cur) => ({
+                ...cur,
+                pages: cur.pages.map((p) => ({ ...p, tiles: p.tiles.map((t) => (t.image === path ? { ...t, image: url } : t)) })),
+              }));
+            }
             continue;
           }
         } catch {
@@ -238,7 +248,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         if (withUrl) repairImage(withUrl);
       }
     },
-    [repairImage],
+    [repairImage, update],
   );
   const imagesChecked = useRef<string | null>(null);
   useEffect(() => {
@@ -337,6 +347,17 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     },
     [notify, runScreen, liveKey],
   );
+
+  // The poll is slow; a sound that ends earlier would keep its border until then.
+  const soundEnd = useMemo(() => {
+    const left = (audio?.sounds ?? []).map((s) => s.left_ms).filter((ms): ms is number => ms !== null);
+    return left.length ? Math.min(...left) : null;
+  }, [audio?.sounds]);
+  useEffect(() => {
+    if (soundEnd === null) return;
+    const timer = window.setTimeout(() => pollState.current(), soundEnd + SOUND_END_SLACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [soundEnd, audio?.sounds]);
 
   // Without Wake Lock support (no HTTPS) the screen isn't kept on, whatever the setting says.
   const deckState = useMemo<DeckState | null>(

@@ -1,5 +1,5 @@
 import { api } from './api';
-import { LOCAL_IMAGE, toDataUrl } from './image';
+import { LOCAL_IMAGE, imageName, toDataUrl } from './image';
 import { isLayout } from './layout';
 import type { Layout } from './types';
 
@@ -33,7 +33,7 @@ export async function readLayoutFile(json: string): Promise<Layout> {
   if (!images) return layout;
   const moved = new Map<string, string>();
   for (const [path, data] of Object.entries(images)) {
-    moved.set(path, (await api.uploadImage(data)).url);
+    moved.set(path, (await api.uploadImage(data, imageName(path) ?? undefined)).url);
   }
   return {
     ...layout,

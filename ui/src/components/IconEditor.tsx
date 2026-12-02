@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import { storeImage } from '../image';
+import { imageName, imagePath, nameFromUrl, storeImage } from '../image';
 import { VARIABLES, tileText } from '../appInfo';
 import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
 import { SVG_CATEGORIES, SVG_ICONS } from '../svgIcons';
 import type { IconMode, Tile } from '../types';
+import { FileLibrary } from './FileLibrary';
 import { RangeField } from './RangeField';
 import { SvgIcon } from './TileIcon';
 import { TokenInput } from './TokenInput';
@@ -34,11 +35,11 @@ export function IconEditor({ tile, set }: Props) {
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
-  async function importImage(source: () => Promise<Blob>, imageUrl?: string) {
+  async function importImage(source: () => Promise<Blob>, name: string, imageUrl?: string) {
     setBusy(true);
     setError('');
     try {
-      set({ image: await storeImage(await source()), imageUrl, iconMode: 'image' });
+      set({ image: await storeImage(await source(), name), imageUrl, iconMode: 'image' });
       setUrl('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Image could not be loaded');
@@ -71,7 +72,7 @@ export function IconEditor({ tile, set }: Props) {
               className="row nowrap"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (url.trim()) importImage(() => api.fetchImage(url.trim()), url.trim());
+                if (url.trim()) importImage(() => api.fetchImage(url.trim()), nameFromUrl(url.trim()), url.trim());
               }}
             >
               <input
@@ -92,6 +93,12 @@ export function IconEditor({ tile, set }: Props) {
               <button className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>
                 Upload from device
               </button>
+              <FileLibrary
+                load={api.images}
+                value={imageName(tile.image)}
+                thumbnail={imagePath}
+                onPick={(name) => set({ image: imagePath(name), imageUrl: undefined, iconMode: 'image' })}
+              />
               {tile.image && (
                 <button className="btn ghost" disabled={busy} onClick={() => set({ image: undefined, imageUrl: undefined })}>
                   Remove image
@@ -107,7 +114,7 @@ export function IconEditor({ tile, set }: Props) {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) importImage(async () => file);
+                if (file) importImage(async () => file, file.name);
               }}
             />
             {error ? (

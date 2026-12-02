@@ -127,12 +127,12 @@ export function defaultLayout(): Layout {
 
   const programs = page('Programs', 6, 2, [
     makeTile(run('notepad'), { label: 'Notepad', ...svg('clipboard') }),
-    makeTile(run('taskmanager'), { label: 'Task Manager', iconMode: 'image', image: '/api/images/3b9643416d4fc96f.png' }),
+    makeTile(run('taskmanager'), { label: 'Task Manager', iconMode: 'image', image: '/api/images/task_manager_icon.png' }),
     makeTile(run('lock'), { label: 'Lock', ...svg('lock') }),
     makeTile(run('spotify'), {
       label: 'Spotify',
       iconMode: 'image',
-      image: '/api/images/42fdfd0363583413.png',
+      image: '/api/images/spotify_icon.png',
     }),
     makeTile(run('explorer'), { label: 'Downloads', ...svg('folder-open') }),
     makeTile(run('steam_game'), { label: 'Clustertruck', ...svg('gamepad') }),

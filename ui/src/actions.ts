@@ -16,6 +16,8 @@ export type FieldType =
   | 'program' // pick from [actions] in config.toml
   | 'output' // one audio output device
   | 'outputs' // several audio output devices
+  | 'sound' // soundboard file on the PC (also sets `url` for a downloaded one)
+  | 'select' // one of `options`
   | 'json';
 
 export interface Field {
@@ -27,6 +29,9 @@ export interface Field {
   min?: number;
   max?: number;
   default?: unknown;
+  options?: { value: string; label: string }[];
+  /** Output field: empty means the default device. */
+  optional?: boolean;
 }
 
 export interface ActionDef {
@@ -39,7 +44,7 @@ export interface ActionDef {
   active?: (s: DeckState, action: Action) => boolean;
 }
 
-export const GROUPS = ['Programs', 'Media', 'Audio', 'RGB', 'Input', 'Screen', 'Advanced'] as const;
+export const GROUPS = ['Programs', 'Media', 'Audio', 'Sound', 'RGB', 'Input', 'Screen', 'Advanced'] as const;
 
 /**
  * Screen actions change this device's own settings (Deck.tsx) and never reach the server,
@@ -112,6 +117,30 @@ export const ACTIONS: ActionDef[] = [
     label: 'Cycle output device',
     icon: '🔁',
     fields: [{ key: 'devices', label: 'Between these devices', type: 'outputs', default: [] }],
+  },
+
+  {
+    type: 'sound.play',
+    group: 'Sound',
+    label: 'Play sound',
+    icon: '📢',
+    fields: [
+      { key: 'file', label: 'Sound', type: 'sound' },
+      {
+        key: 'repeat',
+        label: 'Press while playing',
+        type: 'select',
+        default: 'restart',
+        options: [
+          { value: 'restart', label: 'Restart' },
+          { value: 'overlap', label: 'Play again on top' },
+          { value: 'stop', label: 'Stop' },
+        ],
+      },
+      { key: 'volume', label: 'Volume (%)', type: 'number', min: 0, max: 100, default: 100 },
+      { key: 'device', label: 'Output device', type: 'output', optional: true },
+    ],
+    active: (s, a) => !!s.sounds?.some((p) => p.name === a.file),
   },
 
   {

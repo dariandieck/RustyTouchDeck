@@ -53,7 +53,8 @@ export const api = {
 
   /** File names of the images stored on the PC. */
   images: () => request<string[]>('GET', '/api/images'),
-  uploadImage: (data: string) => request<{ ok: true; url: string }>('POST', '/api/images', { data }),
+  /** `name`: original file name, the stored name is derived from it. */
+  uploadImage: (data: string, name?: string) => request<{ ok: true; url: string; name: string }>('POST', '/api/images', { data, name }),
   /** The server downloads web images for us (CORS prevents the browser from reading them). */
   fetchImage: async (url: string): Promise<Blob> => {
     const res = await fetch(`/api/image-fetch?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' });
@@ -65,4 +66,9 @@ export const api = {
     return res.blob();
   },
 
+  /** File names of the soundboard sounds stored on the PC. */
+  sounds: () => request<string[]>('GET', '/api/sounds'),
+  uploadSound: (data: string, name: string) => request<{ ok: true; name: string }>('POST', '/api/sounds', { data, name }),
+  /** The PC downloads the sound and keeps it. */
+  fetchSound: (url: string) => request<{ ok: true; name: string }>('POST', '/api/sound-fetch', { url }),
 };

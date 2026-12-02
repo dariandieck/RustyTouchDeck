@@ -97,6 +97,14 @@ export interface AudioState {
   rgb?: RgbState | null;
   /** What Windows reports as playing, only when asked for (`?media`); null = nothing. */
   media?: MediaInfo | null;
+  /** Soundboard sounds playing now (`?sounds`, and in action replies once a sound played). */
+  sounds?: PlayingSound[] | null;
+}
+
+export interface PlayingSound {
+  name: string;
+  /** Until the end, when the file tells its length. */
+  left_ms: number | null;
 }
 
 export interface MediaInfo {

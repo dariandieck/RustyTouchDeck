@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { api } from '../api';
 import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
+import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
 import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
+import { FileLibrary } from './FileLibrary';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -97,6 +100,14 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
         { label: prev?.name ?? def?.label },
         { label: next?.name },
       ),
+    );
+  }
+
+  /** A sound sets its file and where it came from; the name follows the file until edited. */
+  function pickSound({ file, url }: SoundPick) {
+    const stem = (name?: unknown) => (typeof name === 'string' ? name.replace(/\.[^.]+$/, '') : undefined);
+    setDraft((d) =>
+      autoFill({ ...d, action: { ...(d.action as Action), file, url } }, { label: stem(d.action?.file) ?? def?.label }, { label: stem(file) }),
     );
   }
 
@@ -200,7 +211,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
               field={f}
               value={draft.action?.[f.key]}
               catalog={catalog}
-              onChange={(v) => (f.type === 'program' ? pickProgram(v as string) : setParam(f.key, v))}
+              onChange={(v) => (f.type === 'program' ? pickProgram(v as string) : f.type === 'sound' ? pickSound(v as SoundPick) : setParam(f.key, v))}
             />
           ))}
         </>
@@ -327,8 +338,8 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
         <label className="field">
           <span>{field.label}</span>
           <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
-            <option value="" disabled>
-              Select ...
+            <option value="" disabled={!field.optional}>
+              {field.optional ? 'Default output' : 'Select ...'}
             </option>
             {catalog?.outputs.map((d) => (
               <option key={d.id} value={d.name}>
@@ -361,6 +372,23 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
         </div>
       );
     }
+
+    case 'select':
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <select className="input" value={(value as string) ?? field.default ?? ''} onChange={(e) => onChange(e.target.value)}>
+            {field.options?.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+
+    case 'sound':
+      return <SoundField label={field.label} value={value as string | undefined} onChange={onChange} />;
 
     case 'json':
       return <JsonInput field={field} value={value} onChange={onChange} />;
@@ -442,6 +470,84 @@ function ColorField({ label, colors, value, onChange }: { label: string; colors:
         ))}
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: custom color`} />
       </div>
+    </div>
+  );
+}
+
+type SoundPick = { file: string; url?: string };
+
+/** Must match `SOUNDS.max_upload` in src/http/files.rs. */
+const MAX_SOUND_MB = 12;
+
+/** Soundboard file: picked from the PC, uploaded from this device or downloaded by the PC. */
+function SoundField({ label, value, onChange }: { label: string; value?: string; onChange: (v: SoundPick) => void }) {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function store(job: () => Promise<SoundPick>) {
+    setBusy(true);
+    setError('');
+    try {
+      onChange(await job());
+      setUrl('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Sound could not be loaded');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="field">
+      <span className="field-head">
+        {label}
+        <b>{value ?? 'None'}</b>
+      </span>
+      <form
+        className="row nowrap"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const u = url.trim();
+          if (u) store(async () => ({ file: (await api.fetchSound(u)).name, url: u }));
+        }}
+      >
+        <input
+          className="input"
+          type="url"
+          inputMode="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          placeholder="Sound URL (https://…)"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <button className="btn" disabled={busy || !url.trim()}>
+          Load
+        </button>
+      </form>
+      <div className="row">
+        <button className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>
+          Upload from device
+        </button>
+        <FileLibrary load={api.sounds} value={value} onPick={(file) => onChange({ file })} />
+        {busy && <span className="muted small">Loading …</span>}
+      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="audio/*,.mp3,.wav,.ogg,.oga,.flac,.m4a,.aac"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          if (file.size > MAX_SOUND_MB * 1024 * 1024) return setError(`File too large (max ${MAX_SOUND_MB} MB)`);
+          store(async () => ({ file: (await api.uploadSound(await toDataUrl(file), file.name)).name }));
+        }}
+      />
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }

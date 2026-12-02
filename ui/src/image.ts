@@ -51,12 +51,35 @@ export async function normalizeImage(blob: Blob): Promise<string> {
   }
 }
 
-/** Scales an image and stores it on the PC; returns its server path. */
-export async function storeImage(blob: Blob): Promise<string> {
-  return (await api.uploadImage(await normalizeImage(blob))).url;
+/** Server path of a stored image by its file name. */
+export const imagePath = (name: string) => LOCAL_IMAGE + encodeURIComponent(name);
+
+/** File name of a stored image path, or null for other pictures. */
+export function imageName(path: string | undefined): string | null {
+  if (!path?.startsWith(LOCAL_IMAGE)) return null;
+  try {
+    return decodeURIComponent(path.slice(LOCAL_IMAGE.length));
+  } catch {
+    return null;
+  }
+}
+
+/** Last part of a web address without query, decoded: the name a download gets. */
+export function nameFromUrl(url: string): string {
+  const last = url.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() ?? '';
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+/** Scales an image and stores it on the PC under (a name derived from) `name`; returns its server path. */
+export async function storeImage(blob: Blob, name?: string): Promise<string> {
+  return (await api.uploadImage(await normalizeImage(blob), name)).url;
 }
 
 /** Downloads a web image through the PC and stores it there. */
 export async function storeImageFromUrl(url: string): Promise<string> {
-  return storeImage(await api.fetchImage(url));
+  return storeImage(await api.fetchImage(url), nameFromUrl(url));
 }

@@ -23,7 +23,7 @@ export function useAppInfo(enabled = true): AppInfo | null {
 }
 
 /** Live sources the state poll asks for only while the shown layout uses them. */
-export type LiveSource = 'rgb' | 'media';
+export type LiveSource = 'rgb' | 'media' | 'sounds';
 
 type Variable = { key: string; label: string } & (
   | { value: (i: AppInfo) => string; source?: undefined }
@@ -46,6 +46,7 @@ export function liveSources(layout: Layout): LiveSource[] {
   const used = new Set<LiveSource>();
   for (const tile of layout.pages.flatMap((p) => p.tiles)) {
     if (tile.kind === 'slider' && tile.slider === 'rgb_brightness') used.add('rgb');
+    if (tile.action?.type === 'sound.play') used.add('sounds');
     if (tile.iconMode !== 'text') continue;
     for (const m of tileText(tile).matchAll(TOKEN)) {
       const source = VARIABLES.find((v) => v.key === m[1])?.source;

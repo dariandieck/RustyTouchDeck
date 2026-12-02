@@ -16,6 +16,7 @@ pub struct App {
 impl App {
     pub fn new(paths: Paths) -> Result<Self> {
         crate::http::layouts::migrate(&paths.legacy_layout, &paths.layouts);
+        crate::actions::sound::set_dir(paths.sounds.clone());
         Ok(Self {
             https: paths.cert.exists() && paths.key.exists(),
             config: ConfigStore::load(paths.config.clone())?,
