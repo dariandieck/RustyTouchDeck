@@ -199,6 +199,19 @@ export function GridPage({ page, editing, state, spacing, center, onRun, onEditT
         }
       : {};
 
+  // Android fires contextmenu on a touch long press too, which must stay the edit-mode gesture.
+  const pointerType = useRef('');
+  const rightClickEdit = (tile: Tile) => ({
+    onPointerDownCapture: (e: React.PointerEvent) => {
+      pointerType.current = e.pointerType;
+    },
+    onContextMenu: (e: React.MouseEvent) => {
+      if (pointerType.current !== 'mouse') return;
+      e.preventDefault();
+      onEditTile(tile);
+    },
+  });
+
   return (
     <div className="grid-wrap" ref={grid.ref}>
       <div
@@ -222,7 +235,7 @@ export function GridPage({ page, editing, state, spacing, center, onRun, onEditT
             onRun={onRun}
             dragOffset={drag?.id === tile.id && drag.lifted ? { x: drag.dx, y: drag.dy } : null}
             isDropTarget={drag?.over === tile.id}
-            handlers={dragHandlers(tile)}
+            handlers={{ ...dragHandlers(tile), ...rightClickEdit(tile) }}
             onEdit={() => onEditTile(tile)}
             onDelete={() => onDeleteTile(tile)}
           />
