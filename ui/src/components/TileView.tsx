@@ -47,7 +47,12 @@ export function TileView({ tile, editing, state, onRun, dragOffset, isDropTarget
   const classes = ['tile', span.w > 1 || span.h > 1 ? 'tile-big' : '', editing ? 'tile-editing' : '', flash ? `tile-${flash}` : '']
     .filter(Boolean)
     .join(' ');
-  const style = { '--c': tile.color, '--active': tile.activeColor, '--fill': tile.fillColor } as React.CSSProperties;
+  const style = {
+    '--c': tile.color,
+    '--active': tile.activeColor,
+    '--fill': tile.fillColor,
+    '--pad': tile.kind === 'slider' ? undefined : (tile.iconPadding ?? 100) / 100,
+  } as React.CSSProperties;
   const name = tile.label || def?.label || 'Button';
 
   let body;

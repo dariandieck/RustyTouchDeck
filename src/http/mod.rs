@@ -287,6 +287,9 @@ fn route(req: &mut Request, app: &App) -> Reply {
             if has_flag(query, "media") {
                 state["media"] = json!(media::now_playing().ok().flatten());
             }
+            if has_flag(query, "cover") {
+                state["media_cover"] = json!(media::cover_key().ok().flatten());
+            }
             if has_flag(query, "sounds") {
                 state["sounds"] = json!(sound::playing());
             }
@@ -368,6 +371,15 @@ fn route(req: &mut Request, app: &App) -> Reply {
                     }
                 }
                 None => Reply::error(404, "Image not found"),
+            }
+        }
+
+        // The key is a content hash, so each cover can be cached for good.
+        (Method::Get, "/api/media-cover") => {
+            let cover = files::query_param(query, "k").and_then(|k| media::cover(&k));
+            match cover.and_then(|b| Some((files::image_mime(&b)?, b))) {
+                Some((mime, bytes)) => Reply::bytes(bytes, mime).header("Cache-Control", "private, max-age=31536000, immutable"),
+                None => Reply::error(404, "No cover"),
             }
         }
 

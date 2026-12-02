@@ -16,7 +16,10 @@ export type TileKind = 'button' | 'slider';
 export type SliderBinding = 'volume' | 'brightness' | 'rgb_brightness';
 export type Span = 1 | 2 | 3 | 4;
 /** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
-export type IconMode = 'image' | 'emoji' | 'svg' | 'text';
+export type IconMode = 'image' | 'emoji' | 'svg' | 'text' | 'live';
+
+/** Pictures that follow the PC: cover of the playing track, picture of the SignalRGB effect. */
+export type LiveImage = 'media_cover' | 'rgb_effect';
 
 export interface Tile {
   id: string;
@@ -35,10 +38,14 @@ export interface Tile {
   image?: string;
   /** Web address the image was loaded from; a missing local copy is downloaded again from here. */
   imageUrl?: string;
+  /** Shown in live mode. */
+  live?: LiveImage;
   /** Fine-tuning of the picture: scale factor and offset in % of the icon box. */
   iconScale?: number;
   iconX?: number;
   iconY?: number;
+  /** Space between picture and button edge in % of the default (missing = 100, 0 = picture reaches the edge). */
+  iconPadding?: number;
   color: string;
   /** Border color while a toggle is active (e.g. muted). Missing = accent color. */
   activeColor?: string;
@@ -97,6 +104,8 @@ export interface AudioState {
   rgb?: RgbState | null;
   /** What Windows reports as playing, only when asked for (`?media`); null = nothing. */
   media?: MediaInfo | null;
+  /** Key of the current track's cover (`?cover`), part of its image URL. */
+  media_cover?: string | null;
   /** Soundboard sounds playing now (`?sounds`, and in action replies once a sound played). */
   sounds?: PlayingSound[] | null;
 }
@@ -118,6 +127,8 @@ export interface RgbState {
   effect: string | null;
   brightness: number | null;
   enabled: boolean | null;
+  /** Effect picture, a web address on SignalRGB's image service. */
+  image?: string | null;
 }
 
 /** Server state plus this device's own screen settings, for active borders and sliders. */

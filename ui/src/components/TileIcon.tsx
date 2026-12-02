@@ -3,7 +3,7 @@ import { expandVariables, hasBuildVariable, tileText, useAppInfo } from '../appI
 import { initials, placeholderColor } from '../icon';
 import { ImageRepairContext } from '../imageRepair';
 import { svgMarkup } from '../svgIcons';
-import type { AudioState, Tile } from '../types';
+import type { AudioState, LiveImage, Tile } from '../types';
 
 /**
  * The picture of a button: uploaded image, generated placeholder, emoji, built-in SVG
@@ -13,13 +13,15 @@ import type { AudioState, Tile } from '../types';
 export function TileIcon({ tile, fallbackLabel, state = null }: { tile: Tile; fallbackLabel?: string; state?: AudioState | null }) {
   const [broken, setBroken] = useState<string | null>(null);
   const repair = useContext(ImageRepairContext);
-  const imageMode = tile.iconMode !== 'svg' && tile.iconMode !== 'emoji' && tile.iconMode !== 'text';
+  const imageMode = !tile.iconMode || tile.iconMode === 'image';
   const missing = imageMode && !!tile.imageUrl && (!tile.image || broken === tile.image);
   useEffect(() => {
     // Only when the image goes missing, not on every tile change.
     if (missing) repair(tile);
   }, [missing, repair]);
-  const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : undefined;
+  const live = tile.iconMode === 'live' ? liveImage(tile, state) : undefined;
+  const liveSrc = live?.src && broken !== live.src ? live.src : undefined;
+  const svg = tile.iconMode === 'svg' ? svgMarkup(tile.svg) : live && !liveSrc ? svgMarkup(live.fallback) : undefined;
   const raw = tile.iconMode === 'text' ? tileText(tile) : '';
   const info = useAppInfo(hasBuildVariable(raw));
   const text = expandVariables(raw, info, state).trim() || undefined;
@@ -36,12 +38,14 @@ export function TileIcon({ tile, fallbackLabel, state = null }: { tile: Tile; fa
   let frameStyle: React.CSSProperties | undefined;
   if (tile.iconMode === 'emoji') {
     content = <span className="icon-emoji">{tile.icon}</span>;
+  } else if (liveSrc) {
+    content = <img className="icon-img icon-live" src={liveSrc} alt="" draggable={false} onError={() => setBroken(liveSrc)} />;
   } else if (svg) {
     content = <SvgIcon markup={svg} className="icon-svg" color={tile.iconColor} />;
   } else if (text) {
     frameClass += ' icon-text-frame';
     content = <TextIcon text={text} color={tile.iconColor} shrink={Math.min(1, scale)} />;
-  } else if (tile.iconMode !== 'svg' && tile.iconMode !== 'text' && tile.image && broken !== tile.image) {
+  } else if (imageMode && tile.image && broken !== tile.image) {
     content = <img className="icon-img" src={tile.image} alt="" draggable={false} onError={() => setBroken(tile.image!)} />;
   } else {
     frameClass += ' icon-placeholder';
@@ -131,4 +135,18 @@ function TextIcon({ text, color, shrink }: { text: string; color?: string; shrin
       {text}
     </span>
   );
+}
+
+/** Built-in icon shown while the live picture is missing (nothing playing, no SignalRGB). */
+const LIVE_FALLBACK: Record<LiveImage, string> = { media_cover: 'music', rgb_effect: 'palette' };
+
+function liveImage(tile: Tile, state: AudioState | null) {
+  const kind: LiveImage = tile.live ?? 'media_cover';
+  const src =
+    kind === 'rgb_effect'
+      ? (state?.rgb?.image ?? undefined)
+      : state?.media_cover
+        ? `/api/media-cover?k=${encodeURIComponent(state.media_cover)}`
+        : undefined;
+  return { src, fallback: LIVE_FALLBACK[kind] };
 }

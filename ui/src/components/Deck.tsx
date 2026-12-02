@@ -575,6 +575,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             }}
             onTest={(action) => run(action)}
             onClose={() => setTileEdit(null)}
+            state={deckState}
           />
         )}
 

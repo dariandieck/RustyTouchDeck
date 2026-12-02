@@ -332,6 +332,13 @@ textarea.input {
 }
 
 /* --- Tiles ----------------------------------------------------------------------- */
+/* Registered, so it is computed once on the tile (where --cell, made of container units,
+   means the grid cell) and inherited as a plain length. */
+@property --tile-radius {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 .tile-wrap {
   position: relative;
   display: grid;
@@ -346,7 +353,8 @@ textarea.input {
   --c: #1f2937;
   position: relative;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: calc(var(--cell, 110px) * 0.18);
+  --tile-radius: calc(var(--cell, 110px) * 0.18);
+  border-radius: var(--tile-radius);
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 45%),
     linear-gradient(180deg, color-mix(in srgb, var(--c) 92%, white), color-mix(in srgb, var(--c) 78%, black));
@@ -358,7 +366,8 @@ textarea.input {
   align-items: center;
   justify-content: center;
   gap: 6%;
-  padding: calc(var(--cell, 110px) * 0.08);
+  /* --pad: share of the default space around the picture (Tile.iconPadding), 0 = none. */
+  padding: calc(var(--cell, 110px) * 0.08 * var(--pad, 1));
   cursor: pointer;
   overflow: hidden;
   container-type: size;
@@ -376,12 +385,14 @@ textarea.input {
 /* Icon frame: fixed square in the middle of the tile, same size for image, placeholder and
    emoji. It clips its content; scale/offset only move the content inside. */
 .tile-icon {
-  width: min(72cqh, 72cqw);
-  height: min(72cqh, 72cqw);
+  width: calc(min(100cqh, 100cqw) * (1 - 0.28 * var(--pad, 1)));
+  height: calc(min(100cqh, 100cqw) * (1 - 0.28 * var(--pad, 1)));
   flex: none;
   container-type: size;
   overflow: hidden;
-  border-radius: 22%;
+  /* Moves towards the tile's own corner radius as the padding shrinks, so at 0 the
+     picture's corners match the button's. */
+  border-radius: calc(22% * var(--pad, 1) + (var(--tile-radius) - 1px) * (1 - var(--pad, 1)));
   /* Clipping with rounded corners stays exact on WebKit only with its own layer. */
   isolation: isolate;
   transform: translateZ(0);
@@ -401,6 +412,10 @@ textarea.input {
   pointer-events: none;
   -webkit-user-drag: none;
 }
+/* Covers and effect pictures fill the square frame. */
+.icon-live {
+  object-fit: cover;
+}
 .icon-emoji {
   font-size: 84cqh;
   line-height: 1;
@@ -415,8 +430,8 @@ textarea.input {
 }
 /* Text uses a wider frame than the square picture frame. */
 .tile-icon.icon-text-frame {
-  width: 94cqw;
-  height: 80cqh;
+  width: calc(100cqw - 6cqw * var(--pad, 1));
+  height: calc(100cqh - 20cqh * var(--pad, 1));
   border-radius: 12%;
 }
 .icon-label {

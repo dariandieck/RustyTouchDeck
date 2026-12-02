@@ -22,6 +22,8 @@ interface Props {
   onDuplicate: (tile: Tile) => void;
   onTest: (action: Action) => void;
   onClose: () => void;
+  /** Live values for the preview (cover, RGB effect picture). */
+  state?: DeckState | null;
 }
 
 /** Sample state so the preview of a slider shows its fill color. */
@@ -52,7 +54,7 @@ const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string }[] = [
 const MAX_SPAN = 4;
 const SPANS = Array.from({ length: MAX_SPAN }, (_, i) => (i + 1) as Span);
 
-export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDelete, onDuplicate, onTest, onClose }: Props) {
+export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDelete, onDuplicate, onTest, onClose, state }: Props) {
   const [draft, setDraft] = useState<Tile>(tile);
   const [target, setTarget] = useState(pageId);
   const def = actionDef(draft.action?.type);
@@ -146,7 +148,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     >
       <div className="editor-preview">
         <div className="grid preview-grid" style={{ '--cols': previewCols, '--cols-portrait': previewCols } as React.CSSProperties}>
-          <TileView tile={draft} editing={false} state={PREVIEW_STATE} onRun={async () => true} />
+          <TileView tile={draft} editing={false} state={{ ...PREVIEW_STATE, media_cover: state?.media_cover, rgb: state?.rgb }} onRun={async () => true} />
         </div>
       </div>
 

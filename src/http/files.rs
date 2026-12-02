@@ -222,6 +222,11 @@ pub fn download(dir: &Path, kind: &Kind, url: &str) -> Result<Vec<u8>> {
     bytes.context("Download failed")
 }
 
+/// MIME type of image bytes, from their header.
+pub fn image_mime(bytes: &[u8]) -> Option<&'static str> {
+    mime(&IMAGES, &format!("x.{}", sniff_image(bytes)?))
+}
+
 /// A web image for the UI, with its MIME type.
 pub fn download_image(dir: &Path, url: &str) -> Result<(Vec<u8>, &'static str)> {
     let bytes = download(dir, &IMAGES, url)?;

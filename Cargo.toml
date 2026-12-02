@@ -26,6 +26,8 @@ features = [
     # Media session (now playing, seeking): WinRT GSMTC.
     "Foundation",
     "Media_Control",
+    # Cover art of the playing track (thumbnail stream).
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Graphics_Gdi",

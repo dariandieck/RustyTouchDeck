@@ -5,7 +5,7 @@ import { VARIABLES, tileText } from '../appInfo';
 import { typedEmoji } from '../icon';
 import { EMOJIS } from '../layout';
 import { SVG_CATEGORIES, SVG_ICONS } from '../svgIcons';
-import type { IconMode, Tile } from '../types';
+import type { IconMode, LiveImage, Tile } from '../types';
 import { FileLibrary } from './FileLibrary';
 import { RangeField } from './RangeField';
 import { SvgIcon } from './TileIcon';
@@ -16,6 +16,12 @@ const MODES: { mode: IconMode; label: string }[] = [
   { mode: 'emoji', label: 'Emoji' },
   { mode: 'svg', label: 'SVG' },
   { mode: 'text', label: 'Text' },
+  { mode: 'live', label: 'Live' },
+];
+
+const LIVE_IMAGES: { value: LiveImage; label: string }[] = [
+  { value: 'media_cover', label: 'Song cover' },
+  { value: 'rgb_effect', label: 'RGB effect' },
 ];
 
 /** Slider tiles show a small icon next to the value: no image or text. */
@@ -48,7 +54,7 @@ export function IconEditor({ tile, set }: Props) {
     }
   }
 
-  const adjusted = (tile.iconScale ?? 1) !== 1 || (tile.iconX ?? 0) !== 0 || (tile.iconY ?? 0) !== 0;
+  const adjusted = (tile.iconScale ?? 1) !== 1 || (tile.iconX ?? 0) !== 0 || (tile.iconY ?? 0) !== 0 || (tile.iconPadding ?? 100) !== 100;
 
   return (
     <>
@@ -65,6 +71,16 @@ export function IconEditor({ tile, set }: Props) {
         {mode === 'svg' && <SvgPicker value={tile.svg} onPick={(svg) => set({ svg })} />}
 
         {mode === 'text' && <TextEditor tile={tile} set={set} />}
+
+        {mode === 'live' && (
+          <div className="segmented">
+            {LIVE_IMAGES.map((l) => (
+              <button key={l.value} className={(tile.live ?? 'media_cover') === l.value ? 'on' : ''} onClick={() => set({ live: l.value })}>
+                {l.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {mode === 'image' && (
           <>
@@ -155,7 +171,7 @@ export function IconEditor({ tile, set }: Props) {
         <span className="field-head">
           Position in frame
           {adjusted && (
-            <button className="link-btn" onClick={() => set({ iconScale: undefined, iconX: undefined, iconY: undefined })}>
+            <button className="link-btn" onClick={() => set({ iconScale: undefined, iconX: undefined, iconY: undefined, iconPadding: undefined })}>
               Reset
             </button>
           )}
@@ -172,6 +188,16 @@ export function IconEditor({ tile, set }: Props) {
           />
           <RangeField label="Offset X" min={-100} max={100} value={tile.iconX ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconX: v })} />
           <RangeField label="Offset Y" min={-100} max={100} value={tile.iconY ?? 0} format={(v) => `${v}%`} onChange={(v) => set({ iconY: v })} />
+          {tile.kind !== 'slider' && (
+            <RangeField
+              label="Padding"
+              min={0}
+              max={100}
+              value={tile.iconPadding ?? 100}
+              format={(v) => `${v}%`}
+              onChange={(v) => set({ iconPadding: v })}
+            />
+          )}
         </div>
       </div>
     </>
