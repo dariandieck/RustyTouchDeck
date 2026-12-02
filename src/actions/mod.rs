@@ -8,6 +8,7 @@
 pub mod audio;
 pub mod clipboard;
 pub mod input;
+pub mod media;
 pub mod process;
 pub mod rgb;
 

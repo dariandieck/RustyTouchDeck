@@ -21,6 +21,9 @@ windows-core = "0.62"
 [dependencies.windows]
 version = "0.62"
 features = [
+    # Media session (now playing, seeking): WinRT GSMTC.
+    "Foundation",
+    "Media_Control",
     "Win32_Foundation",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Graphics_Gdi",

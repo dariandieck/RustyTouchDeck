@@ -95,6 +95,15 @@ export interface AudioState {
   output: string | null;
   /** SignalRGB, only when asked for (`?rgb`); null = not reachable. */
   rgb?: RgbState | null;
+  /** What Windows reports as playing, only when asked for (`?media`); null = nothing. */
+  media?: MediaInfo | null;
+}
+
+export interface MediaInfo {
+  title: string;
+  artist: string;
+  /** Empty when the player reports none. */
+  album: string;
 }
 
 export interface RgbState {

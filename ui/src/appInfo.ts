@@ -23,7 +23,7 @@ export function useAppInfo(enabled = true): AppInfo | null {
 }
 
 /** Live sources the state poll asks for only while the shown layout uses them. */
-export type LiveSource = 'rgb';
+export type LiveSource = 'rgb' | 'media';
 
 type Variable = { key: string; label: string } & (
   | { value: (i: AppInfo) => string; source?: undefined }
@@ -36,6 +36,9 @@ export const VARIABLES: Variable[] = [
   { key: 'commit_hash', label: 'Commit hash', value: (i) => i.commit },
   { key: 'commit_message', label: 'Commit message', value: (i) => i.message },
   { key: 'rgb_effect', label: 'RGB effect', source: 'rgb', live: (s) => s.rgb?.effect },
+  { key: 'media_title', label: 'Media title', source: 'media', live: (s) => s.media?.title },
+  { key: 'media_artist', label: 'Media artist', source: 'media', live: (s) => s.media?.artist },
+  { key: 'media_album', label: 'Media album', source: 'media', live: (s) => s.media?.album },
 ];
 
 /** Live sources a layout needs: text values and slider bindings. */

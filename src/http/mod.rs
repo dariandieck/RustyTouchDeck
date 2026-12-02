@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
-use crate::actions::{self, Action, audio, clipboard, rgb};
+use crate::actions::{self, Action, audio, clipboard, media, rgb};
 use crate::app::App;
 use crate::log;
 
@@ -269,6 +269,9 @@ fn route(req: &mut Request, app: &App) -> Reply {
             // Only asked for when the shown layout uses them, so idle decks cost nothing extra.
             if has_flag(query, "rgb") {
                 state["rgb"] = json!(rgb::state(&cfg.signalrgb).ok());
+            }
+            if has_flag(query, "media") {
+                state["media"] = json!(media::now_playing().ok().flatten());
             }
             Reply::json(200, state)
         }

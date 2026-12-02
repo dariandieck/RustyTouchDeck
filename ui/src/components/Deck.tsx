@@ -24,6 +24,7 @@ const LAYOUT_KEY = 'rtd.layout';
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
+const MEDIA_REFRESH_MS = 700;
 const SAVE_DELAY_MS = 400;
 
 type Toast = { id: number; text: string; kind: 'error' | 'info' };
@@ -262,11 +263,13 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
 
   // --- System state (volume, mute/mic tiles; live sources only when the layout uses them) ---
   const liveKey = useMemo(() => (layout ? liveSources(layout).join(',') : ''), [layout]);
+  const pollState = useRef<() => void>(() => {});
   useEffect(() => {
     const live = liveKey ? liveKey.split(',') : [];
     const tick = () => {
       if (!document.hidden) api.state(live).then(setAudio).catch(() => {});
     };
+    pollState.current = tick;
     tick();
     const timer = window.setInterval(tick, STATE_POLL_MS);
     document.addEventListener('visibilitychange', tick);
@@ -324,13 +327,15 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         const res = await api.action(action);
         // The reply carries only the audio part; live values stay until the next poll.
         if (res.state) setAudio((prev) => ({ ...prev, ...res.state! }));
+        // A new track shows up in the player's session a moment later.
+        if (action.type.startsWith('media.') && liveKey.includes('media')) window.setTimeout(() => pollState.current(), MEDIA_REFRESH_MS);
         return true;
       } catch (e) {
         if (!silent) notify(e instanceof Error ? e.message : 'Error', 'error');
         return false;
       }
     },
-    [notify, runScreen],
+    [notify, runScreen, liveKey],
   );
 
   // Without Wake Lock support (no HTTPS) the screen isn't kept on, whatever the setting says.
