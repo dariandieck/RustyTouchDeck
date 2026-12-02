@@ -85,9 +85,20 @@ export function Sheet({ title, onClose, children, footer, fixedHeight }: Props) 
     };
   }, []);
 
+  // A text selection dragged out of the sheet ends on the backdrop and fires a click there,
+  // so only a press that also started on the backdrop closes.
+  const pressedBackdrop = useRef(false);
+
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" ref={ref} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+    <div
+      className="sheet-backdrop"
+      onPointerDown={(e) => (pressedBackdrop.current = e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (pressedBackdrop.current && e.target === e.currentTarget) onClose();
+        pressedBackdrop.current = false;
+      }}
+    >
+      <div className="sheet" ref={ref} role="dialog" aria-label={title}>
         <header className="sheet-head" {...headHandlers}>
           <h2>{title}</h2>
           <button className="icon-btn sheet-close" onClick={onClose} aria-label="Close">
