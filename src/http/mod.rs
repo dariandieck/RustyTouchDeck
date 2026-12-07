@@ -306,6 +306,12 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 log::info(&format!("Action {ty} from {client} blocked by allowed_actions"));
                 return Reply::error(403, format!("{ty} is blocked in config.toml"));
             }
+            if crate::platform::pc_locked()
+                && let Some(ty) = actions::blocked_type(&raw, &cfg.security.while_locked)
+            {
+                log::info(&format!("Action {ty} from {client} blocked, Windows is locked"));
+                return Reply::error(423, "PC is locked");
+            }
             log_action(&client, &raw);
             match actions::execute(&action, &cfg) {
                 Ok(()) => {

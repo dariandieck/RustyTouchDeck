@@ -106,12 +106,17 @@ pub struct SecurityConfig {
     /// Action types devices may run: exact (`media.next`), a prefix with `*` (`media.*`,
     /// `audio.volume_*`) or `*` for all. Macros need every step allowed.
     pub allowed_actions: Vec<String>,
+    /// Subset that still runs while Windows is locked, same patterns.
+    pub while_locked: Vec<String>,
 }
 
 impl Default for SecurityConfig {
     /// The least dangerous groups: they can't start programs, type or open anything.
     fn default() -> Self {
-        Self { allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec() }
+        Self {
+            allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec(),
+            while_locked: ["media.*", "audio.volume_*", "audio.mute_toggle"].map(String::from).to_vec(),
+        }
     }
 }
 
@@ -258,6 +263,8 @@ effects = [
 # Riskier groups: program.run, url.open, sound.play, input.* (keys and text can do anything
 # a user at the keyboard can).
 allowed_actions = ["media.*", "audio.*", "rgb.*"]
+# Of those, the ones that still work while Windows is locked (Win+L), same patterns.
+while_locked = ["media.*", "audio.volume_*", "audio.mute_toggle"]
 
 # ---------------------------------------------------------------------------
 # Actions: programs and scripts the device is allowed to trigger.

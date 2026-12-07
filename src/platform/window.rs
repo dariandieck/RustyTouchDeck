@@ -9,6 +9,7 @@ use anyhow::Result;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::DataExchange::AddClipboardFormatListener;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -19,6 +20,8 @@ use crate::log;
 
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_CLIPBOARDUPDATE: u32 = 0x031D;
+const WTS_SESSION_LOCK: u32 = 7;
+const WTS_SESSION_UNLOCK: u32 = 8;
 const CLIPBOARD_TIMER: usize = 1;
 const CLIPBOARD_DELAY_MS: u32 = 80;
 
@@ -77,6 +80,10 @@ pub fn run(app: Arc<App>) -> Result<()> {
 
         if let Err(e) = AddClipboardFormatListener(hwnd) {
             log::error(&format!("Clipboard monitoring unavailable: {e}"));
+        }
+        // Windows sends WM_WTSSESSION_CHANGE on lock and unlock; nothing runs in between.
+        if let Err(e) = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) {
+            log::error(&format!("Lock notifications unavailable: {e}"));
         }
         add_tray_icon(hwnd);
 
@@ -151,6 +158,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 match (lparam.0 & 0xFFFF) as u32 {
                     WM_RBUTTONUP | WM_CONTEXTMENU => show_menu(hwnd),
                     WM_LBUTTONDBLCLK => open_browser(),
+                    _ => {}
+                }
+                LRESULT(0)
+            }
+            WM_WTSSESSION_CHANGE => {
+                match wparam.0 as u32 {
+                    WTS_SESSION_LOCK => super::set_pc_locked(true),
+                    WTS_SESSION_UNLOCK => super::set_pc_locked(false),
                     _ => {}
                 }
                 LRESULT(0)

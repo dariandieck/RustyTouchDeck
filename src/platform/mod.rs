@@ -6,12 +6,27 @@ pub mod window;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::net::UdpSocket;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::{CreateMutexW, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MessageBoxW};
 use windows::core::HSTRING;
+
+static PC_LOCKED: AtomicBool = AtomicBool::new(false);
+
+/// Windows is locked (Win+L, lock screen). Assumes unlocked until Windows reports a lock,
+/// since the server normally starts after sign-in.
+pub fn pc_locked() -> bool {
+    PC_LOCKED.load(Ordering::Relaxed)
+}
+
+pub fn set_pc_locked(locked: bool) {
+    if PC_LOCKED.swap(locked, Ordering::Relaxed) != locked {
+        crate::log::info(if locked { "Windows locked" } else { "Windows unlocked" });
+    }
+}
 
 /// Call once per thread before using audio functions.
 pub fn com_init() {
