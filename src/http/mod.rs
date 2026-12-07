@@ -277,6 +277,13 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             )
         }
         _ if !authenticated => Reply::error(401, "Not signed in"),
+        // Locked PC: nothing runs, changes or reads the clipboard; showing the deck still works.
+        (m, p) if crate::platform::pc_locked() && (p == "/api/action" || p == "/api/clipboard" || needs_password(m, p)) => {
+            if *m != Method::Get {
+                log::info(&format!("{m} {p} from {client} refused, Windows is locked"));
+            }
+            Reply::error(423, "PC is locked")
+        }
         (m, p) if needs_password(m, p) && !app.sessions.is_elevated(tok, true) => {
             log::info(&format!("{m} {p} from {client} needs the password"));
             password_needed()
@@ -354,12 +361,6 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             if let Some(ty) = actions::blocked_type(&raw, &cfg.security.allowed_actions) {
                 log::info(&format!("Action {ty} from {client} blocked by allowed_actions"));
                 return Reply::error(403, format!("{ty} is blocked in config.toml"));
-            }
-            if crate::platform::pc_locked()
-                && let Some(ty) = actions::blocked_type(&raw, &cfg.security.while_locked)
-            {
-                log::info(&format!("Action {ty} from {client} blocked, Windows is locked"));
-                return Reply::error(423, "PC is locked");
             }
             if !layouts::allows(&app.paths.layouts, &raw, &clipboard::history) && !app.sessions.is_elevated(tok, true) {
                 log::info(&format!("Action {} from {client} needs the password (not in a layout)", action_summary(&raw)));

@@ -106,17 +106,12 @@ pub struct SecurityConfig {
     /// Action types devices may run: exact (`media.next`), a prefix with `*` (`media.*`,
     /// `audio.volume_*`) or `*` for all. Macros need every step allowed.
     pub allowed_actions: Vec<String>,
-    /// Subset that still runs while Windows is locked, same patterns.
-    pub while_locked: Vec<String>,
 }
 
 impl Default for SecurityConfig {
     /// The least dangerous groups: they can't start programs, type or open anything.
     fn default() -> Self {
-        Self {
-            allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec(),
-            while_locked: ["media.*", "audio.volume_*", "audio.mute_toggle"].map(String::from).to_vec(),
-        }
+        Self { allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec() }
     }
 }
 
@@ -234,10 +229,11 @@ pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
 const LIST_START: &str = "# All action types (this list is rewritten on every start):";
 const LIST_END: &str = "# (end of the list)";
 const LIST_WIDTH: usize = 92;
+const LOCKED_COMMENT: &str = "# Of those, the ones that still work while Windows is locked (Win+L).";
 
 /// Keeps `[security]` in config.toml complete: the list of all action types as comments,
-/// rewritten on every start so it never needs hand care, and the default `allowed_actions` /
-/// `while_locked` when they are missing, so the defaults are visible in the file.
+/// rewritten on every start so it never needs hand care, and the default `allowed_actions`
+/// when it is missing, so the default is visible in the file.
 pub fn sync_security(path: &Path) -> Result<()> {
     let text = std::fs::read_to_string(path)?;
     if let Some(new) = synced_security(&text)
@@ -260,6 +256,8 @@ fn synced_security(text: &str) -> Option<String> {
     {
         lines.drain(start..=start + len);
     }
+    // Written by an earlier version; actions are now refused entirely while Windows is locked.
+    lines.retain(|l| !l.starts_with("while_locked") && l != LOCKED_COMMENT);
     let at = match lines.iter().position(|l| l.trim() == "[security]") {
         Some(i) => i + 1,
         None if section.is_some() => return None,
@@ -275,17 +273,11 @@ fn synced_security(text: &str) -> Option<String> {
     let defaults = SecurityConfig::default();
     let has = |key: &str| section.is_some_and(|s| s.contains_key(key));
     let mut block = action_list();
-    if !has("allowed_actions") || !has("while_locked") {
-        block.push(String::new());
-    }
     if !has("allowed_actions") {
+        block.push(String::new());
         block.push("# Action types devices may run: exact, a group like \"media.*\" or \"*\" for all.".into());
         block.push("# Macros need every step allowed.".into());
         block.push(format!("allowed_actions = {}", toml_list(&defaults.allowed_actions)));
-    }
-    if !has("while_locked") {
-        block.push("# Of those, the ones that still work while Windows is locked (Win+L).".into());
-        block.push(format!("while_locked = {}", toml_list(&defaults.while_locked)));
     }
     lines.splice(at..at, block);
 
@@ -411,7 +403,6 @@ mod tests {
         let new = synced_security(OLD).unwrap();
         let cfg: Config = toml::from_str(&new).unwrap();
         assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
-        assert_eq!(cfg.security.while_locked, SecurityConfig::default().while_locked);
         assert!(new.contains("#   media.play_pause, media.next"));
         assert!(new.contains("url.open"));
         // Stable: a second start changes nothing.
@@ -420,12 +411,12 @@ mod tests {
 
     #[test]
     fn keeps_user_values_and_refreshes_list() {
-        let text = "password = \"x\"\r\n[security]\r\n# All action types (this list is rewritten on every start):\r\n#   old.type\r\n# (end of the list)\r\nallowed_actions = [\"*\"]\r\n";
+        let text = "password = \"x\"\r\n[security]\r\n# All action types (this list is rewritten on every start):\r\n#   old.type\r\n# (end of the list)\r\nallowed_actions = [\"*\"]\r\n# Of those, the ones that still work while Windows is locked (Win+L).\r\nwhile_locked = [\"media.*\"]\r\n";
         let new = synced_security(text).unwrap();
         assert!(!new.contains("old.type"));
         assert!(new.contains("allowed_actions = [\"*\"]\r\n"));
         assert_eq!(new.matches("allowed_actions").count(), 1);
-        assert!(new.contains("while_locked = "));
+        assert!(!new.contains("while_locked") && !new.contains("Win+L"));
         assert!(!new.contains("\n\n") && new.contains("\r\n"));
     }
 
