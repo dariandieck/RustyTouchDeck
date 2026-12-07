@@ -34,7 +34,6 @@ const PREVIEW_STATE: DeckState = { volume: 60, muted: false, mic_muted: false, o
 const SLIDER_BINDINGS: { value: SliderBinding; label: string; name: string; svg: string }[] = [
   { value: 'volume', label: 'System volume', name: 'Volume', svg: 'volume-low' },
   { value: 'brightness', label: 'Screen brightness', name: 'Brightness', svg: 'sun' },
-  { value: 'rgb_brightness', label: 'SignalRGB brightness', name: 'RGB brightness', svg: 'lightbulb' },
 ];
 
 const FOLLOW_LABELS: Record<FollowedState, string> = {
@@ -156,7 +155,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     >
       <div className="editor-preview">
         <div className="grid preview-grid" style={{ '--cols': previewCols, '--cols-portrait': previewCols } as React.CSSProperties}>
-          <TileView tile={draft} editing={false} state={{ ...PREVIEW_STATE, media_cover: state?.media_cover, rgb: state?.rgb }} onRun={async () => true} />
+          <TileView tile={draft} editing={false} state={{ ...PREVIEW_STATE, media_cover: state?.media_cover }} onRun={async () => true} />
         </div>
       </div>
 

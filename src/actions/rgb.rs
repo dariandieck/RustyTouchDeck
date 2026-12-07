@@ -1,123 +1,76 @@
-//! SignalRGB via its local REST API (http://127.0.0.1:16038/api/v1).
-//! Docs: https://docs.signalrgb.com/developer/signalrgb-api/lighting
+//! SignalRGB effects via its `signalrgb://` link, which the free version accepts.
+//! Docs: https://docs.signalrgb.com/v2.2.27.0/troubleshooting/application-urls
 //!
-//! Requires SignalRGB Pro and the HTTP API enabled in its settings.
+//! The link only applies effects; nothing can be read back. The effects come from `effects`
+//! in config.toml, and the current one is the effect a button applied last.
 
-use std::sync::{LazyLock, Mutex};
-use std::time::Duration;
+use std::sync::Mutex;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 use serde::Serialize;
-use serde_json::{Value, json};
-use ureq::Agent;
 
 use crate::config::SignalRgbConfig;
 
-static AGENT: LazyLock<Agent> = LazyLock::new(|| {
-    Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(3)))
-        .http_status_as_error(false)
-        .build()
-        .into()
-});
-
-fn url(cfg: &SignalRgbConfig, path: &str) -> String {
-    format!("{}{}", cfg.url.trim_end_matches('/'), path)
-}
-
-fn check(mut resp: ureq::http::Response<ureq::Body>) -> Result<Value> {
-    let status = resp.status();
-    let body: Value = resp.body_mut().read_json().unwrap_or(Value::Null);
-    if !status.is_success() || body["status"] == "error" {
-        let detail = body["errors"][0]["detail"].as_str().unwrap_or("unknown error");
-        return Err(anyhow!("SignalRGB {status}: {detail}"));
-    }
-    Ok(body)
-}
-
-fn get(cfg: &SignalRgbConfig, path: &str) -> Result<Value> {
-    check(AGENT.get(url(cfg, path)).call().context("SignalRGB not reachable")?)
-}
-
-pub fn post(cfg: &SignalRgbConfig, path: &str) -> Result<()> {
-    check(AGENT.post(url(cfg, path)).send_empty().context("SignalRGB not reachable")?)?;
-    Ok(())
-}
-
-fn patch(cfg: &SignalRgbConfig, path: &str, body: Value) -> Result<()> {
-    check(AGENT.patch(url(cfg, path)).send_json(body).context("SignalRGB not reachable")?)?;
-    Ok(())
-}
-
-pub fn set_brightness(cfg: &SignalRgbConfig, value: u8) -> Result<()> {
-    patch(cfg, "/api/v1/lighting/global_brightness", json!({ "global_brightness": value.min(100) }))
-}
-
-pub fn toggle(cfg: &SignalRgbConfig) -> Result<()> {
-    let state = get(cfg, "/api/v1/lighting")?;
-    let enabled = state["data"]["attributes"]["enabled"].as_bool().unwrap_or(true);
-    patch(cfg, "/api/v1/lighting/enabled", json!({ "enabled": !enabled }))
-}
-
-/// Current effect and global brightness, for text values, the RGB brightness slider and the
-/// live effect picture.
 #[derive(Serialize)]
 pub struct RgbState {
     pub effect: Option<String>,
-    pub brightness: Option<u8>,
-    pub enabled: Option<bool>,
-    /// Effect picture (https URL on SignalRGB's image CDN), loaded by the tablet itself.
-    pub image: Option<String>,
 }
 
-/// Effect ID → picture URL of the last effect, so the picture costs one extra request only
-/// when the effect changes.
-static IMAGE: Mutex<Option<(String, Option<String>)>> = Mutex::new(None);
-
-pub fn state(cfg: &SignalRgbConfig) -> Result<RgbState> {
-    let body = get(cfg, "/api/v1/lighting")?;
-    let a = &body["data"]["attributes"];
-    let image = body["data"]["id"].as_str().and_then(|id| effect_image(cfg, id));
-    Ok(RgbState {
-        effect: a["name"].as_str().map(str::to_string),
-        brightness: a["global_brightness"].as_u64().map(|v| v.min(100) as u8),
-        enabled: a["enabled"].as_bool(),
-        image,
-    })
-}
-
-fn effect_image(cfg: &SignalRgbConfig, id: &str) -> Option<String> {
-    if let Some((cached, image)) = IMAGE.lock().unwrap().as_ref()
-        && cached == id
-    {
-        return image.clone();
-    }
-    let path = format!("/api/v1/lighting/effects/{}", crate::http::files::encode_component(id));
-    let image = get(cfg, &path).ok()?["data"]["attributes"]["image"]
-        .as_str()
-        .filter(|u| u.starts_with("https://"))
-        .map(str::to_string);
-    *IMAGE.lock().unwrap() = Some((id.to_string(), image.clone()));
-    image
-}
-
-/// Effect applied last by a button. Without Pro this is the only source for the current
-/// effect; it is wrong once the effect is changed on the PC (accepted by the user).
+/// Config entry applied last. It is wrong once the effect is changed on the PC and empty after
+/// a restart (accepted by the user).
 static APPLIED: Mutex<Option<String>> = Mutex::new(None);
 
-/// Applies an effect from `effects` in config.toml via SignalRGB's `signalrgb://` link, which
-/// needs no Pro. `silentlaunch` keeps the SignalRGB window closed.
+pub fn state() -> RgbState {
+    RgbState { effect: APPLIED.lock().unwrap().as_deref().map(|e| effect_link(e).0.to_string()) }
+}
+
+/// Applies an effect from `effects` in config.toml.
 pub fn apply_effect(cfg: &SignalRgbConfig, entry: &str) -> Result<()> {
     if !cfg.effects.iter().any(|e| e == entry) {
         return Err(anyhow!("Effect '{entry}' is not in config.toml"));
     }
-    let (name, link) = effect_link(entry);
-    super::process::open(&link)?;
-    *APPLIED.lock().unwrap() = Some(name.to_string());
+    apply(entry)
+}
+
+/// Next (`step` 1) or previous (-1) effect of the list, from the one applied last.
+pub fn step(cfg: &SignalRgbConfig, step: isize) -> Result<()> {
+    let list = effects(cfg)?;
+    let current = APPLIED.lock().unwrap().as_ref().and_then(|a| list.iter().position(|e| e == a));
+    let next = match current {
+        Some(i) => (i as isize + step).rem_euclid(list.len() as isize) as usize,
+        // Nothing applied yet: forward starts at the first, backward at the last.
+        None if step > 0 => 0,
+        None => list.len() - 1,
+    };
+    apply(&list[next])
+}
+
+/// A random effect of the list, never the current one when there are others.
+pub fn shuffle(cfg: &SignalRgbConfig) -> Result<()> {
+    let list = effects(cfg)?;
+    let current = APPLIED.lock().unwrap().clone();
+    let others: Vec<&String> = list.iter().filter(|e| Some(*e) != current.as_ref()).collect();
+    let pool = if others.is_empty() { list.iter().collect() } else { others };
+    let mut bytes = [0u8; 4];
+    getrandom::fill(&mut bytes).map_err(|e| anyhow!("No random source: {e}"))?;
+    apply(pool[u32::from_le_bytes(bytes) as usize % pool.len()])
+}
+
+fn effects(cfg: &SignalRgbConfig) -> Result<&[String]> {
+    if cfg.effects.is_empty() {
+        return Err(anyhow!("No effects in config.toml"));
+    }
+    Ok(&cfg.effects)
+}
+
+fn apply(entry: &str) -> Result<()> {
+    super::process::open(&effect_link(entry).1)?;
+    *APPLIED.lock().unwrap() = Some(entry.to_string());
     Ok(())
 }
 
-/// Effect name and link of a config entry like `Rainbow Rise?speed=20`.
+/// Effect name and link of a config entry like `Rainbow Rise?speed=20`. `silentlaunch` keeps
+/// the SignalRGB window closed.
 fn effect_link(entry: &str) -> (&str, String) {
     let (name, params) = entry.split_once('?').unwrap_or((entry, ""));
     let name = name.trim();
@@ -127,12 +80,6 @@ fn effect_link(entry: &str) -> (&str, String) {
         link.push_str(params.trim());
     }
     (name, link)
-}
-
-/// State from the last applied effect, when the API isn't usable (no Pro).
-pub fn applied_state() -> Option<RgbState> {
-    let effect = APPLIED.lock().unwrap().clone()?;
-    Some(RgbState { effect: Some(effect), brightness: None, enabled: None, image: None })
 }
 
 #[cfg(test)]

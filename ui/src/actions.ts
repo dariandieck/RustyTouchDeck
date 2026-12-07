@@ -150,14 +150,6 @@ export const ACTIONS: ActionDef[] = [
     active: (s, a) => !!s.sounds?.some((p) => p.name === a.file),
   },
 
-  {
-    type: 'rgb.brightness',
-    group: 'RGB',
-    label: 'Brightness',
-    svg: 'lightbulb',
-    fields: [{ key: 'value', label: 'Brightness (%)', type: 'number', min: 0, max: 100, default: 100 }],
-  },
-  { type: 'rgb.toggle', group: 'RGB', label: 'RGB on/off', svg: 'contrast' },
   { type: 'rgb.next', group: 'RGB', label: 'Next effect', svg: 'fast-forward' },
   { type: 'rgb.previous', group: 'RGB', label: 'Previous effect', svg: 'rewind' },
   { type: 'rgb.shuffle', group: 'RGB', label: 'Random effect', svg: 'dice' },
@@ -167,7 +159,7 @@ export const ACTIONS: ActionDef[] = [
     label: 'Set effect',
     svg: 'sparkles',
     fields: [{ key: 'effect', label: 'Effect', type: 'effect' }],
-    // Without Pro the current effect is the one a button applied last.
+    // The current effect is the one a button applied last.
     active: (s, a) => !!s.rgb?.effect && s.rgb.effect === effectName(a.effect),
   },
 

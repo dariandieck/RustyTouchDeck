@@ -94,7 +94,7 @@ export type FollowedState = 'volume' | 'mic' | 'brightness' | 'awake';
 
 /** Which system or device state a tile's picture can follow. */
 export function followedState(tile: Tile): FollowedState | null {
-  if (tile.kind === 'slider') return tile.slider === 'brightness' || tile.slider === 'rgb_brightness' ? 'brightness' : 'volume';
+  if (tile.kind === 'slider') return tile.slider === 'brightness' ? 'brightness' : 'volume';
   if (tile.action?.type === 'audio.mute_toggle') return 'volume';
   if (tile.action?.type === 'audio.mic_toggle') return 'mic';
   if (tile.action?.type === 'screen.keep_awake_toggle') return 'awake';

@@ -90,17 +90,15 @@ pub enum Action {
     #[serde(rename = "audio.app_mute_toggle")]
     AppMuteToggle { app: String },
 
-    #[serde(rename = "rgb.brightness")]
-    RgbBrightness { value: u8 },
-    #[serde(rename = "rgb.toggle")]
-    RgbToggle,
+    /// Next or previous effect of `effects` in config.toml, from the one applied last.
     #[serde(rename = "rgb.next")]
     RgbNext,
     #[serde(rename = "rgb.previous")]
     RgbPrevious,
+    /// Random effect of `effects` in config.toml.
     #[serde(rename = "rgb.shuffle")]
     RgbShuffle,
-    /// Effect from `effects` in config.toml, via the `signalrgb://` link (no Pro needed).
+    /// Effect from `effects` in config.toml.
     #[serde(rename = "rgb.apply_effect")]
     RgbApplyEffect { effect: String },
 
@@ -143,11 +141,9 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
         Action::AppVolume { app, value } => mixer::set_volume(app, *value),
         Action::AppMuteToggle { app } => mixer::toggle_mute(app),
 
-        Action::RgbBrightness { value } => rgb::set_brightness(&cfg.signalrgb, *value),
-        Action::RgbToggle => rgb::toggle(&cfg.signalrgb),
-        Action::RgbNext => rgb::post(&cfg.signalrgb, "/api/v1/lighting/next"),
-        Action::RgbPrevious => rgb::post(&cfg.signalrgb, "/api/v1/lighting/previous"),
-        Action::RgbShuffle => rgb::post(&cfg.signalrgb, "/api/v1/lighting/shuffle"),
+        Action::RgbNext => rgb::step(&cfg.signalrgb, 1),
+        Action::RgbPrevious => rgb::step(&cfg.signalrgb, -1),
+        Action::RgbShuffle => rgb::shuffle(&cfg.signalrgb),
         Action::RgbApplyEffect { effect } => rgb::apply_effect(&cfg.signalrgb, effect),
 
         Action::Sequence { steps, delay_ms } => {

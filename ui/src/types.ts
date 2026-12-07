@@ -13,13 +13,13 @@ export interface AppInfo {
 }
 
 export type TileKind = 'button' | 'slider';
-export type SliderBinding = 'volume' | 'brightness' | 'rgb_brightness';
+export type SliderBinding = 'volume' | 'brightness';
 export type Span = 1 | 2 | 3 | 4;
 /** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). 'app': the app's own icon (mixer rows, where it is the default). */
 export type IconMode = 'image' | 'emoji' | 'svg' | 'text' | 'live' | 'app';
 
-/** Pictures that follow the PC: cover of the playing track, picture of the SignalRGB effect. */
-export type LiveImage = 'media_cover' | 'rgb_effect';
+/** Pictures that follow the PC: cover of the playing track. */
+export type LiveImage = 'media_cover';
 
 export interface Tile {
   id: string;
@@ -104,7 +104,7 @@ export interface AudioState {
   muted: boolean;
   mic_muted: boolean | null;
   output: string | null;
-  /** SignalRGB, only when asked for (`?rgb`); null = not reachable. */
+  /** SignalRGB, only when asked for (`?rgb`). */
   rgb?: RgbState | null;
   /** What Windows reports as playing, only when asked for (`?media`); null = nothing. */
   media?: MediaInfo | null;
@@ -143,11 +143,8 @@ export interface MediaInfo {
 }
 
 export interface RgbState {
+  /** Effect a button applied last. */
   effect: string | null;
-  brightness: number | null;
-  enabled: boolean | null;
-  /** Effect picture, a web address on SignalRGB's image service. */
-  image?: string | null;
 }
 
 /** Server state plus this device's own screen settings, for active borders and sliders. */

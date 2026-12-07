@@ -282,8 +282,7 @@ fn route(req: &mut Request, app: &App) -> Reply {
             };
             // Only asked for when the shown layout uses them, so idle decks cost nothing extra.
             if has_flag(query, "rgb") {
-                // Without Pro the API refuses; the effect a button applied last stands in.
-                state["rgb"] = json!(rgb::state(&cfg.signalrgb).ok().or_else(rgb::applied_state));
+                state["rgb"] = json!(rgb::state());
             }
             if has_flag(query, "media") {
                 state["media"] = json!(media::now_playing().ok().flatten());

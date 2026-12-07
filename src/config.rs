@@ -83,24 +83,12 @@ fn default_clipboard_history() -> usize {
     30
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct SignalRgbConfig {
-    #[serde(default = "default_signalrgb_url")]
-    pub url: String,
-    /// Effects buttons may apply via the `signalrgb://` link (works without Pro), by name as
-    /// SignalRGB shows it, optionally followed by `?param=value&...`.
+    /// Effects buttons may apply via the `signalrgb://` link, by name as SignalRGB shows it,
+    /// optionally followed by `?param=value&...`. Next, previous and random pick from here.
     #[serde(default)]
     pub effects: Vec<String>,
-}
-
-impl Default for SignalRgbConfig {
-    fn default() -> Self {
-        Self { url: default_signalrgb_url(), effects: Vec::new() }
-    }
-}
-
-fn default_signalrgb_url() -> String {
-    "http://127.0.0.1:16038".into()
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -224,10 +212,8 @@ bind = "0.0.0.0:8420"
 clipboard_history = 10
 
 [signalrgb]
-# Local SignalRGB API. Most endpoints require Pro.
-url = "http://127.0.0.1:16038"
-
-# Effects the device can apply, by name as shown in SignalRGB. Works without Pro.
+# Effects the device can apply, by name as shown in SignalRGB. Next, previous and random
+# effect buttons go through this list in its order.
 # Parameters may follow the name: "Rainbow Rise?speed=20&reverse=true"
 effects = [
   # "Rainbow Rise",

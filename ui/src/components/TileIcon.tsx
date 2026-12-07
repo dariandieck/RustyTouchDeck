@@ -137,16 +137,10 @@ function TextIcon({ text, color, shrink }: { text: string; color?: string; shrin
   );
 }
 
-/** Built-in icon shown while the live picture is missing (nothing playing, no SignalRGB). */
-const LIVE_FALLBACK: Record<LiveImage, string> = { media_cover: 'music', rgb_effect: 'palette' };
+/** Built-in icon shown while the live picture is missing (nothing playing). */
+const LIVE_FALLBACK: Record<LiveImage, string> = { media_cover: 'music' };
 
 function liveImage(tile: Tile, state: AudioState | null) {
-  const kind: LiveImage = tile.live ?? 'media_cover';
-  const src =
-    kind === 'rgb_effect'
-      ? (state?.rgb?.image ?? undefined)
-      : state?.media_cover
-        ? `/api/media-cover?k=${encodeURIComponent(state.media_cover)}`
-        : undefined;
-  return { src, fallback: LIVE_FALLBACK[kind] };
+  const src = state?.media_cover ? `/api/media-cover?k=${encodeURIComponent(state.media_cover)}` : undefined;
+  return { src, fallback: LIVE_FALLBACK[tile.live ?? 'media_cover'] ?? 'music' };
 }

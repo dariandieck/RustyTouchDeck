@@ -120,9 +120,6 @@ export function defaultLayout(): Layout {
   ]);
 
   const rgb = page('RGB', 6, 3, [
-    makeTile(a('rgb.toggle'), { color: '#7c3aed', ...svg('power', WHITE) }),
-    makeTile({ type: 'rgb.brightness', value: 50 }, { label: 'Dimmed',color: '#0d9488', ...text('50% Brightness', WHITE) }),
-    makeTile({ type: 'rgb.brightness', value: 100 }, { label: 'Bright',color: '#7c3aed', ...text('100% Brightness', WHITE) }),
     makeTile(a('rgb.shuffle'), { color: '#2563eb', ...svg('dice', WHITE) }),
     makeTile(a('rgb.previous'), svg('arrow-left')),
     makeTile(a('rgb.next'), svg('arrow-right')),

@@ -98,7 +98,6 @@ const SEND_INTERVAL_MS = 80;
 const SLIDERS: Record<SliderBinding, { action: string; min: number; read: (s: DeckState) => number; throttle: boolean; label: string }> = {
   volume: { action: 'audio.volume_set', min: 0, read: (s) => s.volume, throttle: true, label: 'Volume' },
   brightness: { action: 'screen.brightness', min: MIN_BRIGHTNESS, read: (s) => s.brightness, throttle: false, label: 'Brightness' },
-  rgb_brightness: { action: 'rgb.brightness', min: 0, read: (s) => s.rgb?.brightness ?? 0, throttle: true, label: 'RGB brightness' },
 };
 
 /**
