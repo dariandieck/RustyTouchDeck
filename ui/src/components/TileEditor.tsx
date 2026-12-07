@@ -439,6 +439,8 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
             className="input"
             autoCapitalize="off"
             autoCorrect="off"
+            spellCheck={field.type === 'url' ? false : undefined}
+            inputMode={field.type === 'url' ? 'url' : undefined}
             placeholder={field.placeholder}
             value={(value as string) ?? ''}
             onChange={(e) => onChange(e.target.value)}

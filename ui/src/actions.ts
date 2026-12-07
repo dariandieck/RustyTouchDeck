@@ -10,8 +10,9 @@ export const MIN_BRIGHTNESS = 15;
  */
 
 export type FieldType =
-    | 'effect' // SignalRGB effect from `effects` in config.toml
-| 'text'
+  | 'effect' // SignalRGB effect from `effects` in config.toml
+  | 'text'
+  | 'url' // text with the URL keyboard
   | 'textarea'
   | 'number'
   | 'program' // pick from [actions] in config.toml
@@ -66,6 +67,13 @@ export const ACTIONS: ActionDef[] = [
     label: 'Start program',
     svg: 'rocket',
     fields: [{ key: 'id', label: 'Run Program / Script', type: 'program' }],
+  },
+  {
+    type: 'url.open',
+    group: 'Programs',
+    label: 'Open URL',
+    svg: 'globe',
+    fields: [{ key: 'url', label: 'URL', type: 'url', placeholder: 'https://…' }],
   },
 
   { type: 'media.play_pause', group: 'Media', label: 'Play / Pause', svg: 'play-pause' },

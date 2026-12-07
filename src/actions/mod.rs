@@ -27,6 +27,9 @@ pub enum Action {
     /// Program/script/target from `config.toml` by ID.
     #[serde(rename = "program.run")]
     ProgramRun { id: String },
+    /// Web address in the default browser (http/https only).
+    #[serde(rename = "url.open")]
+    UrlOpen { url: String },
 
     /// Key combination(s), e.g. "ctrl+shift+esc" or "ctrl+c ctrl+v".
     #[serde(rename = "input.keys")]
@@ -114,6 +117,7 @@ pub enum Action {
 pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
     match action {
         Action::ProgramRun { id } => process::run(id, cfg),
+        Action::UrlOpen { url } => process::open_url(url),
 
         Action::Keys { combo } => input::send_combo(combo),
         Action::TypeText { text } => input::type_text(text),

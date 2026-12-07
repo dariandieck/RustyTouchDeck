@@ -129,3 +129,44 @@ pub fn expand_env(s: &str) -> String {
     out.push_str(rest);
     out
 }
+
+/// Opens a web address in the default browser. Only http(s): the address comes from the
+/// tablet, and ShellExecute would also run files or other protocols.
+pub fn open_url(url: &str) -> Result<()> {
+    open(&web_url(url)?)
+}
+
+/// `example.com` becomes `https://example.com`; other schemes are refused.
+fn web_url(url: &str) -> Result<String> {
+    let url = url.trim();
+    if url.is_empty() || url.len() > 2048 || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        bail!("Invalid URL");
+    }
+    let lower = url.to_ascii_lowercase();
+    let full = if lower.starts_with("http://") || lower.starts_with("https://") {
+        url.to_string()
+    } else if lower.contains("://") {
+        bail!("Only http and https addresses can be opened");
+    } else {
+        format!("https://{url}")
+    };
+    if full.split_once("://").is_none_or(|(_, rest)| rest.is_empty() || rest.starts_with('/')) {
+        bail!("Invalid URL");
+    }
+    Ok(full)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::web_url;
+
+    #[test]
+    fn urls() {
+        assert_eq!(web_url(" https://example.com/a?b=c ").unwrap(), "https://example.com/a?b=c");
+        assert_eq!(web_url("HTTP://Example.com").unwrap(), "HTTP://Example.com");
+        assert_eq!(web_url("example.com/path").unwrap(), "https://example.com/path");
+        for bad in ["", "file:///C:/Windows/System32/cmd.exe", "steam://run/1", "https://", "https:///x", "https://a b", "a\nb"] {
+            assert!(web_url(bad).is_err(), "{bad:?}");
+        }
+    }
+}
