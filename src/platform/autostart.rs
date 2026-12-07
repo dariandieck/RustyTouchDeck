@@ -6,7 +6,7 @@ use windows::Win32::System::Registry::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const VALUE_NAME: PCWSTR = w!("RustyTouchDeck");
+const VALUE_NAME: PCWSTR = if crate::config::DEV { w!("RustyTouchDeck Dev") } else { w!("RustyTouchDeck") };
 
 fn command_line() -> Result<String> {
     let exe = std::env::current_exe()?;

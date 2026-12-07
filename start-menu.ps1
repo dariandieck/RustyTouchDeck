@@ -1,20 +1,28 @@
-# Adds RustyTouchDeck to the Start menu (findable via Windows search). The shortcut points
-# to target\release\rustytouchdeck.exe, so it always starts the latest release build.
+# Adds the dev variant to the Start menu as "RustyTouchDeck Dev" (findable via Windows search).
+# The shortcut points to target\release\rustytouchdeck.exe, so it always starts the latest local
+# build. The installed release has its own "RustyTouchDeck" entry from the MSI.
 # Usage: .\start-menu.ps1            (create or update)
 #        .\start-menu.ps1 -Remove
 param([switch]$Remove)
 
-$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'RustyTouchDeck.lnk'
+$programs = [Environment]::GetFolderPath('Programs')
+$link = Join-Path $programs 'RustyTouchDeck Dev.lnk'
+$exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
+$shell = New-Object -ComObject WScript.Shell
+
+# Entry of older versions of this script, which used the release name.
+$legacy = Join-Path $programs 'RustyTouchDeck.lnk'
+if ((Test-Path $legacy) -and $shell.CreateShortcut($legacy).TargetPath -eq $exe) { Remove-Item $legacy }
+
 if ($Remove) {
     Remove-Item $link -ErrorAction SilentlyContinue
     Write-Host 'Start menu entry removed.'
     return
 }
 
-$exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
-$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+$shortcut = $shell.CreateShortcut($link)
 $shortcut.TargetPath = $exe
 $shortcut.WorkingDirectory = $PSScriptRoot
-$shortcut.Description = 'Tablet stream deck server'
+$shortcut.Description = 'Tablet stream deck server (dev build)'
 $shortcut.Save()
 Write-Host "Start menu entry created: $link -> $exe"

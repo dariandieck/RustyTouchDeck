@@ -313,7 +313,7 @@ fn route(req: &mut Request, app: &App) -> Reply {
         (Method::Get, "/api/info") => Reply::json(
             200,
             json!({
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": crate::config::VERSION,
                 "commit": env!("RTD_COMMIT"),
                 "message": env!("RTD_COMMIT_MESSAGE"),
             }),

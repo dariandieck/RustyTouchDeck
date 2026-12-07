@@ -60,7 +60,7 @@ pub fn lan_ip() -> Option<String> {
 
 /// URL for the tablet, derived from `bind` (port) and the LAN IP.
 pub fn tablet_url(bind: &str, https: bool) -> String {
-    let port = bind.rsplit(':').next().unwrap_or("8420");
+    let port = bind.rsplit(':').next().unwrap_or(crate::config::DEFAULT_PORT);
     let host = lan_ip().unwrap_or_else(|| "localhost".into());
     let scheme = if https { "https" } else { "http" };
     format!("{scheme}://{host}:{port}")

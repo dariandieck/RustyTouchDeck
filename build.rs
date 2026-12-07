@@ -26,6 +26,12 @@ fn main() {
 
     git_info();
 
+    // Local builds are the dev variant (see config::DEV); CI and `build.ps1 -Msi` set RTD_RELEASE.
+    println!("cargo:rerun-if-env-changed=RTD_RELEASE");
+    if std::env::var_os("RTD_RELEASE").is_none() {
+        println!("cargo:rustc-env=RTD_DEV=1");
+    }
+
     println!("cargo:rerun-if-changed=app.ico");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let ico = std::fs::read("app.ico").expect("app.ico missing");

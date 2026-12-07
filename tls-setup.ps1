@@ -2,8 +2,9 @@
 # Prerequisite (once): winget install FiloSottile.mkcert
 # Usage: .\tls-setup.ps1              (certificate for this PC's LAN addresses and name)
 #        .\tls-setup.ps1 -TrustOnThisPC  (also trust the CA in Windows, for browsers on this PC)
+#        .\tls-setup.ps1 -Dev            (for the local dev build: folder RustyTouchDeck-dev, port 8421)
 # Run again when the PC's IP address changes. Then restart the server.
-param([switch]$TrustOnThisPC)
+param([switch]$TrustOnThisPC, [switch]$Dev)
 $ErrorActionPreference = 'Stop'
 
 if (-not (Get-Command mkcert -ErrorAction SilentlyContinue)) {
@@ -12,7 +13,8 @@ if (-not (Get-Command mkcert -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-$dataDir = if ($env:RTD_DATA_DIR) { $env:RTD_DATA_DIR } else { Join-Path $env:APPDATA 'RustyTouchDeck' }
+$dataDir = if ($env:RTD_DATA_DIR) { $env:RTD_DATA_DIR } else { Join-Path $env:APPDATA $(if ($Dev) { 'RustyTouchDeck-dev' } else { 'RustyTouchDeck' }) }
+$port = if ($Dev) { 8421 } else { 8420 }
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 
 # All IPv4 addresses of connected adapters (no loopback, no link-local), plus the PC name.
@@ -37,10 +39,10 @@ Write-Host @"
 
 Next steps:
  1. Restart the server (.\restart.ps1, or tray icon -> Quit and start it again).
- 2. On the iPhone/iPad, open in Safari:  https://${ip}:8420/rootCA.crt
+ 2. On the iPhone/iPad, open in Safari:  https://${ip}:${port}/rootCA.crt
     (Safari warns about the connection: Show Details -> visit this website.)
     Allow the download of the configuration profile.
  3. Settings -> General -> VPN & Device Management -> install the profile.
  4. Settings -> General -> About -> Certificate Trust Settings -> enable RustyTouchDeck / mkcert.
- 5. Open https://${ip}:8420 and add it to the home screen again (the old http:// one no longer works).
+ 5. Open https://${ip}:${port} and add it to the home screen again (the old http:// one no longer works).
 "@

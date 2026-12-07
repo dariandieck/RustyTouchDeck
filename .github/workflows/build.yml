@@ -12,6 +12,8 @@ permissions:
 
 env:
   WIX_VERSION: 6.0.2
+  # Release variant (see config::DEV in src/config.rs), for the tests too.
+  RTD_RELEASE: '1'
 
 jobs:
   build:
@@ -60,7 +62,7 @@ jobs:
           name: RustyTouchDeck-${{ steps.version.outputs.version }}-${{ github.sha }}
           path: |
             target/installer/RustyTouchDeck.msi
-            target/release/rustytouchdeck.exe
+            target/msi/release/rustytouchdeck.exe
           if-no-files-found: error
 
       - name: Tag matches Cargo.toml

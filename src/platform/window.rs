@@ -111,7 +111,7 @@ unsafe fn add_tray_icon(hwnd: HWND) {
     data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
     data.hIcon = unsafe { app_icon() };
-    let tip: Vec<u16> = format!("RustyTouchDeck – {}", url()).encode_utf16().collect();
+    let tip: Vec<u16> = format!("{} – {}", crate::config::APP_NAME, url()).encode_utf16().collect();
     let len = tip.len().min(data.szTip.len() - 1);
     data.szTip[..len].copy_from_slice(&tip[..len]);
     unsafe {
@@ -177,7 +177,7 @@ unsafe fn restart(hwnd: HWND) -> Result<()> {
 
 fn open_browser() {
     let local = APP.get().map(|app| {
-        let port = app.config.get().bind.rsplit(':').next().unwrap_or("8420").to_string();
+        let port = app.config.get().bind.rsplit(':').next().unwrap_or(crate::config::DEFAULT_PORT).to_string();
         format!("{}://localhost:{port}", if app.https { "https" } else { "http" })
     });
     if let Some(u) = local {

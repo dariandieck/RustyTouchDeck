@@ -11,10 +11,17 @@ use std::time::SystemTime;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-pub const APP_NAME: &str = "RustyTouchDeck";
+/// Local builds are the dev variant: own data folder, port and autostart entry, so they run
+/// next to an installed release without sharing anything. Release builds come from CI.
+pub const DEV: bool = option_env!("RTD_DEV").is_some();
+pub const APP_NAME: &str = if DEV { "RustyTouchDeck Dev" } else { "RustyTouchDeck" };
+const DATA_FOLDER: &str = if DEV { "RustyTouchDeck-dev" } else { "RustyTouchDeck" };
+/// Port for new configurations and when `bind` has none.
+pub const DEFAULT_PORT: &str = if DEV { "8421" } else { "8420" };
+pub const VERSION: &str = if DEV { concat!(env!("CARGO_PKG_VERSION"), "-dev") } else { env!("CARGO_PKG_VERSION") };
 
 /// All file paths. The data folder can be overridden with the env var `RTD_DATA_DIR`,
-/// otherwise `%APPDATA%\RustyTouchDeck`.
+/// otherwise `%APPDATA%\<DATA_FOLDER>`.
 pub struct Paths {
     pub data_dir: PathBuf,
     pub config: PathBuf,
@@ -38,7 +45,7 @@ impl Paths {
     pub fn resolve() -> Result<Self> {
         let data_dir = match std::env::var_os("RTD_DATA_DIR") {
             Some(dir) => PathBuf::from(dir),
-            None => PathBuf::from(std::env::var_os("APPDATA").context("APPDATA not set")?).join(APP_NAME),
+            None => PathBuf::from(std::env::var_os("APPDATA").context("APPDATA not set")?).join(DATA_FOLDER),
         };
         let images = data_dir.join("images");
         let sounds = data_dir.join("sounds");
@@ -77,7 +84,7 @@ pub struct Config {
 }
 
 fn default_bind() -> String {
-    "0.0.0.0:8420".into()
+    format!("0.0.0.0:{DEFAULT_PORT}")
 }
 fn default_clipboard_history() -> usize {
     30
@@ -189,7 +196,7 @@ pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
         return Ok(None);
     }
     let password = random_password();
-    std::fs::write(path, DEFAULT_CONFIG.replace("{PASSWORD}", &password))?;
+    std::fs::write(path, DEFAULT_CONFIG.replace("{PASSWORD}", &password).replace("{PORT}", DEFAULT_PORT))?;
     // The template may hold a fixed password instead of the placeholder.
     Ok(Some(read(path)?.password))
 }
@@ -206,7 +213,7 @@ const DEFAULT_CONFIG: &str = r#"# RustyTouchDeck configuration
 password = "{PASSWORD}"
 
 # Address and port. 0.0.0.0 = reachable from the whole LAN. Changes require a restart.
-bind = "0.0.0.0:8420"
+bind = "0.0.0.0:{PORT}"
 
 # Number of remembered clipboard entries (RAM only).
 clipboard_history = 10

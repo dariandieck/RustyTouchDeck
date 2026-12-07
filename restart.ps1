@@ -4,8 +4,9 @@
 
 $exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
 
-# The running server locks the .exe, so cargo can't replace it.
-$running = Get-Process rustytouchdeck -ErrorAction SilentlyContinue
+# The running server locks the .exe, so cargo can't replace it. Only this build: an installed
+# release has the same process name.
+$running = Get-Process rustytouchdeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
 if ($running) {
     Write-Host 'Stopping running server ...'
     $running | Stop-Process -Force

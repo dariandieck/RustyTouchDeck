@@ -18,7 +18,7 @@ pub const RESTART_ARG: &str = "--restarted-from";
 fn main() {
     if let Err(e) = run() {
         log::error(&format!("{e:#}"));
-        platform::message_box("RustyTouchDeck – Error", &format!("{e:#}"));
+        platform::message_box(&format!("{} – Error", config::APP_NAME), &format!("{e:#}"));
         std::process::exit(1);
     }
 }
@@ -46,21 +46,26 @@ fn run() -> Result<()> {
     http::start(app.clone())?;
 
     if let Some(password) = first_run_password {
-        // On first run, enable autostart and show the credentials.
-        if let Err(e) = platform::autostart::set(true) {
-            log::error(&format!("{e:#}"));
+        // On first run, enable autostart and show the credentials. The dev variant doesn't
+        // start with Windows by itself, so a login never starts it next to the release.
+        if !config::DEV {
+            if let Err(e) = platform::autostart::set(true) {
+                log::error(&format!("{e:#}"));
+            }
         }
         let url = platform::tablet_url(&app.config.get().bind, app.https);
+        let autostart = if config::DEV { "off" } else { "enabled" };
         let info = format!(
-            "RustyTouchDeck is running in the background (tray icon).\n\n\
+            "{} is running in the background (tray icon).\n\n\
              Open on your tablet:  {url}\n\
              Password:  {password}\n\n\
              Change password and actions in:\n{}\n\n\
-             Start with Windows is enabled (can be turned off in the tray menu).\n\
+             Start with Windows is {autostart} (tray menu).\n\
              If Windows Firewall asks: allow access on private networks.",
+            config::APP_NAME,
             app.paths.config.display()
         );
-        std::thread::spawn(move || platform::message_box("RustyTouchDeck", &info));
+        std::thread::spawn(move || platform::message_box(config::APP_NAME, &info));
     }
 
     platform::window::run(app)
