@@ -127,6 +127,32 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
     serde_json::from_str(&body).map_err(|e| Reply::error(400, format!("Invalid JSON: {e}")))
 }
 
+/// Password check with throttling per IP: from the 4th failure on, the IP has to wait and
+/// even the right password is refused until the pause is over.
+fn check_password(app: &App, client: &str, given: &str, password: &str) -> Result<(), Reply> {
+    if let Some(secs) = app.login_guard.paused(client) {
+        return Err(Reply::error(429, format!("Too many attempts. Wait {}.", wait_text(secs))).header("Retry-After", secs.to_string()));
+    }
+    if auth::constant_time_eq(given.as_bytes(), password.as_bytes()) {
+        app.login_guard.succeeded(client);
+        return Ok(());
+    }
+    match app.login_guard.failed(client) {
+        Some(pause) => {
+            log::info(&format!("Failed login from {client}, paused for {} s", pause.as_secs()));
+            Err(Reply::error(401, format!("Wrong password. Wait {}.", wait_text(pause.as_secs()))))
+        }
+        None => {
+            log::info(&format!("Failed login from {client}"));
+            Err(Reply::error(401, "Wrong password"))
+        }
+    }
+}
+
+fn wait_text(secs: u64) -> String {
+    if secs < 120 { format!("{secs} s") } else { format!("{} min", secs.div_ceil(60)) }
+}
+
 /// Short description of an action for the log: type plus harmless details. Typed or pasted
 /// text and macro steps stay out of the log.
 fn action_summary(action: &Value) -> String {
@@ -196,11 +222,8 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 Ok(l) => l,
                 Err(r) => return r,
             };
-            if !auth::constant_time_eq(login.password.as_bytes(), cfg.password.as_bytes()) {
-                // Slows down password guessing.
-                std::thread::sleep(Duration::from_millis(800));
-                log::info(&format!("Failed login from {client}"));
-                return Reply::error(401, "Wrong password");
+            if let Err(r) = check_password(app, &client, &login.password, &cfg.password) {
+                return r;
             }
             let token = app.sessions.create();
             log::info(&format!("Login from {client}"));

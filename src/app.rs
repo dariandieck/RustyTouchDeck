@@ -3,12 +3,13 @@
 use anyhow::Result;
 
 use crate::config::{ConfigStore, Paths};
-use crate::http::auth::Sessions;
+use crate::http::auth::{LoginGuard, Sessions};
 
 pub struct App {
     pub paths: Paths,
     pub config: ConfigStore,
     pub sessions: Sessions,
+    pub login_guard: LoginGuard,
     /// Decided once on start: certificate and key present. Changes need a restart.
     pub https: bool,
 }
@@ -21,6 +22,7 @@ impl App {
             https: paths.cert.exists() && paths.key.exists(),
             config: ConfigStore::load(paths.config.clone())?,
             sessions: Sessions::load(paths.sessions.clone()),
+            login_guard: LoginGuard::default(),
             paths,
         })
     }
