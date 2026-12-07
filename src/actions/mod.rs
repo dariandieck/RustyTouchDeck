@@ -9,6 +9,7 @@ pub mod audio;
 pub mod clipboard;
 pub mod input;
 pub mod media;
+pub mod mixer;
 pub mod process;
 pub mod rgb;
 pub mod sound;
@@ -83,6 +84,11 @@ pub enum Action {
         #[serde(default)]
         devices: Vec<String>,
     },
+    /// Volume of one app in the mixer (0–100), `app` = lowercase exe name or "system".
+    #[serde(rename = "audio.app_volume")]
+    AppVolume { app: String, value: f32 },
+    #[serde(rename = "audio.app_mute_toggle")]
+    AppMuteToggle { app: String },
 
     #[serde(rename = "rgb.brightness")]
     RgbBrightness { value: u8 },
@@ -131,6 +137,8 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
         Action::MicToggle => audio::toggle_mic(),
         Action::OutputSet { device } => audio::set_output(device),
         Action::OutputCycle { devices } => audio::cycle_output(devices),
+        Action::AppVolume { app, value } => mixer::set_volume(app, *value),
+        Action::AppMuteToggle { app } => mixer::toggle_mute(app),
 
         Action::RgbBrightness { value } => rgb::set_brightness(&cfg.signalrgb, *value),
         Action::RgbToggle => rgb::toggle(&cfg.signalrgb),

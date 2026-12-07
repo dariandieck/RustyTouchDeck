@@ -58,6 +58,9 @@ export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose
           <button className={draft.kind === 'clipboard' ? 'on' : ''} onClick={() => set({ kind: 'clipboard' })}>
             Clipboard
           </button>
+          <button className={draft.kind === 'mixer' ? 'on' : ''} onClick={() => set({ kind: 'mixer' })}>
+            Mixer
+          </button>
         </div>
       </div>
 

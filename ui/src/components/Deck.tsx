@@ -10,6 +10,7 @@ import { useWakeLock, wakeLockSupported } from '../wakeLock';
 import { DEFAULT_EDGE, DEFAULT_LAYOUT_ID, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, newLayoutId, uid } from '../layout';
 import type { Action, AudioState, Catalog, DeckState, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
+import { MixerPage } from './MixerPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { GlobalSheet } from './GlobalSheet';
@@ -507,6 +508,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             <section className="page" key={page.id}>
               {page.kind === 'clipboard' ? (
                 <ClipboardPage active={i === pageIdx} onRun={run} notify={notify} />
+              ) : page.kind === 'mixer' ? (
+                <MixerPage active={i === pageIdx} editing={editing} onRun={run} />
               ) : (
                 <GridPage
                   page={page}

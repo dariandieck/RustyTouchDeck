@@ -63,7 +63,7 @@ export interface Tile {
   slider?: SliderBinding;
 }
 
-export type PageKind = 'grid' | 'clipboard';
+export type PageKind = 'grid' | 'clipboard' | 'mixer';
 
 export interface Page {
   id: string;
@@ -114,6 +114,21 @@ export interface PlayingSound {
   name: string;
   /** Until the end, when the file tells its length. */
   left_ms: number | null;
+}
+
+/** An app in the volume mixer (`GET /api/mixer`). */
+export interface MixerApp {
+  /** Lowercase exe file name, or "system" for system sounds. */
+  id: string;
+  name: string;
+  /** 0–100, relative to the device volume. */
+  volume: number;
+  muted: boolean;
+}
+
+export interface MixerState {
+  device: AudioState;
+  apps: MixerApp[];
 }
 
 export interface MediaInfo {

@@ -116,6 +116,11 @@ const level = (levels: { icon: string; from: number }[], value: number) => (leve
  * the page brightness or an open/closed eye for keep screen on.
  * Without it the picture never changes.
  */
+/** Speaker SVG for a volume (0–100). */
+export function volumeSvg(volume: number, muted: boolean): string {
+  return muted ? 'volume-mute' : level(VOLUME_SVGS, volume);
+}
+
 export function systemIcon(tile: Tile, s: Pick<DeckState, 'volume' | 'muted' | 'mic_muted' | 'brightness' | 'keepAwake'>): Tile {
   if (!(tile.iconFollowsSystem ?? tile.iconFollowsVolume) || !canFollowSystem(tile)) return tile;
   const svg = tile.iconMode === 'svg';
@@ -128,7 +133,7 @@ export function systemIcon(tile: Tile, s: Pick<DeckState, 'volume' | 'muted' | '
     case 'brightness':
       return svg ? { ...tile, svg: level(BRIGHTNESS_SVGS, s.brightness) } : { ...tile, icon: level(BRIGHTNESS_EMOJIS, s.brightness) };
     default:
-      if (svg) return { ...tile, svg: s.muted ? 'volume-mute' : level(VOLUME_SVGS, s.volume) };
+      if (svg) return { ...tile, svg: volumeSvg(s.volume, s.muted) };
       return { ...tile, icon: s.muted ? '🔇' : level(VOLUME_EMOJIS, s.volume) };
   }
 }

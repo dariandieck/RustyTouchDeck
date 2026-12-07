@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
-use crate::actions::{self, Action, audio, clipboard, media, rgb, sound};
+use crate::actions::{self, Action, audio, clipboard, media, mixer, rgb, sound};
 use crate::app::App;
 use crate::log;
 
@@ -131,7 +131,7 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
 /// text and macro steps stay out of the log.
 fn action_summary(action: &Value) -> String {
     let mut out = action["type"].as_str().unwrap_or("?").to_string();
-    for key in ["id", "combo", "device", "value", "step", "seconds", "file"] {
+    for key in ["id", "app", "combo", "device", "value", "step", "seconds", "file"] {
         match &action[key] {
             Value::String(s) => out.push_str(&format!(" {key}={s}")),
             Value::Number(n) => out.push_str(&format!(" {key}={n}")),
@@ -294,6 +294,20 @@ fn route(req: &mut Request, app: &App) -> Reply {
                 state["sounds"] = json!(sound::playing());
             }
             Reply::json(200, state)
+        }
+
+        // Polled by the mixer page only while it is shown.
+        (Method::Get, "/api/mixer") => match (audio::state(), mixer::apps()) {
+            (Ok(device), Ok(apps)) => Reply::json(200, json!({ "device": device, "apps": apps })),
+            (Err(e), _) | (_, Err(e)) => Reply::error(500, format!("{e:#}")),
+        },
+        (Method::Get, "/api/mixer-icon") => {
+            let app = files::query_param(query, "app").unwrap_or_default();
+            match mixer::icon(&app) {
+                // Exe icons rarely change; a day keeps an updated app from showing an old one for long.
+                Ok(png) => Reply::bytes(png, "image/png").header("Cache-Control", "private, max-age=86400"),
+                Err(e) => Reply::error(404, format!("{e:#}")),
+            }
         }
 
         (Method::Get, "/api/info") => Reply::json(

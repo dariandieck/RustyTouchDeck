@@ -1,4 +1,4 @@
-import type { Action, AppInfo, AudioState, Catalog, Layout, LayoutInfo } from './types';
+import type { Action, AppInfo, AudioState, Catalog, Layout, LayoutInfo, MixerState } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -47,6 +47,9 @@ export const api = {
   state: (live: string[] = []) => request<AudioState>('GET', `/api/state${live.length ? `?${live.join('&')}` : ''}`),
   catalog: () => request<Catalog>('GET', '/api/catalog'),
   info: () => request<AppInfo>('GET', '/api/info'),
+
+  mixer: () => request<MixerState>('GET', '/api/mixer'),
+  mixerIcon: (app: string) => `/api/mixer-icon?app=${encodeURIComponent(app)}`,
 
   clipboard: () => request<string[]>('GET', '/api/clipboard'),
   clearClipboard: () => request<{ ok: true }>('DELETE', '/api/clipboard', {}),
