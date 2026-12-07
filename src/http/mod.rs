@@ -131,7 +131,7 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
 /// text and macro steps stay out of the log.
 fn action_summary(action: &Value) -> String {
     let mut out = action["type"].as_str().unwrap_or("?").to_string();
-    for key in ["id", "app", "combo", "device", "value", "step", "seconds", "file"] {
+    for key in ["id", "app", "effect", "combo", "device", "value", "step", "seconds", "file"] {
         match &action[key] {
             Value::String(s) => out.push_str(&format!(" {key}={s}")),
             Value::Number(n) => out.push_str(&format!(" {key}={n}")),
@@ -282,7 +282,8 @@ fn route(req: &mut Request, app: &App) -> Reply {
             };
             // Only asked for when the shown layout uses them, so idle decks cost nothing extra.
             if has_flag(query, "rgb") {
-                state["rgb"] = json!(rgb::state(&cfg.signalrgb).ok());
+                // Without Pro the API refuses; the effect a button applied last stands in.
+                state["rgb"] = json!(rgb::state(&cfg.signalrgb).ok().or_else(rgb::applied_state));
             }
             if has_flag(query, "media") {
                 state["media"] = json!(media::now_playing().ok().flatten());
@@ -332,7 +333,10 @@ fn route(req: &mut Request, app: &App) -> Reply {
                     json!({ "id": id, "name": def.name.as_deref().unwrap_or(id), "kind": kind })
                 })
                 .collect();
-            Reply::json(200, json!({ "actions": actions, "outputs": audio::outputs().unwrap_or_default() }))
+            Reply::json(
+                200,
+                json!({ "actions": actions, "outputs": audio::outputs().unwrap_or_default(), "effects": cfg.signalrgb.effects }),
+            )
         }
 
         (Method::Get, "/api/clipboard") => {

@@ -10,7 +10,8 @@ export const MIN_BRIGHTNESS = 15;
  */
 
 export type FieldType =
-  | 'text'
+    | 'effect' // SignalRGB effect from `effects` in config.toml
+| 'text'
   | 'textarea'
   | 'number'
   | 'program' // pick from [actions] in config.toml
@@ -51,6 +52,11 @@ export const GROUPS = ['Programs', 'Media', 'Audio', 'Sound', 'RGB', 'Input', 'S
  * Screen actions change this device's own settings (Deck.tsx) and never reach the server,
  * so they don't work as macro steps.
  */
+/** Effect name of a config entry, without its `?param=value` part. */
+export function effectName(entry: unknown): string {
+  return typeof entry === 'string' ? entry.split('?')[0].trim() : '';
+}
+
 export const isScreenAction = (type: string) => type.startsWith('screen.');
 
 export const ACTIONS: ActionDef[] = [
@@ -155,6 +161,15 @@ export const ACTIONS: ActionDef[] = [
   { type: 'rgb.next', group: 'RGB', label: 'Next effect', svg: 'fast-forward' },
   { type: 'rgb.previous', group: 'RGB', label: 'Previous effect', svg: 'rewind' },
   { type: 'rgb.shuffle', group: 'RGB', label: 'Random effect', svg: 'dice' },
+  {
+    type: 'rgb.apply_effect',
+    group: 'RGB',
+    label: 'Set effect',
+    svg: 'sparkles',
+    fields: [{ key: 'effect', label: 'Effect', type: 'effect' }],
+    // Without Pro the current effect is the one a button applied last.
+    active: (s, a) => !!s.rgb?.effect && s.rgb.effect === effectName(a.effect),
+  },
 
   {
     type: 'input.keys',

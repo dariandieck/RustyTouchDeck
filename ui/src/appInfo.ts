@@ -47,6 +47,7 @@ export function liveSources(layout: Layout): LiveSource[] {
   for (const tile of layout.pages.flatMap((p) => p.tiles)) {
     if (tile.kind === 'slider' && tile.slider === 'rgb_brightness') used.add('rgb');
     if (tile.action?.type === 'sound.play') used.add('sounds');
+    if (tile.action?.type === 'rgb.apply_effect') used.add('rgb');
     if (tile.iconMode === 'live') used.add(tile.live === 'rgb_effect' ? 'rgb' : 'cover');
     if (tile.iconMode !== 'text') continue;
     for (const m of tileText(tile).matchAll(TOKEN)) {

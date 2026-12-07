@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { api } from '../api';
-import { actionDef, newAction, type Field } from '../actions';
+import { actionDef, effectName, newAction, type Field } from '../actions';
 import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS, NEW_TILE_SVG } from '../layout';
@@ -106,6 +106,13 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     );
   }
 
+  /** The name follows the effect until edited. */
+  function pickEffect(effect: string) {
+    setDraft((d) =>
+      autoFill({ ...d, action: { ...(d.action as Action), effect } }, { label: effectName(d.action?.effect) || def?.label }, { label: effectName(effect) }),
+    );
+  }
+
   /** A sound sets its file and where it came from; the name follows the file until edited. */
   function pickSound({ file, url }: SoundPick) {
     const stem = (name?: unknown) => (typeof name === 'string' ? name.replace(/\.[^.]+$/, '') : undefined);
@@ -200,7 +207,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
               field={f}
               value={draft.action?.[f.key]}
               catalog={catalog}
-              onChange={(v) => (f.type === 'program' ? pickProgram(v as string) : f.type === 'sound' ? pickSound(v as SoundPick) : setParam(f.key, v))}
+              onChange={(v) => (f.type === 'program' ? pickProgram(v as string) : f.type === 'effect' ? pickEffect(v as string) : f.type === 'sound' ? pickSound(v as SoundPick) : setParam(f.key, v))}
             />
           ))}
         </>
@@ -318,6 +325,23 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
                 )
               );
             })}
+          </select>
+        </label>
+      );
+
+    case 'effect':
+      return (
+        <label className="field">
+          <span>{field.label}</span>
+          <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
+            <option value="" disabled>
+              {catalog?.effects?.length ? 'Select from config.toml ...' : 'No effects in config.toml'}
+            </option>
+            {catalog?.effects?.map((e) => (
+              <option key={e} value={e}>
+                {e}
+              </option>
+            ))}
           </select>
         </label>
       );

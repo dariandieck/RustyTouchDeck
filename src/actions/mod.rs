@@ -100,6 +100,9 @@ pub enum Action {
     RgbPrevious,
     #[serde(rename = "rgb.shuffle")]
     RgbShuffle,
+    /// Effect from `effects` in config.toml, via the `signalrgb://` link (no Pro needed).
+    #[serde(rename = "rgb.apply_effect")]
+    RgbApplyEffect { effect: String },
 
     /// Several actions in a row (macro).
     #[serde(rename = "sequence")]
@@ -145,6 +148,7 @@ pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
         Action::RgbNext => rgb::post(&cfg.signalrgb, "/api/v1/lighting/next"),
         Action::RgbPrevious => rgb::post(&cfg.signalrgb, "/api/v1/lighting/previous"),
         Action::RgbShuffle => rgb::post(&cfg.signalrgb, "/api/v1/lighting/shuffle"),
+        Action::RgbApplyEffect { effect } => rgb::apply_effect(&cfg.signalrgb, effect),
 
         Action::Sequence { steps, delay_ms } => {
             for (i, step) in steps.iter().enumerate() {

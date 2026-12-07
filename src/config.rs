@@ -87,11 +87,15 @@ fn default_clipboard_history() -> usize {
 pub struct SignalRgbConfig {
     #[serde(default = "default_signalrgb_url")]
     pub url: String,
+    /// Effects buttons may apply via the `signalrgb://` link (works without Pro), by name as
+    /// SignalRGB shows it, optionally followed by `?param=value&...`.
+    #[serde(default)]
+    pub effects: Vec<String>,
 }
 
 impl Default for SignalRgbConfig {
     fn default() -> Self {
-        Self { url: default_signalrgb_url() }
+        Self { url: default_signalrgb_url(), effects: Vec::new() }
     }
 }
 
@@ -222,6 +226,13 @@ clipboard_history = 10
 [signalrgb]
 # Local SignalRGB API. Most endpoints require Pro.
 url = "http://127.0.0.1:16038"
+
+# Effects the device can apply, by name as shown in SignalRGB. Works without Pro.
+# Parameters may follow the name: "Rainbow Rise?speed=20&reverse=true"
+effects = [
+  # "Rainbow Rise",
+  # "Neon Shift",
+]
 
 # ---------------------------------------------------------------------------
 # Actions: programs and scripts the device is allowed to trigger.

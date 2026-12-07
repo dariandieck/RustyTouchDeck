@@ -171,4 +171,6 @@ export interface AudioDevice {
 export interface Catalog {
   actions: CatalogAction[];
   outputs: AudioDevice[];
+  /** SignalRGB effects from config.toml. */
+  effects: string[];
 }

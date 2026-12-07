@@ -100,3 +100,51 @@ fn effect_image(cfg: &SignalRgbConfig, id: &str) -> Option<String> {
     *IMAGE.lock().unwrap() = Some((id.to_string(), image.clone()));
     image
 }
+
+/// Effect applied last by a button. Without Pro this is the only source for the current
+/// effect; it is wrong once the effect is changed on the PC (accepted by the user).
+static APPLIED: Mutex<Option<String>> = Mutex::new(None);
+
+/// Applies an effect from `effects` in config.toml via SignalRGB's `signalrgb://` link, which
+/// needs no Pro. `silentlaunch` keeps the SignalRGB window closed.
+pub fn apply_effect(cfg: &SignalRgbConfig, entry: &str) -> Result<()> {
+    if !cfg.effects.iter().any(|e| e == entry) {
+        return Err(anyhow!("Effect '{entry}' is not in config.toml"));
+    }
+    let (name, link) = effect_link(entry);
+    super::process::open(&link)?;
+    *APPLIED.lock().unwrap() = Some(name.to_string());
+    Ok(())
+}
+
+/// Effect name and link of a config entry like `Rainbow Rise?speed=20`.
+fn effect_link(entry: &str) -> (&str, String) {
+    let (name, params) = entry.split_once('?').unwrap_or((entry, ""));
+    let name = name.trim();
+    let mut link = format!("signalrgb://effect/apply/{}?-silentlaunch-", crate::http::files::encode_component(name));
+    if !params.trim().is_empty() {
+        link.push('&');
+        link.push_str(params.trim());
+    }
+    (name, link)
+}
+
+/// State from the last applied effect, when the API isn't usable (no Pro).
+pub fn applied_state() -> Option<RgbState> {
+    let effect = APPLIED.lock().unwrap().clone()?;
+    Some(RgbState { effect: Some(effect), brightness: None, enabled: None, image: None })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links() {
+        assert_eq!(effect_link("Neon Shift"), ("Neon Shift", "signalrgb://effect/apply/Neon%20Shift?-silentlaunch-".to_string()));
+        assert_eq!(
+            effect_link("Rainbow Rise ?speed=20&reverse=true"),
+            ("Rainbow Rise", "signalrgb://effect/apply/Rainbow%20Rise?-silentlaunch-&speed=20&reverse=true".to_string())
+        );
+    }
+}

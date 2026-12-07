@@ -341,6 +341,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         if (res.state) setAudio((prev) => ({ ...prev, ...res.state! }));
         // A new track shows up in the player's session a moment later.
         if (action.type.startsWith('media.') && liveKey.includes('media')) window.setTimeout(() => pollState.current(), MEDIA_REFRESH_MS);
+        // Effect buttons light up by the current effect, which the reply doesn't carry.
+        if (action.type.startsWith('rgb.') && liveKey.includes('rgb')) pollState.current();
         return true;
       } catch (e) {
         if (!silent) notify(e instanceof Error ? e.message : 'Error', 'error');
