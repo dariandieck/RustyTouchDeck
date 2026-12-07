@@ -12,9 +12,9 @@ import { SvgIcon } from './TileIcon';
 import { TokenInput } from './TokenInput';
 
 const MODES: { mode: IconMode; label: string }[] = [
+  { mode: 'svg', label: 'SVG' },
   { mode: 'image', label: 'Image' },
   { mode: 'emoji', label: 'Emoji' },
-  { mode: 'svg', label: 'SVG' },
   { mode: 'text', label: 'Text' },
   { mode: 'live', label: 'Live' },
 ];

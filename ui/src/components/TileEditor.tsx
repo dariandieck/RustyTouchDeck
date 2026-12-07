@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { api } from '../api';
-import { ACTIONS, GROUPS, actionDef, newAction, type Field } from '../actions';
+import { actionDef, newAction, type Field } from '../actions';
 import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
-import { ACTIVE_COLORS, COLORS, ICON_COLORS } from '../layout';
+import { ACTIVE_COLORS, COLORS, ICON_COLORS, NEW_TILE_SVG } from '../layout';
 import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
 import { FileLibrary } from './FileLibrary';
+import { ActionPicker } from './ActionPicker';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
@@ -30,10 +31,10 @@ interface Props {
 const PREVIEW_STATE: DeckState = { volume: 60, muted: false, mic_muted: false, output: null, brightness: 60, keepAwake: true };
 
 /** What a slider tile can control. More bindings: `SliderBinding` in types.ts + `SLIDERS` in TileView. */
-const SLIDER_BINDINGS: { value: SliderBinding; label: string; name: string; icon: string }[] = [
-  { value: 'volume', label: 'System volume', name: 'Volume', icon: '🔈' },
-  { value: 'brightness', label: 'Screen brightness', name: 'Brightness', icon: '🔆' },
-  { value: 'rgb_brightness', label: 'SignalRGB brightness', name: 'RGB brightness', icon: '💡' },
+const SLIDER_BINDINGS: { value: SliderBinding; label: string; name: string; svg: string }[] = [
+  { value: 'volume', label: 'System volume', name: 'Volume', svg: 'volume-low' },
+  { value: 'brightness', label: 'Screen brightness', name: 'Brightness', svg: 'sun' },
+  { value: 'rgb_brightness', label: 'SignalRGB brightness', name: 'RGB brightness', svg: 'lightbulb' },
 ];
 
 const FOLLOW_LABELS: Record<FollowedState, string> = {
@@ -60,14 +61,14 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
   const def = actionDef(draft.action?.type);
   const set = (patch: Partial<Tile>) => setDraft((d) => ({ ...d, ...patch }));
 
-  /** Update label/icon automatically as long as the user hasn't changed them. */
-  function autoFill(d: Tile, prev: { label?: string; icon?: string }, next: { label?: string; icon?: string | null }): Tile {
+  /** Update label and SVG automatically as long as the user hasn't changed them. */
+  function autoFill(d: Tile, prev: { label?: string; svg?: string }, next: { label?: string; svg?: string | null }): Tile {
     const labelAuto = !d.label || d.label === prev.label || d.label === 'New';
-    const iconAuto = !d.icon || d.icon === prev.icon || d.icon === '➕';
+    const svgAuto = !d.svg || d.svg === prev.svg || d.svg === NEW_TILE_SVG;
     return {
       ...d,
       label: labelAuto && next.label ? next.label : d.label,
-      icon: iconAuto && next.icon ? next.icon : d.icon,
+      svg: svgAuto && next.svg ? next.svg : d.svg,
     };
   }
 
@@ -86,7 +87,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
   function changeSlider(slider: SliderBinding) {
     const prev = SLIDER_BINDINGS.find((b) => b.value === (draft.slider ?? 'volume'));
     const next = SLIDER_BINDINGS.find((b) => b.value === slider);
-    setDraft((d) => ({ ...autoFill(d, { label: prev?.name, icon: prev?.icon }, { label: next?.name, icon: next?.icon }), slider }));
+    setDraft((d) => ({ ...autoFill(d, { label: prev?.name, svg: prev?.svg }, { label: next?.name, svg: next?.svg }), slider }));
   }
 
   function setParam(key: string, value: unknown) {
@@ -168,7 +169,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
                 action: undefined,
                 w: 2,
                 label: d.label === 'New' ? 'Volume' : d.label,
-                icon: d.icon === '➕' ? '🔈' : d.icon,
+                ...(d.svg === NEW_TILE_SVG ? { iconMode: 'svg' as const, svg: 'volume-low' } : {}),
               }))
             }
           >
@@ -192,21 +193,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
 
       {draft.kind === 'button' && (
         <>
-          <label className="field">
-            <span>Action</span>
-            <select className="input" value={draft.action?.type ?? ''} onChange={(e) => changeType(e.target.value)}>
-              <option value="">None</option>
-              {GROUPS.map((g) => (
-                <optgroup key={g} label={g}>
-                  {ACTIONS.filter((a) => a.group === g).map((a) => (
-                    <option key={a.type} value={a.type}>
-                      {a.icon} {a.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+          <ActionPicker value={draft.action?.type} onPick={changeType} />
           {def?.fields?.map((f) => (
             <FieldInput
               key={f.key}

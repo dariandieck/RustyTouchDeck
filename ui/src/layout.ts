@@ -45,13 +45,18 @@ export const EMOJIS = [
   '🚀', '🎮', '💬', '🌐', '📁', '📝', '📊', '⚙️', '🖥️', '💻', '🔒', '💾'
 ];
 
+/** Picture of a new button before it has an action. */
+export const NEW_TILE_SVG = 'plus';
+
 export function makeTile(action: Action | undefined, overrides: Partial<Tile> = {}): Tile {
   const def = actionDef(action?.type);
   return {
     id: uid(),
     kind: 'button',
     label: def?.label ?? 'New',
-    icon: def?.icon ?? '➕',
+    icon: '',
+    iconMode: 'svg',
+    svg: def?.svg ?? NEW_TILE_SVG,
     color: COLORS[0],
     w: 1,
     h: 1,
@@ -93,7 +98,6 @@ export function defaultLayout(): Layout {
       kind: 'slider',
       slider: 'volume',
       label: 'Volume',
-      icon: '🔈',
       w: 2,
       fillColor: GREEN,
       iconScale: 1.15,
@@ -117,8 +121,8 @@ export function defaultLayout(): Layout {
 
   const rgb = page('RGB', 6, 3, [
     makeTile(a('rgb.toggle'), { color: '#7c3aed', ...svg('power', WHITE) }),
-    makeTile({ type: 'rgb.brightness', value: 50 }, { label: 'Dimmed', icon: '🌙', color: '#0d9488', ...text('50% Brightness', WHITE) }),
-    makeTile({ type: 'rgb.brightness', value: 100 }, { label: 'Bright', icon: '☀️', color: '#7c3aed', ...text('100% Brightness', WHITE) }),
+    makeTile({ type: 'rgb.brightness', value: 50 }, { label: 'Dimmed',color: '#0d9488', ...text('50% Brightness', WHITE) }),
+    makeTile({ type: 'rgb.brightness', value: 100 }, { label: 'Bright',color: '#7c3aed', ...text('100% Brightness', WHITE) }),
     makeTile(a('rgb.shuffle'), { color: '#2563eb', ...svg('dice', WHITE) }),
     makeTile(a('rgb.previous'), svg('arrow-left')),
     makeTile(a('rgb.next'), svg('arrow-right')),
@@ -145,7 +149,7 @@ export function defaultLayout(): Layout {
           { type: 'input.type', text: 'cmd\n' },
         ],
       },
-      { label: 'Terminal', icon: '🧩', ...svg('terminal') },
+      { label: 'Terminal',...svg('terminal') },
     ),
   ]);
 

@@ -38,7 +38,8 @@ export interface ActionDef {
   type: string;
   group: string;
   label: string;
-  icon: string;
+  /** Built-in SVG (svgIcons.ts): picture of new buttons and shown in the action list. */
+  svg: string;
   fields?: Field[];
   /** Tile lights up while this state is active (e.g. muted). */
   active?: (s: DeckState, action: Action) => boolean;
@@ -57,26 +58,26 @@ export const ACTIONS: ActionDef[] = [
     type: 'program.run',
     group: 'Programs',
     label: 'Start program',
-    icon: '🚀',
+    svg: 'rocket',
     fields: [{ key: 'id', label: 'Run Program / Script', type: 'program' }],
   },
 
-  { type: 'media.play_pause', group: 'Media', label: 'Play / Pause', icon: '⏯️' },
-  { type: 'media.next', group: 'Media', label: 'Next track', icon: '⏭️' },
-  { type: 'media.previous', group: 'Media', label: 'Previous track', icon: '⏮️' },
-  { type: 'media.stop', group: 'Media', label: 'Stop', icon: '⏹️' },
+  { type: 'media.play_pause', group: 'Media', label: 'Play / Pause', svg: 'play-pause' },
+  { type: 'media.next', group: 'Media', label: 'Next track', svg: 'next' },
+  { type: 'media.previous', group: 'Media', label: 'Previous track', svg: 'previous' },
+  { type: 'media.stop', group: 'Media', label: 'Stop', svg: 'stop' },
   {
     type: 'media.seek_forward',
     group: 'Media',
     label: 'Skip forward',
-    icon: '⏩',
+    svg: 'skip-forward',
     fields: [{ key: 'seconds', label: 'Seconds', type: 'number', min: 1, max: 600, default: 10 }],
   },
   {
     type: 'media.seek_back',
     group: 'Media',
     label: 'Skip back',
-    icon: '⏪',
+    svg: 'skip-back',
     fields: [{ key: 'seconds', label: 'Seconds', type: 'number', min: 1, max: 600, default: 10 }],
   },
 
@@ -84,30 +85,30 @@ export const ACTIONS: ActionDef[] = [
     type: 'audio.volume_up',
     group: 'Audio',
     label: 'Volume up',
-    icon: '🔊',
+    svg: 'volume-plus',
     fields: [{ key: 'step', label: 'Step (%)', type: 'number', min: 1, max: 50, default: 5 }],
   },
   {
     type: 'audio.volume_down',
     group: 'Audio',
     label: 'Volume down',
-    icon: '🔉',
+    svg: 'volume-minus',
     fields: [{ key: 'step', label: 'Step (%)', type: 'number', min: 1, max: 50, default: 5 }],
   },
   {
     type: 'audio.volume_set',
     group: 'Audio',
     label: 'Set volume',
-    icon: '🔈',
+    svg: 'volume-mid',
     fields: [{ key: 'value', label: 'Volume (%)', type: 'number', min: 0, max: 100, default: 30 }],
   },
-  { type: 'audio.mute_toggle', group: 'Audio', label: 'Mute on/off', icon: '🔇', active: (s) => s.muted },
-  { type: 'audio.mic_toggle', group: 'Audio', label: 'Microphone on/off', icon: '🎤', active: (s) => s.mic_muted === true },
+  { type: 'audio.mute_toggle', group: 'Audio', label: 'Mute on/off', svg: 'volume-mute', active: (s) => s.muted },
+  { type: 'audio.mic_toggle', group: 'Audio', label: 'Microphone on/off', svg: 'mic', active: (s) => s.mic_muted === true },
   {
     type: 'audio.output_set',
     group: 'Audio',
     label: 'Set output device',
-    icon: '🎧',
+    svg: 'headphones',
     fields: [{ key: 'device', label: 'Device', type: 'output' }],
     active: (s, a) => outputMatches(s.output, a.device),
   },
@@ -115,7 +116,7 @@ export const ACTIONS: ActionDef[] = [
     type: 'audio.output_cycle',
     group: 'Audio',
     label: 'Cycle output device',
-    icon: '🔁',
+    svg: 'repeat',
     fields: [{ key: 'devices', label: 'Between these devices', type: 'outputs', default: [] }],
   },
 
@@ -123,7 +124,7 @@ export const ACTIONS: ActionDef[] = [
     type: 'sound.play',
     group: 'Sound',
     label: 'Play sound',
-    icon: '📢',
+    svg: 'megaphone',
     fields: [
       { key: 'file', label: 'Sound', type: 'sound' },
       {
@@ -147,19 +148,19 @@ export const ACTIONS: ActionDef[] = [
     type: 'rgb.brightness',
     group: 'RGB',
     label: 'Brightness',
-    icon: '💡',
+    svg: 'lightbulb',
     fields: [{ key: 'value', label: 'Brightness (%)', type: 'number', min: 0, max: 100, default: 100 }],
   },
-  { type: 'rgb.toggle', group: 'RGB', label: 'RGB on/off', icon: '🌓' },
-  { type: 'rgb.next', group: 'RGB', label: 'Next effect', icon: '⏩' },
-  { type: 'rgb.previous', group: 'RGB', label: 'Previous effect', icon: '⏪' },
-  { type: 'rgb.shuffle', group: 'RGB', label: 'Random effect', icon: '🎲' },
+  { type: 'rgb.toggle', group: 'RGB', label: 'RGB on/off', svg: 'contrast' },
+  { type: 'rgb.next', group: 'RGB', label: 'Next effect', svg: 'fast-forward' },
+  { type: 'rgb.previous', group: 'RGB', label: 'Previous effect', svg: 'rewind' },
+  { type: 'rgb.shuffle', group: 'RGB', label: 'Random effect', svg: 'dice' },
 
   {
     type: 'input.keys',
     group: 'Input',
     label: 'Key combination',
-    icon: '⌨️',
+    svg: 'keyboard',
     fields: [
       {
         key: 'combo',
@@ -173,14 +174,14 @@ export const ACTIONS: ActionDef[] = [
     type: 'input.type',
     group: 'Input',
     label: 'Type text',
-    icon: '🔤',
+    svg: 'type',
     fields: [{ key: 'text', label: 'Text', type: 'textarea', placeholder: 'Typed character by character...' }],
   },
   {
     type: 'input.paste',
     group: 'Input',
     label: 'Paste text',
-    icon: '📋',
+    svg: 'clipboard',
     fields: [{ key: 'text', label: 'Text', type: 'textarea', placeholder: 'Pasted all at once via clipboard...' }],
   },
 
@@ -188,16 +189,16 @@ export const ACTIONS: ActionDef[] = [
     type: 'screen.brightness',
     group: 'Screen',
     label: 'Screen brightness',
-    icon: '🔆',
+    svg: 'sun',
     fields: [{ key: 'value', label: 'Brightness (%)', type: 'number', min: MIN_BRIGHTNESS, max: 100, default: 50 }],
   },
-  { type: 'screen.keep_awake_toggle', group: 'Screen', label: 'Keep screen on', icon: '☀️', active: (s) => s.keepAwake },
+  { type: 'screen.keep_awake_toggle', group: 'Screen', label: 'Keep screen on', svg: 'eye', active: (s) => s.keepAwake },
 
   {
     type: 'sequence',
     group: 'Advanced',
     label: 'Macro (multiple actions)',
-    icon: '🧩',
+    svg: 'puzzle',
     fields: [
       {
         key: 'steps',

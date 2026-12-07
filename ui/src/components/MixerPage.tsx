@@ -41,7 +41,7 @@ interface Row {
 
 /** Look of a row that was never customized: like a default button, with the app's own icon. */
 function defaultStyle(app: string): Tile {
-  return { id: `mixer-${app}`, kind: 'button', label: '', icon: '🔊', color: COLORS[0], w: 1, h: 1, app };
+  return { id: `mixer-${app}`, kind: 'button', label: '', icon: '', color: COLORS[0], w: 1, h: 1, app };
 }
 
 /**
@@ -134,7 +134,7 @@ export function MixerPage({ page, active, editing, state, onRun, onEditRow }: Pr
     <div className="mixer">
       <button className="mixer-device" onClick={toggleDevices} aria-expanded={!!devices} disabled={editing}>
         <span>{device.output ?? 'Output'}</span>
-        <span className="mixer-caret">{devices ? '▴' : '▾'}</span>
+        <SvgIcon markup={svgMarkup(devices ? 'chevron-up' : 'chevron-down') ?? ''} className="mixer-caret" />
       </button>
       {devices && (
         <div className="mixer-devices">

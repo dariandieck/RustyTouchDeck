@@ -90,6 +90,7 @@ const LIST: [Category, string, string][] = [
   ['Audio', 'equalizer', '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'],
   ['Audio', 'waveform', '<path d="M2 12h1M6 8v8M10 4v16M14 7v10M18 10v4M22 12h-1"/>'],
   ['Audio', 'levels', '<path d="M5 20v-5M9.5 20V9M14 20v-8M18.5 20V4"/>'],
+  ['Audio', 'megaphone', '<path d="M3 10v4a1 1 0 0 0 1 1h3l8 5V4L7 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5h2.5l-1.5-5M18.5 9a4 4 0 0 1 0 6"/>'],
 
   // System
   ['System', 'power', '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
@@ -136,6 +137,7 @@ const LIST: [Category, string, string][] = [
   ['System', 'bell-off', BELL + SLASH],
   ['System', 'command', '<path d="M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/>'],
   ['System', 'enter', '<path d="M20 4v7a4 4 0 0 1-4 4H4M9 10l-5 5 5 5"/>'],
+  ['System', 'puzzle', '<path d="M4 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4a2 2 0 1 0-4 0H4v-4a2 2 0 1 0 0-4z"/>'],
 
   // Files
   ['Files', 'folder', '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],

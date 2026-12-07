@@ -810,6 +810,9 @@ textarea.input {
   white-space: nowrap;
 }
 .mixer-caret {
+  flex: none;
+  width: 20px;
+  height: 20px;
   color: var(--muted);
 }
 .mixer-devices {
@@ -1482,4 +1485,49 @@ textarea.input {
 }
 .row > .file-library {
   flex-basis: 100%;
+}
+
+/* --- Action picker (tile editor) ------------------------------------------------- */
+.action-current,
+.action-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.action-list {
+  display: grid;
+  gap: 6px;
+}
+.action-group {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.action-list button.on {
+  border-color: var(--accent);
+}
+.action-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.action-svg,
+.action-caret {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.action-caret {
+  color: var(--muted);
 }

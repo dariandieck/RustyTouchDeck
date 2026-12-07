@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { portraitColumns } from '../layout';
+import { svgMarkup } from '../svgIcons';
 import type { Page } from '../types';
 import { RangeField } from './RangeField';
 import { Sheet } from './Sheet';
+import { SvgIcon } from './TileIcon';
 
 interface Props {
   page: Page;
@@ -85,11 +87,13 @@ export function PageEditor({ page, canDelete, onSave, onDelete, onShift, onClose
           </b>
         </span>
         <div className="row">
-          <button className="btn" disabled={position <= 1} onClick={() => onShift(-1)}>
-            ◀ Move left
+          <button className="btn icon-text" disabled={position <= 1} onClick={() => onShift(-1)}>
+            <SvgIcon markup={svgMarkup('chevron-left') ?? ''} />
+            Move left
           </button>
-          <button className="btn" disabled={position >= total} onClick={() => onShift(1)}>
-            Move right ▶
+          <button className="btn icon-text" disabled={position >= total} onClick={() => onShift(1)}>
+            Move right
+            <SvgIcon markup={svgMarkup('chevron-right') ?? ''} />
           </button>
         </div>
       </div>
