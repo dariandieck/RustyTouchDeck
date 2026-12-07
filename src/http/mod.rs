@@ -127,6 +127,22 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
     serde_json::from_str(&body).map_err(|e| Reply::error(400, format!("Invalid JSON: {e}")))
 }
 
+/// Requests that change the layouts or make the PC fetch or store files: a signed-in device
+/// alone may not (someone else may hold it).
+fn needs_password(method: &Method, path: &str) -> bool {
+    match method {
+        Method::Put => path.starts_with(layouts::URL_PREFIX),
+        Method::Post => matches!(path, "/api/sounds" | "/api/sound-fetch"),
+        Method::Get => path == "/api/image-fetch",
+        _ => false,
+    }
+}
+
+/// The UI asks for the password and repeats the request.
+fn password_needed() -> Reply {
+    Reply::json(403, json!({ "ok": false, "error": "Password needed", "elevate": true }))
+}
+
 /// Action types `allowed_actions` doesn't cover.
 fn blocked_types(cfg: &crate::config::Config) -> Vec<String> {
     actions::all_types().into_iter().filter(|t| !crate::config::matches(&cfg.security.allowed_actions, t)).collect()
@@ -226,8 +242,13 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
         return Reply::error(415, "Content-Type application/json expected");
     }
 
+    let tok = token.as_deref().unwrap_or_default();
+
     match (&method, path) {
-        (Method::Get, "/api/session") => Reply::json(200, json!({ "authenticated": authenticated })),
+        (Method::Get, "/api/session") => Reply::json(
+            200,
+            json!({ "authenticated": authenticated, "elevated": authenticated && app.sessions.is_elevated(tok, false) }),
+        ),
         (Method::Post, "/api/login") => {
             #[derive(Deserialize)]
             struct Login {
@@ -245,6 +266,8 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             }
             let agent = auth::agent_summary(header(req, "User-Agent").unwrap_or_default(), login.touch);
             let token = app.sessions.create(&client, agent);
+            // The password was just typed, so editing right away needs no second prompt.
+            app.sessions.elevate(&token);
             lookup_host(app, &token, &client);
             log::info(&format!("Login from {client}"));
             let secure = if app.https { "; Secure" } else { "" };
@@ -254,6 +277,32 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             )
         }
         _ if !authenticated => Reply::error(401, "Not signed in"),
+        (m, p) if needs_password(m, p) && !app.sessions.is_elevated(tok, true) => {
+            log::info(&format!("{m} {p} from {client} needs the password"));
+            password_needed()
+        }
+
+        // Password again on a signed-in device: editing and actions outside the layouts.
+        (Method::Post, "/api/elevate") => {
+            #[derive(Deserialize)]
+            struct Elevate {
+                password: String,
+            }
+            let body: Elevate = match read_json(req) {
+                Ok(b) => b,
+                Err(r) => return r,
+            };
+            if let Err(r) = check_password(app, &client, &body.password, &cfg.password) {
+                return r;
+            }
+            app.sessions.elevate(tok);
+            log::info(&format!("Password confirmed from {client}"));
+            Reply::ok()
+        }
+        (Method::Post, "/api/elevate/end") => {
+            app.sessions.end_elevation(tok);
+            Reply::ok()
+        }
 
         (Method::Post, "/api/logout") => {
             if let Some(t) = token {
@@ -311,6 +360,10 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             {
                 log::info(&format!("Action {ty} from {client} blocked, Windows is locked"));
                 return Reply::error(423, "PC is locked");
+            }
+            if !layouts::allows(&app.paths.layouts, &raw, &clipboard::history) && !app.sessions.is_elevated(tok, true) {
+                log::info(&format!("Action {} from {client} needs the password (not in a layout)", action_summary(&raw)));
+                return password_needed();
             }
             log_action(&client, &raw);
             match actions::execute(&action, &cfg) {

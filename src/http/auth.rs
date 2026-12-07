@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 /// The oldest session goes when a new one exceeds this (iOS home-screen apps count separately).
 const MAX_SESSIONS: usize = 10;
 pub const COOKIE_NAME: &str = "rtd_session";
+/// A password entry allows editing and actions outside the layouts for this long after the
+/// last request that needed it.
+pub const ELEVATION: Duration = Duration::from_secs(600);
 /// `last_seen` is written to disk at most this often per device.
 const SAVE_LAST_SEEN: u64 = 600;
 
@@ -54,6 +57,8 @@ pub struct Device {
 pub struct Sessions {
     path: PathBuf,
     inner: Mutex<Stored>,
+    /// Token → end of its password confirmation, in RAM only.
+    elevated: Mutex<HashMap<String, Instant>>,
 }
 
 fn fingerprint(password: &str) -> u64 {
@@ -75,7 +80,7 @@ impl Sessions {
         for token in std::mem::take(&mut stored.tokens) {
             stored.sessions.push(Session { token, host: None, agent: "Unknown device".into(), ip: String::new(), last_seen: 0 });
         }
-        Self { path, inner: Mutex::new(stored) }
+        Self { path, inner: Mutex::new(stored), elevated: Mutex::default() }
     }
 
     /// Discards all sessions if the password changed since they were created.
@@ -85,8 +90,34 @@ impl Sessions {
         if inner.password_fingerprint != fp {
             inner.password_fingerprint = fp;
             inner.sessions.clear();
+            self.elevated.lock().unwrap().clear();
             self.save(&inner);
         }
+    }
+
+    /// The password was just entered on this session.
+    pub fn elevate(&self, token: &str) {
+        self.elevated.lock().unwrap().insert(token.to_string(), Instant::now() + ELEVATION);
+    }
+
+    /// Confirmed recently; `extend` restarts the period (for a request that needed it).
+    pub fn is_elevated(&self, token: &str, extend: bool) -> bool {
+        let mut elevated = self.elevated.lock().unwrap();
+        let now = Instant::now();
+        elevated.retain(|_, until| *until > now);
+        match elevated.get_mut(token) {
+            Some(until) => {
+                if extend {
+                    *until = now + ELEVATION;
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn end_elevation(&self, token: &str) {
+        self.elevated.lock().unwrap().remove(token);
     }
 
     pub fn create(&self, ip: &str, agent: String) -> String {
@@ -150,12 +181,14 @@ impl Sessions {
     pub fn remove(&self, token: &str) {
         let mut inner = self.inner.lock().unwrap();
         inner.sessions.retain(|s| s.token != token);
+        self.elevated.lock().unwrap().remove(token);
         self.save(&inner);
     }
 
     pub fn remove_all(&self) {
         let mut inner = self.inner.lock().unwrap();
         inner.sessions.clear();
+        self.elevated.lock().unwrap().clear();
         self.save(&inner);
     }
 

@@ -16,32 +16,66 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    // The server requires JSON for writing requests (CSRF protection).
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: 'same-origin',
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
+let onElevate: (() => Promise<boolean>) | null = null;
+let elevating: Promise<boolean> | null = null;
+
+/** Asks for the password when the server wants it again (editing, actions outside the
+ * layouts); resolves true once it was confirmed. */
+export function setElevateHandler(fn: () => Promise<boolean>) {
+  onElevate = fn;
+}
+
+/** One prompt for several requests that need the password at the same time. */
+export function askPassword(): Promise<boolean> {
+  if (!onElevate) return Promise.resolve(false);
+  elevating ??= onElevate().finally(() => (elevating = null));
+  return elevating;
+}
+
+interface Options {
+  /** Background work: fail instead of asking for the password. */
+  quiet?: boolean;
+}
+
+/** Runs a request; when the server wants the password, asks once and repeats it. */
+async function send(path: string, init: RequestInit, opts: Options = {}): Promise<Response> {
+  for (let retried = false; ; retried = true) {
+    const res = await fetch(path, { ...init, credentials: 'same-origin' });
+    if (res.ok) return res;
+    const data = await res.json().catch(() => null);
     if (res.status === 401 && path !== '/api/login') onUnauthorized?.();
+    if (res.status === 403 && data?.elevate && !opts.quiet && !retried && (await askPassword())) continue;
     throw new ApiError(data?.error ?? res.statusText, res.status);
   }
-  return data as T;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, opts?: Options): Promise<T> {
+  const res = await send(
+    path,
+    {
+      method,
+      // The server requires JSON for writing requests (CSRF protection).
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    opts,
+  );
+  return (await res.json().catch(() => null)) as T;
 }
 
 export const api = {
-  session: () => request<{ authenticated: boolean }>('GET', '/api/session'),
+  session: () => request<{ authenticated: boolean; elevated: boolean }>('GET', '/api/session'),
   /** `touch`: lets the server tell an iPad (which reports a Mac) from a Mac in the device list. */
   login: (password: string) => request<{ ok: true }>('POST', '/api/login', { password, touch: navigator.maxTouchPoints > 1 }),
   logout: () => request<{ ok: true }>('POST', '/api/logout', {}),
+  /** Password again on a signed-in device. */
+  elevate: (password: string) => request<{ ok: true }>('POST', '/api/elevate', { password }),
+  endElevation: () => request<{ ok: true }>('POST', '/api/elevate/end', {}),
 
   layouts: () => request<LayoutInfo[]>('GET', '/api/layouts'),
   layout: (id: string) => request<Layout>('GET', `/api/layouts/${id}`),
   /** Creates or overwrites. Deleting is only possible on the PC. */
-  saveLayout: (id: string, layout: Layout) => request<{ ok: true }>('PUT', `/api/layouts/${id}`, layout),
+  saveLayout: (id: string, layout: Layout, opts?: Options) => request<{ ok: true }>('PUT', `/api/layouts/${id}`, layout, opts),
 
   action: (action: Action) => request<{ ok: true; state: AudioState | null }>('POST', '/api/action', action),
   /** `live`: extra sources to include, e.g. ['rgb']. */
@@ -60,15 +94,8 @@ export const api = {
   /** `name`: original file name, the stored name is derived from it. */
   uploadImage: (data: string, name?: string) => request<{ ok: true; url: string; name: string }>('POST', '/api/images', { data, name }),
   /** The server downloads web images for us (CORS prevents the browser from reading them). */
-  fetchImage: async (url: string): Promise<Blob> => {
-    const res = await fetch(`/api/image-fetch?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      if (res.status === 401) onUnauthorized?.();
-      throw new ApiError(data?.error ?? res.statusText, res.status);
-    }
-    return res.blob();
-  },
+  fetchImage: async (url: string, opts?: Options): Promise<Blob> =>
+    (await send(`/api/image-fetch?url=${encodeURIComponent(url)}`, {}, opts)).blob(),
 
   /** File names of the soundboard sounds stored on the PC. */
   sounds: () => request<string[]>('GET', '/api/sounds'),

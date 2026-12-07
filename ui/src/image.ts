@@ -79,7 +79,7 @@ export async function storeImage(blob: Blob, name?: string): Promise<string> {
   return (await api.uploadImage(await normalizeImage(blob), name)).url;
 }
 
-/** Downloads a web image through the PC and stores it there. */
-export async function storeImageFromUrl(url: string): Promise<string> {
-  return storeImage(await api.fetchImage(url), nameFromUrl(url));
+/** Downloads a web image through the PC and stores it there. `quiet`: no password prompt. */
+export async function storeImageFromUrl(url: string, opts?: { quiet?: boolean }): Promise<string> {
+  return storeImage(await api.fetchImage(url, opts), nameFromUrl(url));
 }

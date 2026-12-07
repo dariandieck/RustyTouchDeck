@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isScreenAction } from '../actions';
-import { api } from '../api';
+import { api, askPassword } from '../api';
 import { liveSources } from '../appInfo';
 import { haptic } from '../haptic';
 import { LOCAL_IMAGE, imageName, storeImageFromUrl, toDataUrl } from '../image';
@@ -117,7 +117,8 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const saveTimer = useRef<number | undefined>(undefined);
   const layoutIdRef = useRef(DEFAULT_LAYOUT_ID);
   /** Save waiting for the debounce; keeps its layout ID so a switch can't misdirect it. */
-  const pending = useRef<{ id: string; layout: Layout } | null>(null);
+  /** `quiet`: background repair only, which fails silently instead of asking for the password. */
+  const pending = useRef<{ id: string; layout: Layout; quiet?: boolean } | null>(null);
 
   const notify = useCallback((text: string, kind: Toast['kind'] = 'info') => {
     const id = Date.now();
@@ -136,11 +137,17 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   }, []);
 
   // --- Load & save ---------------------------------------------------------------------
-  const flushSave = useCallback(() => {
+  const flushSave = useCallback((): Promise<void> => {
     window.clearTimeout(saveTimer.current);
     const p = pending.current;
     pending.current = null;
-    if (p) api.saveLayout(p.id, p.layout).catch((e) => notify(`Saving failed: ${e.message}`, 'error'));
+    if (!p) return Promise.resolve();
+    return api.saveLayout(p.id, p.layout, { quiet: p.quiet }).then(
+      () => {},
+      (e) => {
+        if (!p.quiet) notify(`Saving failed: ${e.message}`, 'error');
+      },
+    );
   }, [notify]);
 
   const show = useCallback(
@@ -165,7 +172,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           return openLayout(DEFAULT_LAYOUT_ID);
         }
         l = defaultLayout();
-        await api.saveLayout(id, l).catch(() => {});
+        await api.saveLayout(id, l, { quiet: true }).catch(() => {});
       }
       show(id, l, page);
     },
@@ -178,11 +185,11 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   }, [openLayout, notify]);
 
   const update = useCallback(
-    (fn: (l: Layout) => Layout) => {
+    (fn: (l: Layout) => Layout, quiet = false) => {
       setLayout((prev) => {
         if (!prev) return prev;
         const next = fn(prev);
-        pending.current = { id: layoutIdRef.current, layout: next };
+        pending.current = { id: layoutIdRef.current, layout: next, quiet: quiet && (pending.current?.quiet ?? true) };
         window.clearTimeout(saveTimer.current);
         saveTimer.current = window.setTimeout(flushSave, SAVE_DELAY_MS);
         return next;
@@ -200,14 +207,17 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       if (!url || repairing.current.has(url)) return;
       repairing.current.add(url);
       try {
-        const image = await storeImageFromUrl(url);
-        update((l) => ({
-          ...l,
-          pages: l.pages.map((p) => ({
-            ...p,
-            tiles: p.tiles.map((t) => (t.imageUrl === url && t.image === tile.image ? { ...t, image } : t)),
-          })),
-        }));
+        const image = await storeImageFromUrl(url, { quiet: true });
+        update(
+          (l) => ({
+            ...l,
+            pages: l.pages.map((p) => ({
+              ...p,
+              tiles: p.tiles.map((t) => (t.imageUrl === url && t.image === tile.image ? { ...t, image } : t)),
+            })),
+          }),
+          true,
+        );
       } catch {
         // Stays the placeholder; the user can load the image again in the editor.
       }
@@ -236,10 +246,13 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             const { url } = await api.uploadImage(await toDataUrl(await res.blob()), name);
             // The same picture may already be on the PC under another name.
             if (url !== path) {
-              update((cur) => ({
-                ...cur,
-                pages: cur.pages.map((p) => ({ ...p, tiles: p.tiles.map((t) => (t.image === path ? { ...t, image: url } : t)) })),
-              }));
+              update(
+                (cur) => ({
+                  ...cur,
+                  pages: cur.pages.map((p) => ({ ...p, tiles: p.tiles.map((t) => (t.image === path ? { ...t, image: url } : t)) })),
+                }),
+                true,
+              );
             }
             continue;
           }
@@ -378,10 +391,21 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   });
 
   // --- Editing -------------------------------------------------------------------------
-  const startEditing = useCallback(() => {
+  /** Editing needs the password again, unless it was confirmed in the last minutes. */
+  const ensureElevated = useCallback(async () => !!(await api.session().catch(() => null))?.elevated || askPassword(), []);
+
+  const startEditing = useCallback(async () => {
+    if (!(await ensureElevated())) return;
     api.catalog().then(setCatalog).catch(() => {});
     setEditing(true);
-  }, []);
+  }, [ensureElevated]);
+
+  // Leaving edit mode ends the password confirmation, after the last change is saved.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) flushSave().finally(() => api.endElevation().catch(() => {}));
+    wasEditing.current = editing;
+  }, [editing, flushSave]);
 
   function saveTile(sourcePageId: string, tile: Tile, targetPageId: string) {
     update((l) => ({
@@ -535,7 +559,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
                   editing={editing}
                   state={deckState}
                   onRun={run}
-                  onEditRow={(edit) => setRowEdit({ ...edit, pageId: page.id })}
+                  onEditRow={(edit) => void ensureElevated().then((ok) => ok && setRowEdit({ ...edit, pageId: page.id }))}
                 />
               ) : (
                 <GridPage
@@ -545,7 +569,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
                   spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
                   center={!!layout.center}
                   onRun={run}
-                  onEditTile={(tile) => setTileEdit({ pageId: page.id, tile, isNew: false })}
+                  onEditTile={(tile) => void ensureElevated().then((ok) => ok && setTileEdit({ pageId: page.id, tile, isNew: false }))}
                   onAddTile={() => setTileEdit({ pageId: page.id, tile: makeTile(undefined), isNew: true })}
                   onDeleteTile={(tile) => confirm(`Delete “${tile.label || 'button'}”?`) && deleteTile(page.id, tile.id)}
                   onMoveTile={(from, to) => moveTile(page.id, from, to)}

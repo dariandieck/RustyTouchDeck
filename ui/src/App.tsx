@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, setUnauthorizedHandler } from './api';
 import { Deck } from './components/Deck';
 import { Login } from './components/Login';
+import { PasswordPrompt } from './components/PasswordPrompt';
 
 type AuthState = 'loading' | 'login' | 'ok' | 'offline';
 
@@ -30,5 +31,10 @@ export function App() {
       </div>
     );
   if (auth === 'login') return <Login onSuccess={() => setAuth('ok')} />;
-  return <Deck onLogout={() => setAuth('login')} />;
+  return (
+    <>
+      <Deck onLogout={() => setAuth('login')} />
+      <PasswordPrompt />
+    </>
+  );
 }
