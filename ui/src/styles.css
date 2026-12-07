@@ -1516,6 +1516,9 @@ textarea.input {
 .action-list button.on {
   border-color: var(--accent);
 }
+.action-list button.blocked .action-label {
+  opacity: 0.45;
+}
 .action-label {
   display: flex;
   align-items: center;
@@ -1530,4 +1533,7 @@ textarea.input {
 }
 .action-caret {
   color: var(--muted);
+}
+.action-lock {
+  margin-left: auto;
 }

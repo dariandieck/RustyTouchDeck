@@ -175,3 +175,48 @@ fn restore_sound(file: &str, url: Option<&str>) -> Result<()> {
     }
     Ok(())
 }
+
+/// All action types except macros, read from serde's list of variants (an unknown type makes
+/// it name them all), so no list has to be kept by hand.
+pub fn all_types() -> Vec<String> {
+    let err = serde_json::from_value::<Action>(serde_json::json!({ "type": "" })).err().map(|e| e.to_string()).unwrap_or_default();
+    let list = err.split_once("expected one of").map(|(_, l)| l).unwrap_or_default();
+    list.split('`').skip(1).step_by(2).filter(|t| *t != "sequence").map(String::from).collect()
+}
+
+/// The first type of the action, or of a macro's steps, that `allowed` doesn't cover.
+pub fn blocked_type(action: &serde_json::Value, allowed: &[String]) -> Option<String> {
+    let ty = action["type"].as_str().unwrap_or_default();
+    if ty == "sequence" {
+        return action["steps"].as_array()?.iter().find_map(|s| blocked_type(s, allowed));
+    }
+    (!crate::config::matches(allowed, ty)).then(|| ty.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn types() {
+        let all = all_types();
+        assert!(all.len() > 20, "{all:?}");
+        for t in ["program.run", "url.open", "media.next", "audio.app_volume", "rgb.apply_effect"] {
+            assert!(all.iter().any(|a| a == t), "{t} missing in {all:?}");
+        }
+        assert!(!all.iter().any(|a| a == "sequence"));
+    }
+
+    #[test]
+    fn blocking() {
+        let allowed = ["media.*", "audio.volume_*", "rgb.next"].map(String::from);
+        assert_eq!(blocked_type(&json!({ "type": "media.next" }), &allowed), None);
+        assert_eq!(blocked_type(&json!({ "type": "audio.volume_set", "value": 3 }), &allowed), None);
+        assert_eq!(blocked_type(&json!({ "type": "audio.mute_toggle" }), &allowed), Some("audio.mute_toggle".into()));
+        assert_eq!(blocked_type(&json!({ "type": "rgb.next_x" }), &allowed), Some("rgb.next_x".into()));
+        let mac = json!({ "type": "sequence", "steps": [{ "type": "media.next" }, { "type": "input.keys", "combo": "win+r" }] });
+        assert_eq!(blocked_type(&mac, &allowed), Some("input.keys".into()));
+        assert_eq!(blocked_type(&json!({ "type": "url.open" }), &["*".to_string()]), None);
+    }
+}

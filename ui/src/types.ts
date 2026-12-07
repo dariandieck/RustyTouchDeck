@@ -170,4 +170,6 @@ export interface Catalog {
   outputs: AudioDevice[];
   /** SignalRGB effects from config.toml. */
   effects: string[];
+  /** Action types `allowed_actions` in config.toml doesn't allow. */
+  blocked?: string[];
 }

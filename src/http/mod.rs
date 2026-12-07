@@ -127,6 +127,11 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
     serde_json::from_str(&body).map_err(|e| Reply::error(400, format!("Invalid JSON: {e}")))
 }
 
+/// Action types `allowed_actions` doesn't cover.
+fn blocked_types(cfg: &crate::config::Config) -> Vec<String> {
+    actions::all_types().into_iter().filter(|t| !crate::config::matches(&cfg.security.allowed_actions, t)).collect()
+}
+
 /// Fills in the device's network name in the background.
 pub fn lookup_host(app: &Arc<App>, token: &str, ip: &str) {
     let (app, token, ip) = (app.clone(), token.to_string(), ip.to_string());
@@ -297,6 +302,10 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 Ok(a) => a,
                 Err(e) => return Reply::error(400, format!("Invalid JSON: {e}")),
             };
+            if let Some(ty) = actions::blocked_type(&raw, &cfg.security.allowed_actions) {
+                log::info(&format!("Action {ty} from {client} blocked by allowed_actions"));
+                return Reply::error(403, format!("{ty} is blocked in config.toml"));
+            }
             log_action(&client, &raw);
             match actions::execute(&action, &cfg) {
                 Ok(()) => {
@@ -372,7 +381,12 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 .collect();
             Reply::json(
                 200,
-                json!({ "actions": actions, "outputs": audio::outputs().unwrap_or_default(), "effects": cfg.signalrgb.effects }),
+                json!({
+                    "actions": actions,
+                    "outputs": audio::outputs().unwrap_or_default(),
+                    "effects": cfg.signalrgb.effects,
+                    "blocked": blocked_types(&cfg),
+                }),
             )
         }
 

@@ -78,6 +78,8 @@ pub struct Config {
     pub clipboard_history: usize,
     #[serde(default)]
     pub signalrgb: SignalRgbConfig,
+    #[serde(default)]
+    pub security: SecurityConfig,
     /// Predefined programs/scripts. Key = ID referenced by the tablet.
     #[serde(default)]
     pub actions: BTreeMap<String, ActionDef>,
@@ -96,6 +98,29 @@ pub struct SignalRgbConfig {
     /// optionally followed by `?param=value&...`. Next, previous and random pick from here.
     #[serde(default)]
     pub effects: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct SecurityConfig {
+    /// Action types devices may run: exact (`media.next`), a prefix with `*` (`media.*`,
+    /// `audio.volume_*`) or `*` for all. Macros need every step allowed.
+    pub allowed_actions: Vec<String>,
+}
+
+impl Default for SecurityConfig {
+    /// The least dangerous groups: they can't start programs, type or open anything.
+    fn default() -> Self {
+        Self { allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec() }
+    }
+}
+
+/// `ty` matches one of the patterns (see SecurityConfig).
+pub fn matches(patterns: &[String], ty: &str) -> bool {
+    patterns.iter().any(|p| match p.strip_suffix('*') {
+        Some(prefix) => ty.starts_with(prefix),
+        None => p == ty,
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -226,6 +251,13 @@ effects = [
   # "Rainbow Rise",
   # "Neon Shift",
 ]
+
+[security]
+# Action types devices may run. "media.*" allows a group, "*" everything; macros need
+# every step allowed. All types with their state: tray menu > Action types.
+# Riskier groups: program.run, url.open, sound.play, input.* (keys and text can do anything
+# a user at the keyboard can).
+allowed_actions = ["media.*", "audio.*", "rgb.*"]
 
 # ---------------------------------------------------------------------------
 # Actions: programs and scripts the device is allowed to trigger.

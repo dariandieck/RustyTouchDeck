@@ -199,7 +199,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
 
       {draft.kind === 'button' && (
         <>
-          <ActionPicker value={draft.action?.type} onPick={changeType} />
+          <ActionPicker value={draft.action?.type} blocked={catalog?.blocked} onPick={changeType} />
           {def?.fields?.map((f) => (
             <FieldInput
               key={f.key}
