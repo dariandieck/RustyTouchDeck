@@ -12,6 +12,9 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+/// `--restarted-from <pid>`: started by the tray's Restart, which quits right after.
+pub const RESTART_ARG: &str = "--restarted-from";
+
 fn main() {
     if let Err(e) = run() {
         log::error(&format!("{e:#}"));
@@ -21,6 +24,14 @@ fn main() {
 }
 
 fn run() -> Result<()> {
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() == Some(RESTART_ARG) {
+        // The old instance still holds the single-instance mutex and the port.
+        if let Some(pid) = args.next().and_then(|p| p.parse().ok()) {
+            platform::wait_for_exit(pid, 10_000);
+        }
+    }
+
     let paths = config::Paths::resolve()?;
     let Some(_instance) = platform::single_instance(&paths.data_dir) else {
         // Already running: do nothing (e.g. autostart + manual start).

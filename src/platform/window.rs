@@ -165,21 +165,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
-/// `restart.ps1` of the source checkout, when this .exe is its build (`<repo>/target/release`).
-fn restart_script() -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let script = exe.parent()?.parent()?.parent()?.join("restart.ps1");
-    script.exists().then_some(script)
-}
-
-/// Rebuilds and restarts in a visible PowerShell window; the script stops this process itself.
-fn restart(script: &std::path::Path) -> Result<()> {
-    std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
-        .arg(script)
-        .arg("-FromTray")
-        .current_dir(script.parent().unwrap_or(script))
+/// Starts this .exe again and quits; the new process waits until this one has exited (see main).
+unsafe fn restart(hwnd: HWND) -> Result<()> {
+    std::process::Command::new(std::env::current_exe()?)
+        .arg(crate::RESTART_ARG)
+        .arg(std::process::id().to_string())
         .spawn()?;
+    unsafe { DestroyWindow(hwnd)? };
     Ok(())
 }
 
@@ -207,10 +199,7 @@ unsafe fn show_menu(hwnd: HWND) {
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let checked = if super::autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
         item(ID_AUTOSTART, "Start with Windows", checked);
-        let script = restart_script();
-        if script.is_some() {
-            item(ID_RESTART, "Rebuild and restart", MF_ENABLED);
-        }
+        item(ID_RESTART, "Restart", MF_ENABLED);
         item(ID_QUIT, "Quit", MF_ENABLED);
 
         let mut pt = POINT::default();
@@ -231,10 +220,7 @@ unsafe fn show_menu(hwnd: HWND) {
             ID_LAYOUTS => process::open(&paths.layouts.to_string_lossy()),
             ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
             ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
-            ID_RESTART => match &script {
-                Some(s) => restart(s),
-                None => Ok(()),
-            },
+            ID_RESTART => restart(hwnd),
             ID_QUIT => {
                 let _ = DestroyWindow(hwnd);
                 Ok(())

@@ -7,9 +7,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::net::UdpSocket;
 use std::path::Path;
 
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::Threading::{CreateMutexW, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MessageBoxW};
 use windows::core::HSTRING;
 
@@ -32,6 +32,16 @@ pub fn single_instance(data_dir: &Path) -> Option<HANDLE> {
             return None;
         }
         Some(handle)
+    }
+}
+
+/// Waits until the process has exited, at most `timeout_ms`.
+pub fn wait_for_exit(pid: u32, timeout_ms: u32) {
+    unsafe {
+        if let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            WaitForSingleObject(process, timeout_ms);
+            let _ = CloseHandle(process);
+        }
     }
 }
 
