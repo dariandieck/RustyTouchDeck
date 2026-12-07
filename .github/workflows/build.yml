@@ -35,7 +35,7 @@ jobs:
       - name: WiX
         run: |
           dotnet tool install --global wix --version $env:WIX_VERSION
-          wix extension add -g WixToolset.Firewall.wixext/$env:WIX_VERSION WixToolset.Util.wixext/$env:WIX_VERSION
+          wix extension add -g WixToolset.Firewall.wixext/$env:WIX_VERSION WixToolset.Util.wixext/$env:WIX_VERSION WixToolset.UI.wixext/$env:WIX_VERSION
 
       - name: UI dependencies
         working-directory: ui
