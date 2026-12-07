@@ -83,7 +83,7 @@ pub fn start(app: Arc<App>) -> Result<()> {
     Ok(())
 }
 
-fn handle(mut req: Request, app: &App) {
+fn handle(mut req: Request, app: &Arc<App>) {
     let reply = std::panic::catch_unwind(AssertUnwindSafe(|| route(&mut req, app)))
         .unwrap_or_else(|_| Reply::error(500, "Internal error"));
 
@@ -125,6 +125,16 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
         .read_to_string(&mut body)
         .map_err(|_| Reply::error(400, "Cannot read body"))?;
     serde_json::from_str(&body).map_err(|e| Reply::error(400, format!("Invalid JSON: {e}")))
+}
+
+/// Fills in the device's network name in the background.
+pub fn lookup_host(app: &Arc<App>, token: &str, ip: &str) {
+    let (app, token, ip) = (app.clone(), token.to_string(), ip.to_string());
+    std::thread::spawn(move || {
+        if let Some(host) = crate::platform::host_name(&ip) {
+            app.sessions.set_host(&token, host);
+        }
+    });
 }
 
 /// Password check with throttling per IP: from the 4th failure on, the IP has to wait and
@@ -182,7 +192,7 @@ fn log_action(client: &str, action: &Value) {
     log::info(&format!("Action {} from {client}", action_summary(action)));
 }
 
-fn route(req: &mut Request, app: &App) -> Reply {
+fn route(req: &mut Request, app: &Arc<App>) -> Reply {
     let method = req.method().clone();
     let client = req.remote_addr().map(|a| a.ip().to_string()).unwrap_or_else(|| "?".into());
     let url = req.url().to_string();
@@ -204,7 +214,7 @@ fn route(req: &mut Request, app: &App) -> Reply {
     app.sessions.sync_password(&cfg.password);
 
     let token = header(req, "Cookie").and_then(auth::token_from_cookie).map(str::to_string);
-    let authenticated = token.as_deref().is_some_and(|t| app.sessions.is_valid(t));
+    let authenticated = token.as_deref().is_some_and(|t| app.sessions.touch(t, &client));
 
     // CSRF protection: browsers don't send application/json from foreign sites without a preflight.
     if method != Method::Get && !header(req, "Content-Type").is_some_and(|c| c.starts_with("application/json")) {
@@ -217,6 +227,9 @@ fn route(req: &mut Request, app: &App) -> Reply {
             #[derive(Deserialize)]
             struct Login {
                 password: String,
+                /// Touch screen: an iPad reports itself as a Mac.
+                #[serde(default)]
+                touch: bool,
             }
             let login: Login = match read_json(req) {
                 Ok(l) => l,
@@ -225,7 +238,9 @@ fn route(req: &mut Request, app: &App) -> Reply {
             if let Err(r) = check_password(app, &client, &login.password, &cfg.password) {
                 return r;
             }
-            let token = app.sessions.create();
+            let agent = auth::agent_summary(header(req, "User-Agent").unwrap_or_default(), login.touch);
+            let token = app.sessions.create(&client, agent);
+            lookup_host(app, &token, &client);
             log::info(&format!("Login from {client}"));
             let secure = if app.https { "; Secure" } else { "" };
             Reply::ok().header(

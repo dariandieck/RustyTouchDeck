@@ -34,7 +34,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   session: () => request<{ authenticated: boolean }>('GET', '/api/session'),
-  login: (password: string) => request<{ ok: true }>('POST', '/api/login', { password }),
+  /** `touch`: lets the server tell an iPad (which reports a Mac) from a Mac in the device list. */
+  login: (password: string) => request<{ ok: true }>('POST', '/api/login', { password, touch: navigator.maxTouchPoints > 1 }),
   logout: () => request<{ ok: true }>('POST', '/api/logout', {}),
 
   layouts: () => request<LayoutInfo[]>('GET', '/api/layouts'),

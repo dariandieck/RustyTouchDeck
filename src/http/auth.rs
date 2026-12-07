@@ -1,23 +1,54 @@
 //! Password login with a session cookie. Sessions are stored in `sessions.json`
 //! so the tablet stays signed in after a server restart.
 //! If the password in `config.toml` changes, all sessions become invalid.
+//! Each session remembers its device, so the tray can list and sign out devices.
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-const MAX_SESSIONS: usize = 5;
+/// The oldest session goes when a new one exceeds this (iOS home-screen apps count separately).
+const MAX_SESSIONS: usize = 10;
 pub const COOKIE_NAME: &str = "rtd_session";
+/// `last_seen` is written to disk at most this often per device.
+const SAVE_LAST_SEEN: u64 = 600;
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Session {
+    token: String,
+    /// Name the network knows the device by (reverse DNS, e.g. the router's name for it).
+    #[serde(default)]
+    host: Option<String>,
+    /// Device and browser from the User-Agent, e.g. "iPad, Safari".
+    #[serde(default)]
+    agent: String,
+    #[serde(default)]
+    ip: String,
+    /// Unix seconds.
+    #[serde(default)]
+    last_seen: u64,
+}
 
 #[derive(Default, Serialize, Deserialize)]
 struct Stored {
     /// Fingerprint of the password the tokens belong to.
     password_fingerprint: u64,
+    #[serde(default)]
+    sessions: Vec<Session>,
+    /// Bare tokens of older versions, read once.
+    #[serde(default, skip_serializing)]
     tokens: Vec<String>,
+}
+
+/// A signed-in device as the tray shows it.
+pub struct Device {
+    pub token: String,
+    pub name: String,
+    pub last_seen: u64,
 }
 
 pub struct Sessions {
@@ -31,12 +62,19 @@ fn fingerprint(password: &str) -> u64 {
     h.finish()
 }
 
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
 impl Sessions {
     pub fn load(path: PathBuf) -> Self {
-        let stored = std::fs::read_to_string(&path)
+        let mut stored: Stored = std::fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        for token in std::mem::take(&mut stored.tokens) {
+            stored.sessions.push(Session { token, host: None, agent: "Unknown device".into(), ip: String::new(), last_seen: 0 });
+        }
         Self { path, inner: Mutex::new(stored) }
     }
 
@@ -46,30 +84,78 @@ impl Sessions {
         let mut inner = self.inner.lock().unwrap();
         if inner.password_fingerprint != fp {
             inner.password_fingerprint = fp;
-            inner.tokens.clear();
+            inner.sessions.clear();
             self.save(&inner);
         }
     }
 
-    pub fn create(&self) -> String {
+    pub fn create(&self, ip: &str, agent: String) -> String {
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).expect("Random source unavailable");
         let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         let mut inner = self.inner.lock().unwrap();
-        inner.tokens.push(token.clone());
-        let excess = inner.tokens.len().saturating_sub(MAX_SESSIONS);
-        inner.tokens.drain(..excess);
+        inner.sessions.push(Session { token: token.clone(), host: None, agent, ip: ip.to_string(), last_seen: now() });
+        let excess = inner.sessions.len().saturating_sub(MAX_SESSIONS);
+        inner.sessions.drain(..excess);
         self.save(&inner);
         token
     }
 
-    pub fn is_valid(&self, token: &str) -> bool {
-        self.inner.lock().unwrap().tokens.iter().any(|t| constant_time_eq(t.as_bytes(), token.as_bytes()))
+    /// Valid session: notes when and from where it was last used.
+    pub fn touch(&self, token: &str, ip: &str) -> bool {
+        let mut inner = self.inner.lock().unwrap();
+        let Some(s) = inner.sessions.iter_mut().find(|s| constant_time_eq(s.token.as_bytes(), token.as_bytes())) else {
+            return false;
+        };
+        let now = now();
+        let save = now.saturating_sub(s.last_seen) >= SAVE_LAST_SEEN || s.ip != ip;
+        s.last_seen = now;
+        if s.ip != ip {
+            s.ip = ip.to_string();
+            s.host = None;
+        }
+        if save {
+            self.save(&inner);
+        }
+        true
+    }
+
+    /// Host name found later (the lookup can take a moment, so it runs after the login).
+    pub fn set_host(&self, token: &str, host: String) {
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(s) = inner.sessions.iter_mut().find(|s| s.token == token) {
+            s.host = Some(host);
+            self.save(&inner);
+        }
+    }
+
+    /// Devices without a host name yet, with their IP, for a new lookup.
+    pub fn unnamed(&self) -> Vec<(String, String)> {
+        let inner = self.inner.lock().unwrap();
+        inner.sessions.iter().filter(|s| s.host.is_none() && !s.ip.is_empty()).map(|s| (s.token.clone(), s.ip.clone())).collect()
+    }
+
+    /// Most recently used first.
+    pub fn devices(&self) -> Vec<Device> {
+        let inner = self.inner.lock().unwrap();
+        let mut list: Vec<Device> = inner
+            .sessions
+            .iter()
+            .map(|s| Device { token: s.token.clone(), name: device_name(s), last_seen: s.last_seen })
+            .collect();
+        list.sort_by(|a, b| b.last_seen.cmp(&a.last_seen));
+        list
     }
 
     pub fn remove(&self, token: &str) {
         let mut inner = self.inner.lock().unwrap();
-        inner.tokens.retain(|t| t != token);
+        inner.sessions.retain(|s| s.token != token);
+        self.save(&inner);
+    }
+
+    pub fn remove_all(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.sessions.clear();
         self.save(&inner);
     }
 
@@ -78,6 +164,49 @@ impl Sessions {
             let _ = std::fs::write(&self.path, json);
         }
     }
+}
+
+/// "Darians-iPad (iPad, Safari)", or with the IP when the network knows no name.
+fn device_name(s: &Session) -> String {
+    match (&s.host, s.ip.is_empty()) {
+        (Some(host), _) => format!("{host} ({})", s.agent),
+        (None, false) => format!("{} ({})", s.agent, s.ip),
+        (None, true) => s.agent.clone(),
+    }
+}
+
+/// Short device and browser from a User-Agent. iPads report a Mac, so `touch` (sent by the
+/// UI) tells them apart.
+pub fn agent_summary(ua: &str, touch: bool) -> String {
+    let device = if ua.contains("iPad") || (ua.contains("Macintosh") && touch) {
+        "iPad"
+    } else if ua.contains("iPhone") {
+        "iPhone"
+    } else if ua.contains("Android") {
+        if ua.contains("Mobile") { "Android phone" } else { "Android tablet" }
+    } else if ua.contains("Windows") {
+        "Windows PC"
+    } else if ua.contains("Macintosh") {
+        "Mac"
+    } else if ua.contains("Linux") {
+        "Linux PC"
+    } else {
+        "Device"
+    };
+    let browser = if ua.contains("Edg/") {
+        "Edge"
+    } else if ua.contains("SamsungBrowser") {
+        "Samsung Internet"
+    } else if ua.contains("Firefox/") || ua.contains("FxiOS") {
+        "Firefox"
+    } else if ua.contains("Chrome/") || ua.contains("CriOS") {
+        "Chrome"
+    } else if ua.contains("Safari/") || ua.contains("AppleWebKit") {
+        "Safari"
+    } else {
+        return device.to_string();
+    };
+    format!("{device}, {browser}")
 }
 
 /// Comparison without early exit, so timing reveals nothing about the password.

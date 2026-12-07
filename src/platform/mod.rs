@@ -45,6 +45,12 @@ pub fn wait_for_exit(pid: u32, timeout_ms: u32) {
     }
 }
 
+/// Yes/No question; true for Yes.
+pub fn confirm(text: &str) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONQUESTION, MB_YESNO};
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(crate::config::APP_NAME), MB_YESNO | MB_ICONQUESTION) == IDYES }
+}
+
 pub fn message_box(title: &str, text: &str) {
     unsafe {
         MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_OK | MB_ICONINFORMATION);
@@ -64,4 +70,33 @@ pub fn tablet_url(bind: &str, https: bool) -> String {
     let host = lan_ip().unwrap_or_else(|| "localhost".into());
     let scheme = if https { "https" } else { "http" };
     format!("{scheme}://{host}:{port}")
+}
+
+/// Name the network knows a LAN device by (reverse DNS; the router usually answers with the
+/// device's own name), first label only. Can take a few seconds, so call it off the request.
+pub fn host_name(ip: &str) -> Option<String> {
+    use windows::Win32::Networking::WinSock::{AF_INET, GetNameInfoW, IN_ADDR, IN_ADDR_0, NI_MAXHOST, NI_NAMEREQD, SOCKADDR, SOCKADDR_IN, socklen_t};
+    let v4: std::net::Ipv4Addr = ip.parse().ok()?;
+    let addr = SOCKADDR_IN {
+        sin_family: AF_INET,
+        sin_addr: IN_ADDR { S_un: IN_ADDR_0 { S_addr: u32::from_ne_bytes(v4.octets()) } },
+        ..Default::default()
+    };
+    let mut host = [0u16; NI_MAXHOST as usize];
+    let status = unsafe {
+        GetNameInfoW(
+            (&addr as *const SOCKADDR_IN).cast::<SOCKADDR>(),
+            socklen_t(std::mem::size_of::<SOCKADDR_IN>() as i32),
+            Some(&mut host),
+            None,
+            NI_NAMEREQD as i32,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    let len = host.iter().position(|&c| c == 0).unwrap_or(host.len());
+    let name = String::from_utf16_lossy(&host[..len]);
+    let label = name.split('.').next().unwrap_or_default().trim();
+    (!label.is_empty() && label != ip).then(|| label.to_string())
 }

@@ -30,6 +30,9 @@ const ID_AUTOSTART: usize = 5;
 const ID_QUIT: usize = 6;
 const ID_LAYOUTS: usize = 7;
 const ID_RESTART: usize = 8;
+const ID_SIGN_OUT_ALL: usize = 9;
+/// Entries of the Devices submenu: ID_DEVICE + index.
+const ID_DEVICE: usize = 100;
 
 static HWND_RAW: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
@@ -175,6 +178,19 @@ unsafe fn restart(hwnd: HWND) -> Result<()> {
     Ok(())
 }
 
+/// "5 min ago" for the device list.
+fn ago(unix: u64) -> String {
+    if unix == 0 {
+        return String::new();
+    }
+    match crate::http::auth::now().saturating_sub(unix) {
+        s if s < 60 => "now".into(),
+        s if s < 3600 => format!("{} min ago", s / 60),
+        s if s < 86400 => format!("{} h ago", s / 3600),
+        s => format!("{} days ago", s / 86400),
+    }
+}
+
 fn open_browser() {
     let local = APP.get().map(|app| {
         let port = app.config.get().bind.rsplit(':').next().unwrap_or(crate::config::DEFAULT_PORT).to_string();
@@ -196,6 +212,23 @@ unsafe fn show_menu(hwnd: HWND) {
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         item(ID_CONFIG, "Edit configuration", MF_ENABLED);
         item(ID_FOLDER, "Open data folder", MF_ENABLED);
+        let devices = app.sessions.devices();
+        // Names found now show up the next time the menu opens.
+        for (token, ip) in app.sessions.unnamed() {
+            crate::http::lookup_host(app, &token, &ip);
+        }
+        if let Ok(sub) = CreatePopupMenu() {
+            for (i, d) in devices.iter().enumerate() {
+                let _ = AppendMenuW(sub, MF_STRING, ID_DEVICE + i, &HSTRING::from(format!("{}\t{}", d.name, ago(d.last_seen))));
+            }
+            if devices.is_empty() {
+                let _ = AppendMenuW(sub, MF_STRING | MF_GRAYED, 0, w!("No devices"));
+            }
+            let _ = AppendMenuW(sub, MF_SEPARATOR, 0, PCWSTR::null());
+            let all = if devices.is_empty() { MF_GRAYED } else { MF_ENABLED };
+            let _ = AppendMenuW(sub, MF_STRING | all, ID_SIGN_OUT_ALL, w!("Sign out all devices"));
+            let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("Devices"));
+        }
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let checked = if super::autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
         item(ID_AUTOSTART, "Start with Windows", checked);
@@ -221,6 +254,21 @@ unsafe fn show_menu(hwnd: HWND) {
             ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
             ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
             ID_RESTART => restart(hwnd),
+            ID_SIGN_OUT_ALL => {
+                if super::confirm("Sign out all devices?") {
+                    app.sessions.remove_all();
+                    log::info("All devices signed out in the tray");
+                }
+                Ok(())
+            }
+            id if (ID_DEVICE..ID_DEVICE + devices.len()).contains(&id) => {
+                let d = &devices[id - ID_DEVICE];
+                if super::confirm(&format!("Sign out {}?", d.name)) {
+                    app.sessions.remove(&d.token);
+                    log::info(&format!("Device {} signed out in the tray", d.name));
+                }
+                Ok(())
+            }
             ID_QUIT => {
                 let _ = DestroyWindow(hwnd);
                 Ok(())
