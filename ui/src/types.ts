@@ -15,8 +15,8 @@ export interface AppInfo {
 export type TileKind = 'button' | 'slider';
 export type SliderBinding = 'volume' | 'brightness' | 'rgb_brightness';
 export type Span = 1 | 2 | 3 | 4;
-/** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). */
-export type IconMode = 'image' | 'emoji' | 'svg' | 'text' | 'live';
+/** What a button shows as its picture. Missing = 'image' (falls back to a placeholder). 'app': the app's own icon (mixer rows, where it is the default). */
+export type IconMode = 'image' | 'emoji' | 'svg' | 'text' | 'live' | 'app';
 
 /** Pictures that follow the PC: cover of the playing track, picture of the SignalRGB effect. */
 export type LiveImage = 'media_cover' | 'rgb_effect';
@@ -61,6 +61,10 @@ export interface Tile {
   h: Span;
   action?: Action;
   slider?: SliderBinding;
+  /** Mixer pages: the app whose row this tile styles ("master", "system" or the exe name). */
+  app?: string;
+  /** Mixer row not shown outside edit mode. */
+  hidden?: boolean;
 }
 
 export type PageKind = 'grid' | 'clipboard' | 'mixer';

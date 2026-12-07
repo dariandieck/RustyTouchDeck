@@ -767,9 +767,13 @@ textarea.input {
 /* --- Mixer ----------------------------------------------------------------------- */
 .mixer {
   --row: 64px;
-  max-width: 900px;
-  height: 100%;
-  margin: 0 auto;
+  /* Picture tiles are sized like a button of the row height. */
+  --cell: var(--row);
+  /* Room for the grab ring and the edit badges, which the scroll box would clip; the
+     negative margins keep the rows where they were. Wide screens: centered at 900px. */
+  height: calc(100% + 10px);
+  margin: -10px max(-4px, calc((100% - 908px) / 2)) 0;
+  padding: 10px 4px 4px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -838,44 +842,53 @@ textarea.input {
   flex: 0 0 var(--row);
   height: var(--row);
 }
-.mixer-icon,
+.mixer-row:not(.mixer-editing) .mixer-track {
+  cursor: pointer;
+}
+.mixer-editing {
+  cursor: pointer;
+}
+.mixer-hidden {
+  opacity: 0.4;
+}
+.mixer .corner-btn {
+  --badge: 22px;
+}
+.mixer-icon-wrap {
+  position: relative;
+  flex: 0 0 var(--row);
+}
+.mixer .tile,
+.mixer-preview .tile {
+  --tile-radius: calc(var(--row) * 0.28);
+}
+.mixer-preview {
+  --row: 64px;
+  --cell: var(--row);
+}
+.mixer-preview .mixer-row {
+  flex: 1;
+}
+.mixer-icon.tile {
+  width: var(--row);
+  height: var(--row);
+}
 .mixer-track {
   position: relative;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 18px;
+  border-radius: calc(var(--row) * 0.28);
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 45%),
-    linear-gradient(180deg, color-mix(in srgb, #1f2937 92%, white), color-mix(in srgb, #1f2937 78%, black));
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 92%, white), color-mix(in srgb, var(--c) 78%, black));
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
-.mixer-icon {
-  flex: 0 0 var(--row);
-  display: grid;
-  place-items: center;
-  padding: 12px;
-  color: white;
-  cursor: pointer;
-  transition: transform 0.09s ease-out;
-}
-.mixer-icon:active:not(:disabled) {
-  transform: scale(0.94);
-}
-.mixer-icon > img,
-.mixer-icon > svg {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.mixer-initial {
-  font-size: 1.5rem;
-  font-weight: 700;
-}
 .mixer-mute-badge {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.55);
@@ -904,7 +917,7 @@ textarea.input {
 .mixer-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, white), color-mix(in srgb, var(--accent) 80%, black));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill, var(--accent)) 85%, white), color-mix(in srgb, var(--fill, var(--accent)) 80%, black));
   box-shadow: 2px 0 12px rgba(0, 0, 0, 0.3);
 }
 .mixer-row.muted .mixer-fill {

@@ -10,7 +10,7 @@ import { useWakeLock, wakeLockSupported } from '../wakeLock';
 import { DEFAULT_EDGE, DEFAULT_LAYOUT_ID, DEFAULT_SPACING, MIN_BRIGHTNESS, defaultLayout, isLayout, makePage, makeTile, newLayoutId, uid } from '../layout';
 import type { Action, AudioState, Catalog, DeckState, Layout, Page, Tile } from '../types';
 import { ClipboardPage } from './ClipboardPage';
-import { MixerPage } from './MixerPage';
+import { MixerPage, MixerRowEditor, type RowEdit } from './MixerPage';
 import { GridPage } from './GridPage';
 import { PageEditor } from './PageEditor';
 import { GlobalSheet } from './GlobalSheet';
@@ -23,7 +23,7 @@ const PAGE_KEY = 'rtd.page';
 /** Which layout this device shows; every device picks its own. */
 const LAYOUT_KEY = 'rtd.layout';
 const LONG_PRESS_MS = 500;
-const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .grab-range, .sheet-backdrop, .menu-wrap';
+const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .mixer-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
 const MEDIA_REFRESH_MS = 700;
 /** Asks again this long after a sound should have ended, so its border goes off on time. */
@@ -102,6 +102,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   const [audio, setAudio] = useState<AudioState | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [tileEdit, setTileEdit] = useState<{ pageId: string; tile: Tile; isNew: boolean } | null>(null);
+  const [rowEdit, setRowEdit] = useState<(RowEdit & { pageId: string }) | null>(null);
   const [pageEdit, setPageEdit] = useState<Page | null>(null);
   const [layoutsOpen, setLayoutsOpen] = useState(false);
   const [layoutId, setLayoutId] = useState(DEFAULT_LAYOUT_ID);
@@ -394,6 +395,23 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     }));
   }
 
+  /** Mixer rows: one styling tile per app in the page. */
+  function saveRow(pageId: string, tile: Tile) {
+    update((l) => ({
+      ...l,
+      pages: l.pages.map((p) =>
+        p.id === pageId ? { ...p, tiles: [...p.tiles.filter((t) => t.app !== tile.app), tile] } : p,
+      ),
+    }));
+  }
+
+  function resetRow(pageId: string, app: string) {
+    update((l) => ({
+      ...l,
+      pages: l.pages.map((p) => (p.id === pageId ? { ...p, tiles: p.tiles.filter((t) => t.app !== app) } : p)),
+    }));
+  }
+
   function deleteTile(pageId: string, tileId: string) {
     update((l) => ({
       ...l,
@@ -509,10 +527,17 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
               {page.kind === 'clipboard' ? (
                 <ClipboardPage active={i === pageIdx} onRun={run} notify={notify} />
               ) : page.kind === 'mixer' ? (
-                <MixerPage active={i === pageIdx} editing={editing} onRun={run} />
+                <MixerPage
+                  page={page}
+                  active={i === pageIdx}
+                  editing={editing}
+                  state={deckState}
+                  onRun={run}
+                  onEditRow={(edit) => setRowEdit({ ...edit, pageId: page.id })}
+                />
               ) : (
                 <GridPage
-                  page={page}
+                  page={gridPage(page)}
                   editing={editing}
                   state={deckState}
                   spacing={(layout.spacing ?? DEFAULT_SPACING) / 100}
@@ -582,6 +607,24 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           />
         )}
 
+        {rowEdit && (
+          <MixerRowEditor
+            tile={rowEdit.tile}
+            name={rowEdit.name}
+            custom={rowEdit.custom}
+            state={deckState}
+            onSave={(tile) => {
+              saveRow(rowEdit.pageId, tile);
+              setRowEdit(null);
+            }}
+            onReset={() => {
+              resetRow(rowEdit.pageId, rowEdit.tile.app!);
+              setRowEdit(null);
+            }}
+            onClose={() => setRowEdit(null)}
+          />
+        )}
+
         {pageEdit && (
           <PageEditor
             page={pageEdit}
@@ -639,4 +682,9 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
       </div>
     </ImageRepairContext.Provider>
   );
+}
+
+/** Styling tiles of mixer rows stay in the page when its type changes, but aren't buttons. */
+function gridPage(page: Page): Page {
+  return page.tiles.some((t) => t.app) ? { ...page, tiles: page.tiles.filter((t) => !t.app) } : page;
 }

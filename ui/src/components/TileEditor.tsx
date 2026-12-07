@@ -462,7 +462,7 @@ function JsonInput({ field, value, onChange }: { field: Field; value: unknown; o
   );
 }
 
-function ColorField({ label, colors, value, onChange }: { label: string; colors: string[]; value: string; onChange: (c: string) => void }) {
+export function ColorField({ label, colors, value, onChange }: { label: string; colors: string[]; value: string; onChange: (c: string) => void }) {
   return (
     <div className="field">
       <span>{label}</span>
