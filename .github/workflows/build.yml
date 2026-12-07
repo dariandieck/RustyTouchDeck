@@ -1,0 +1,102 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WIX_VERSION: 6.0.2
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: WiX
+        run: |
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          wix extension add -g WixToolset.Firewall.wixext/$env:WIX_VERSION WixToolset.Util.wixext/$env:WIX_VERSION
+
+      - name: UI dependencies
+        working-directory: ui
+        run: npm ci
+
+      - name: Type check
+        working-directory: ui
+        run: npx tsc --noEmit -p .
+
+      - name: Build exe and MSI
+        run: .\build.ps1 -Msi
+
+      - name: Tests
+        run: cargo test
+
+      - name: Version
+        id: version
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RustyTouchDeck-${{ steps.version.outputs.version }}-${{ github.sha }}
+          path: |
+            target/installer/RustyTouchDeck.msi
+            target/release/rustytouchdeck.exe
+          if-no-files-found: error
+
+      - name: Tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if ("${{ github.ref_name }}" -ne "v${{ steps.version.outputs.version }}") {
+            throw "Tag ${{ github.ref_name }} does not match Cargo.toml version ${{ steps.version.outputs.version }}"
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release
+          path: |
+            target/installer/RustyTouchDeck.msi
+            installer/install.ps1
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      # Fixed asset names, so releases/latest/download/<name> always points to the newest one.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            --repo "${{ github.repository }}" \
+            --title "RustyTouchDeck ${{ github.ref_name }}" \
+            --generate-notes \
+            "$(find . -name RustyTouchDeck.msi)" "$(find . -name install.ps1)"

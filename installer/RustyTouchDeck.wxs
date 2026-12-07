@@ -1,0 +1,59 @@
+<!--
+  Per-machine MSI (WiX v6): program files, Start menu entry, firewall rule for the local subnet.
+  Built by `build.ps1 -Msi`; Version comes from Cargo.toml.
+  Autostart stays with the app (first run enables it, the tray toggles it), so an upgrade keeps
+  the user's choice; uninstall removes the entry.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fire="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="RustyTouchDeck"
+           Manufacturer="RustyTouchDeck"
+           Version="$(var.Version)"
+           UpgradeCode="{0DEFD5A9-3AB3-4959-B99B-D5072CEC688A}"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of RustyTouchDeck is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="app.ico" SourceFile="app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="RustyTouchDeck" />
+    </StandardDirectory>
+
+    <Component Directory="INSTALLFOLDER">
+      <File Id="exe" Source="target\release\rustytouchdeck.exe" KeyPath="yes">
+        <!-- Without it Windows asks on the first start; a dismissed prompt leaves a block rule. -->
+        <fire:FirewallException Id="LanAccess" Name="RustyTouchDeck" Profile="private" Scope="localSubnet" />
+      </File>
+    </Component>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="StartMenu" Name="RustyTouchDeck" Description="Tablet stream deck server" Target="[#exe]" WorkingDirectory="INSTALLFOLDER" />
+        <!-- Shortcuts in the Start menu need an HKCU key path (ICE38/ICE43). -->
+        <RegistryValue Root="HKCU" Key="Software\RustyTouchDeck" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- The running server locks the .exe: WM_CLOSE to its tray window ends it cleanly, otherwise it is terminated. -->
+    <util:CloseApplication Target="rustytouchdeck.exe" ElevatedCloseMessage="yes" TerminateProcess="1" RebootPrompt="no" Timeout="5" />
+
+    <!-- Deferred with impersonation, so HKCU is the installing user's hive. Not on upgrades. -->
+    <SetProperty Id="RemoveAutostart" Sequence="execute" Before="RemoveAutostart"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\Software\Microsoft\Windows\CurrentVersion\Run&quot; /v RustyTouchDeck /f" />
+    <CustomAction Id="RemoveAutostart" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <Property Id="WixShellExecTarget" Value="[#exe]" />
+    <CustomAction Id="LaunchApp" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RemoveAutostart" Before="InstallFinalize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <!-- First start shows the password; after an upgrade the closed server comes back. -->
+      <Custom Action="LaunchApp" After="InstallFinalize" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
