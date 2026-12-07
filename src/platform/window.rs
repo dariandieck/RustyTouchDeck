@@ -34,7 +34,6 @@ const ID_QUIT: usize = 6;
 const ID_LAYOUTS: usize = 7;
 const ID_RESTART: usize = 8;
 const ID_SIGN_OUT_ALL: usize = 9;
-const ID_ACTION_TYPES: usize = 10;
 /// Entries of the Devices submenu: ID_DEVICE + index.
 const ID_DEVICE: usize = 100;
 
@@ -194,28 +193,6 @@ unsafe fn restart(hwnd: HWND) -> Result<()> {
     Ok(())
 }
 
-/// Writes every action type with its state under `allowed_actions` and opens the list, so
-/// config.toml needs no hand-kept list.
-fn show_action_types(app: &App) -> Result<()> {
-    let cfg = app.config.get();
-    let mut lines = vec![
-        "Action types and whether allowed_actions in config.toml lets devices run them.".to_string(),
-        "Written by the tray menu, editing this file changes nothing.".to_string(),
-        "screen.* actions run on the device itself and are not listed.".to_string(),
-        String::new(),
-    ];
-    for t in crate::actions::all_types() {
-        let state = if crate::config::matches(&cfg.security.allowed_actions, &t) { "allowed" } else { "blocked" };
-        lines.push(format!("{state:<9}{t}"));
-    }
-    lines.push(String::new());
-    lines.push(format!("allowed_actions = {:?}", cfg.security.allowed_actions));
-    let path = app.paths.data_dir.join("action-types.txt");
-    std::fs::write(&path, lines.join("\r\n") + "\r\n")?;
-    std::process::Command::new("notepad.exe").arg(&path).spawn()?;
-    Ok(())
-}
-
 /// "5 min ago" for the device list.
 fn ago(unix: u64) -> String {
     if unix == 0 {
@@ -249,7 +226,6 @@ unsafe fn show_menu(hwnd: HWND) {
         item(ID_OPEN, &format!("Open in browser:  {}", url()), MF_ENABLED);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         item(ID_CONFIG, "Edit configuration", MF_ENABLED);
-        item(ID_ACTION_TYPES, "Action types", MF_ENABLED);
         item(ID_FOLDER, "Open data folder", MF_ENABLED);
         let devices = app.sessions.devices();
         // Names found now show up the next time the menu opens.
@@ -293,7 +269,6 @@ unsafe fn show_menu(hwnd: HWND) {
             ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
             ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
             ID_RESTART => restart(hwnd),
-            ID_ACTION_TYPES => show_action_types(app),
             ID_SIGN_OUT_ALL => {
                 if super::confirm("Sign out all devices?") {
                     app.sessions.remove_all();

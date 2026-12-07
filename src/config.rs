@@ -4,7 +4,7 @@
 //! reloaded when needed, so changes take effect without a restart.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
 
@@ -231,6 +231,104 @@ pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
     Ok(Some(read(path)?.password))
 }
 
+const LIST_START: &str = "# All action types (this list is rewritten on every start):";
+const LIST_END: &str = "# (end of the list)";
+const LIST_WIDTH: usize = 92;
+
+/// Keeps `[security]` in config.toml complete: the list of all action types as comments,
+/// rewritten on every start so it never needs hand care, and the default `allowed_actions` /
+/// `while_locked` when they are missing, so the defaults are visible in the file.
+pub fn sync_security(path: &Path) -> Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    if let Some(new) = synced_security(&text)
+        && new != text
+    {
+        std::fs::write(path, new)?;
+    }
+    Ok(())
+}
+
+/// None when the file can't be updated safely (invalid TOML, `[security]` written another way).
+fn synced_security(text: &str) -> Option<String> {
+    let table = text.parse::<toml::Table>().ok()?;
+    let section = table.get("security").and_then(toml::Value::as_table);
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+
+    if let Some(start) = lines.iter().position(|l| l == LIST_START)
+        && let Some(len) = lines[start..].iter().position(|l| l == LIST_END)
+    {
+        lines.drain(start..=start + len);
+    }
+    let at = match lines.iter().position(|l| l.trim() == "[security]") {
+        Some(i) => i + 1,
+        None if section.is_some() => return None,
+        None => {
+            if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                lines.push(String::new());
+            }
+            lines.push("[security]".into());
+            lines.len()
+        }
+    };
+
+    let defaults = SecurityConfig::default();
+    let has = |key: &str| section.is_some_and(|s| s.contains_key(key));
+    let mut block = action_list();
+    if !has("allowed_actions") || !has("while_locked") {
+        block.push(String::new());
+    }
+    if !has("allowed_actions") {
+        block.push("# Action types devices may run: exact, a group like \"media.*\" or \"*\" for all.".into());
+        block.push("# Macros need every step allowed.".into());
+        block.push(format!("allowed_actions = {}", toml_list(&defaults.allowed_actions)));
+    }
+    if !has("while_locked") {
+        block.push("# Of those, the ones that still work while Windows is locked (Win+L).".into());
+        block.push(format!("while_locked = {}", toml_list(&defaults.while_locked)));
+    }
+    lines.splice(at..at, block);
+
+    let mut new = lines.join(newline);
+    new.push_str(newline);
+    new.parse::<toml::Table>().ok().map(|_| new)
+}
+
+/// One comment line per group (`media`, `audio` …), wrapped.
+fn action_list() -> Vec<String> {
+    let mut groups: Vec<Vec<String>> = Vec::new();
+    for t in crate::actions::all_types() {
+        let group = t.split('.').next().unwrap_or_default().to_string();
+        match groups.iter_mut().find(|g| g[0].split('.').next() == Some(group.as_str())) {
+            Some(g) => g.push(t),
+            None => groups.push(vec![t]),
+        }
+    }
+    let mut lines = vec![LIST_START.to_string()];
+    for group in groups {
+        let mut line = String::from("#  ");
+        for (i, t) in group.iter().enumerate() {
+            let sep = if i == 0 { " " } else { ", " };
+            if line.len() + sep.len() + t.len() > LIST_WIDTH {
+                lines.push(format!("{line},"));
+                line = format!("#     {t}");
+            } else {
+                line.push_str(sep);
+                line.push_str(t);
+            }
+        }
+        lines.push(line);
+    }
+    lines.push("# Riskier: program.run, url.open, sound.play and input.* (keys and text can do".into());
+    lines.push("# anything a user at the keyboard can).".into());
+    lines.push(LIST_END.into());
+    lines
+}
+
+fn toml_list(items: &[String]) -> String {
+    format!("[{}]", items.iter().map(|i| format!("\"{i}\"")).collect::<Vec<_>>().join(", "))
+}
+
 fn random_password() -> String {
     const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
     let mut bytes = [0u8; 10];
@@ -258,13 +356,6 @@ effects = [
 ]
 
 [security]
-# Action types devices may run. "media.*" allows a group, "*" everything; macros need
-# every step allowed. All types with their state: tray menu > Action types.
-# Riskier groups: program.run, url.open, sound.play, input.* (keys and text can do anything
-# a user at the keyboard can).
-allowed_actions = ["media.*", "audio.*", "rgb.*"]
-# Of those, the ones that still work while Windows is locked (Win+L), same patterns.
-while_locked = ["media.*", "audio.volume_*", "audio.mute_toggle"]
 
 # ---------------------------------------------------------------------------
 # Actions: programs and scripts the device is allowed to trigger.
@@ -308,3 +399,47 @@ kind = "script"
 shell = "cmd"
 inline = "rundll32.exe user32.dll,LockWorkStation"
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: &str = "password = \"x\"\n\n[actions.notepad]\nkind = \"program\"\npath = 'n.exe'\n";
+
+    #[test]
+    fn adds_section_with_defaults() {
+        let new = synced_security(OLD).unwrap();
+        let cfg: Config = toml::from_str(&new).unwrap();
+        assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
+        assert_eq!(cfg.security.while_locked, SecurityConfig::default().while_locked);
+        assert!(new.contains("#   media.play_pause, media.next"));
+        assert!(new.contains("url.open"));
+        // Stable: a second start changes nothing.
+        assert_eq!(synced_security(&new).unwrap(), new);
+    }
+
+    #[test]
+    fn keeps_user_values_and_refreshes_list() {
+        let text = "password = \"x\"\r\n[security]\r\n# All action types (this list is rewritten on every start):\r\n#   old.type\r\n# (end of the list)\r\nallowed_actions = [\"*\"]\r\n";
+        let new = synced_security(text).unwrap();
+        assert!(!new.contains("old.type"));
+        assert!(new.contains("allowed_actions = [\"*\"]\r\n"));
+        assert_eq!(new.matches("allowed_actions").count(), 1);
+        assert!(new.contains("while_locked = "));
+        assert!(!new.contains("\n\n") && new.contains("\r\n"));
+    }
+
+    #[test]
+    fn leaves_unusual_files_alone() {
+        assert!(synced_security("password = \"x\"\nsecurity = { allowed_actions = [] }\n").is_none());
+        assert!(synced_security("not toml [").is_none());
+    }
+
+    #[test]
+    fn template_parses() {
+        let text = DEFAULT_CONFIG.replace("{PASSWORD}", "p").replace("{PORT}", "1");
+        let new = synced_security(&text).unwrap();
+        let cfg: Config = toml::from_str(&new).unwrap();
+        assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
+    }
+}

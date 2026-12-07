@@ -40,6 +40,9 @@ fn run() -> Result<()> {
 
     log::init(paths.log.clone());
     let first_run_password = config::ensure_default(&paths.config)?;
+    if let Err(e) = config::sync_security(&paths.config) {
+        log::error(&format!("Could not update [security] in config.toml: {e:#}"));
+    }
 
     let app = Arc::new(app::App::new(paths)?);
     actions::clipboard::set_max_entries(app.config.get().clipboard_history);
