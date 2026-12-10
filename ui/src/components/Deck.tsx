@@ -25,6 +25,8 @@ const LAYOUT_KEY = 'rtd.layout';
 const LONG_PRESS_MS = 500;
 /** A finger that moves further is swiping, not pressing. */
 const TAP_TOLERANCE_PX = 10;
+/** What a tap in edit mode presses (outside of sheets). */
+const EDIT_CONTROL = 'button, .menu-backdrop, .mixer-row';
 const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .mixer-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
 const MEDIA_REFRESH_MS = 700;
@@ -494,24 +496,21 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
   };
-  // In edit mode, a tap on empty space (not on a tile or control) ends it. Handled on
-  // release instead of on click, which iOS delays or drops right after a long press.
-  const emptyTap = useRef<{ id: number; x: number; y: number } | null>(null);
+  // In edit mode, taps count on release instead of on click, which iOS delays or drops right
+  // after a long press: on a control they press it, on empty space they end edit mode.
+  const tap = useRef<{ id: number; x: number; y: number; control: HTMLElement | null } | null>(null);
   const deckPress = editing
     ? {
-        onPointerDown: (e: React.PointerEvent) => {
-          const onControl = (e.target as Element).closest('button, input, select, textarea, a, .tile-wrap, .sheet-backdrop, .menu-wrap');
-          emptyTap.current = e.button > 0 || onControl ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
-        },
         onPointerUp: (e: React.PointerEvent) => {
-          const t = emptyTap.current;
-          emptyTap.current = null;
+          const t = tap.current;
+          tap.current = null;
           if (t?.id !== e.pointerId || Math.hypot(e.clientX - t.x, e.clientY - t.y) > TAP_TOLERANCE_PX) return;
+          if (t.control) t.control.click();
+          else setEditing(false);
           swallowClick.current = true;
-          setEditing(false);
         },
         onPointerCancel: () => {
-          emptyTap.current = null;
+          tap.current = null;
         },
       }
     : {
@@ -536,10 +535,17 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       };
   // Always attached (the mode has already changed when it fires): the click that follows a
-  // long press or the tap ending edit mode must not press what is underneath. Touch devices
-  // often send no such click, so the next press ends the waiting and counts right away.
-  const onNewPress = () => {
+  // long press or an edit mode tap must not press anything (again). Touch devices often send
+  // no such click, so the next press ends the waiting and counts right away.
+  const onNewPress = (e: React.PointerEvent) => {
     swallowClick.current = false;
+    tap.current = null;
+    const target = e.target as Element;
+    if (!editing || e.button > 0 || target.closest('.sheet-backdrop')) return;
+    const control = target.closest<HTMLElement>(EDIT_CONTROL);
+    // A mouse always sends its click.
+    if (control ? e.pointerType === 'mouse' : target.closest('input, select, textarea, a, .tile-wrap, .menu-wrap')) return;
+    tap.current = { id: e.pointerId, x: e.clientX, y: e.clientY, control };
   };
   const swallowLongPressClick = (e: React.MouseEvent) => {
     if (!swallowClick.current) return;

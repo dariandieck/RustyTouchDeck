@@ -225,8 +225,22 @@ textarea.input {
 .bar-side.right {
   justify-content: flex-end;
 }
+/* Larger invisible touch area: to the screen edges, a bit over the page and towards the dots. */
+.bar-side .icon-btn {
+  position: relative;
+}
+.bar-side .icon-btn::before {
+  content: '';
+  position: absolute;
+  inset: -12px -56px calc(-1 * var(--inset-bottom)) calc(-8px - env(safe-area-inset-left));
+}
+.bar-side.right .icon-btn::before {
+  inset: -12px calc(-8px - env(safe-area-inset-right)) calc(-1 * var(--inset-bottom)) -56px;
+}
 .dots {
   position: relative;
+  /* Above the touch areas of the edit buttons, which reach it with many pages. */
+  z-index: 1;
   display: flex;
   justify-content: center;
   align-items: center;
