@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { expandVariables, hasBuildVariable, tileText, useAppInfo } from '../appInfo';
 import { initials, placeholderColor } from '../icon';
 import { ImageRepairContext } from '../imageRepair';
+import { isRainbow, rainbowClass } from '../rainbow';
 import { svgMarkup } from '../svgIcons';
 import type { AudioState, LiveImage, Tile } from '../types';
 
@@ -62,7 +63,13 @@ export function TileIcon({ tile, fallbackLabel, state = null }: { tile: Tile; fa
   );
 }
 
-export function SvgIcon({ markup, className, color }: { markup: string; className?: string; color?: string }) {
+export function SvgIcon({ markup, className = '', color }: { markup: string; className?: string; color?: string }) {
+  if (isRainbow(color)) {
+    // Strokes can't take a CSS gradient, so the icon is the mask of a rainbow box.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#000">${markup}</svg>`;
+    const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}") center / contain no-repeat`;
+    return <span className={`${className} svg-mask ${color}`} style={{ mask, WebkitMask: mask }} aria-hidden />;
+  }
   return (
     <svg
       className={className}
@@ -131,8 +138,9 @@ function TextIcon({ text, color, shrink }: { text: string; color?: string; shrin
   }, [text, shrink]);
 
   return (
-    <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT, color }}>
-      {text}
+    <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT, color: isRainbow(color) ? undefined : color }}>
+      {/* An own inline box, so the rainbow spans the text and not the whole line. */}
+      {isRainbow(color) ? <span className={`text-mask ${rainbowClass(color)}`}>{text}</span> : text}
     </span>
   );
 }

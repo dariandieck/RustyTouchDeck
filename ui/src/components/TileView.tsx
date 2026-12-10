@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { MIN_BRIGHTNESS, actionDef } from '../actions';
 import { VOLUME_HOLD_MS, useGrabSlider } from '../grabSlider';
 import { systemIcon, wiggleStyle } from '../icon';
+import { isRainbow, plainColor, rainbowClass } from '../rainbow';
 import { svgMarkup } from '../svgIcons';
 import type { Action, DeckState, SliderBinding, Tile } from '../types';
 import { CloseIcon, PencilIcon } from './Icons';
@@ -44,22 +45,24 @@ export function TileView({ tile, editing, state, onRun, dragOffset, isDropTarget
     .filter(Boolean)
     .join(' ');
 
-  const classes = ['tile', span.w > 1 || span.h > 1 ? 'tile-big' : '', editing ? 'tile-editing' : '', flash ? `tile-${flash}` : '']
+  const classes = ['tile', rainbowClass(tile.color), span.w > 1 || span.h > 1 ? 'tile-big' : '', editing ? 'tile-editing' : '', flash ? `tile-${flash}` : '']
     .filter(Boolean)
     .join(' ');
   const style = {
-    '--c': tile.color,
-    '--active': tile.activeColor,
-    '--fill': tile.fillColor,
+    '--c': plainColor(tile.color),
+    '--active': plainColor(tile.activeColor),
+    '--fill': plainColor(tile.fillColor),
     '--pad': tile.kind === 'slider' ? undefined : (tile.iconPadding ?? 100) / 100,
   } as React.CSSProperties;
   const name = tile.label || def?.label || 'Button';
+
+  const active = tile.kind !== 'slider' && !!(state && tile.action && def?.active?.(state, tile.action));
+  const ring = active && isRainbow(tile.activeColor);
 
   let body;
   if (tile.kind === 'slider') {
     body = <SliderTile tile={tile} style={style} className={`${classes} tile-slider`} editing={editing} state={state} onRun={onRun} />;
   } else {
-    const active = !!(state && tile.action && def?.active?.(state, tile.action));
     const press = async () => {
       if (editing || !tile.action) return;
       const ok = await onRun(tile.action);
@@ -69,7 +72,7 @@ export function TileView({ tile, editing, state, onRun, dragOffset, isDropTarget
       window.setTimeout(() => setFlash(null), 450);
     };
     body = (
-      <button className={`${classes}${active ? ' tile-active' : ''}`} style={style} onClick={press} aria-label={name}>
+      <button className={`${classes}${active ? ' tile-active' : ''}${ring ? ' tile-ringed' : ''}`} style={style} onClick={press} aria-label={name}>
         <TileIcon tile={state ? systemIcon(tile, state) : tile} fallbackLabel={def?.label} state={state} />
       </button>
     );
@@ -77,6 +80,8 @@ export function TileView({ tile, editing, state, onRun, dragOffset, isDropTarget
 
   return (
     <div className={wrapClasses} style={wrapStyle} data-tile-id={tile.id} {...handlers}>
+      {/* The tile clips its content, so a rainbow border is a box behind it. */}
+      {ring && <span className={`tile-ring ${tile.activeColor}`} />}
       {body}
       {editing && onDelete && (
         <button className="corner-btn corner-delete" onPointerDown={stopPointer} onClick={onDelete} aria-label={`Delete ${name}`}>
@@ -162,7 +167,7 @@ function SliderTile({
         tabIndex={editing ? -1 : 0}
         {...handlers}
       >
-        <div className="slider-fill" style={{ width: `${((value - min) / (100 - min)) * 100}%` }} />
+        <div className={`slider-fill ${rainbowClass(tile.fillColor)}`} style={{ width: `${((value - min) / (100 - min)) * 100}%` }} />
         <SliderIcon tile={tile} muted={!!state?.muted} value={Math.round(value)} />
         <span className="slider-value">{Math.round(value)}%</span>
       </div>

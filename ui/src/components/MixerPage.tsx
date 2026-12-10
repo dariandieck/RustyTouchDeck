@@ -8,6 +8,7 @@ import type { Action, AudioDevice, DeckState, MixerState, Page, Tile } from '../
 import { IconEditor } from './IconEditor';
 import { PencilIcon } from './Icons';
 import { Sheet } from './Sheet';
+import { plainColor, rainbowClass } from '../rainbow';
 import { ColorField } from './TileEditor';
 import { SvgIcon, TileIcon } from './TileIcon';
 
@@ -207,8 +208,8 @@ function MixerRow({ row, tile, state, editing, onEdit, preview }: RowProps) {
   // Moving a muted app's slider unmutes it on the PC, so the drag shows it unmuted.
   const shownMuted = row.muted && local === null;
   const style = {
-    '--c': tile.color,
-    '--fill': tile.fillColor,
+    '--c': plainColor(tile.color),
+    '--fill': plainColor(tile.fillColor),
     '--pad': (tile.iconPadding ?? 100) / 100,
   } as React.CSSProperties;
 
@@ -240,7 +241,7 @@ function MixerRow({ row, tile, state, editing, onEdit, preview }: RowProps) {
     <div className={classes} style={style} {...rowHandlers}>
       <div className="mixer-icon-wrap">
         <button
-          className={`tile mixer-icon${inactive ? ' tile-editing' : ''}`}
+          className={`tile mixer-icon ${rainbowClass(tile.color)}${inactive ? ' tile-editing' : ''}`}
           // .tile sets its own default color, so the row's color is set here again.
           style={style}
           onClick={inactive ? undefined : row.toggleMute}
@@ -263,7 +264,7 @@ function MixerRow({ row, tile, state, editing, onEdit, preview }: RowProps) {
       </div>
       <div
         ref={ref}
-        className={`mixer-track${grabbed ? ' grabbed' : ''}`}
+        className={`mixer-track ${rainbowClass(tile.color)}${grabbed ? ' grabbed' : ''}`}
         role="slider"
         aria-label={name}
         aria-valuemin={0}
@@ -272,7 +273,7 @@ function MixerRow({ row, tile, state, editing, onEdit, preview }: RowProps) {
         tabIndex={inactive ? -1 : 0}
         {...handlers}
       >
-        <div className="mixer-fill" style={{ width: `${value}%` }} />
+        <div className={`mixer-fill ${rainbowClass(tile.fillColor)}`} style={{ width: `${value}%` }} />
         <span className="mixer-name">{name}</span>
         <span className="mixer-value">{Math.round(value)}</span>
       </div>

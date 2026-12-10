@@ -46,6 +46,7 @@ export interface Tile {
   iconY?: number;
   /** Space between picture and button edge in % of the default (missing = 100, 0 = picture reaches the edge). */
   iconPadding?: number;
+  /** Every color of a tile can also be a rainbow (rainbow.ts). */
   color: string;
   /** Border color while a toggle is active (e.g. muted). Missing = accent color. */
   activeColor?: string;

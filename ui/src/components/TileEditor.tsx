@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { api } from '../api';
+import { RAINBOWS, isRainbow } from '../rainbow';
 import { actionDef, effectName, newAction, type Field } from '../actions';
 import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
@@ -482,7 +483,10 @@ export function ColorField({ label, colors, value, onChange }: { label: string; 
         {colors.map((c) => (
           <button key={c} className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={c} />
         ))}
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: custom color`} />
+        {RAINBOWS.map((r) => (
+          <button key={r.value} className={`${r.value}${value === r.value ? ' on' : ''}`} onClick={() => onChange(r.value)} aria-label={r.label} title={r.label} />
+        ))}
+        <input type="color" value={isRainbow(value) ? colors[0] : value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: custom color`} />
       </div>
     </div>
   );

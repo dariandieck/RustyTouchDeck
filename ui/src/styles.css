@@ -973,6 +973,91 @@ textarea.input {
   font-variant-numeric: tabular-nums;
 }
 
+/* --- Rainbow (color values "rainbow" and "rainbow-spin", see rainbow.ts) ----------- */
+/* Each class goes on the element that paints; --rb is the gradient for its background. */
+@property --spin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.rainbow,
+.rainbow-spin {
+  --rb-stops: #ff3b3b, #ff9d00, #ffe100, #2bd94f, #00cfff, #3d6bff, #b03dff, #ff3db5;
+}
+.rainbow {
+  --rb: linear-gradient(100deg, var(--rb-stops));
+}
+/* 30 steps a second: looks smooth at this speed and repaints half as often as a tablet could. */
+.rainbow-spin {
+  --rb: conic-gradient(from var(--spin), var(--rb-stops), #ff3b3b);
+  animation: rainbow-spin 5s steps(150) infinite;
+}
+@keyframes rainbow-spin {
+  to {
+    --spin: 360deg;
+  }
+}
+.tile:is(.rainbow, .rainbow-spin),
+.mixer-track:is(.rainbow, .rainbow-spin) {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.28)),
+    var(--rb);
+  background-origin: border-box;
+}
+.tile-err.rainbow-spin {
+  animation:
+    shake 0.3s,
+    rainbow-spin 5s steps(150) infinite;
+}
+/* Sized by the whole track, so moving the slider uncovers the rainbow instead of squeezing it. */
+.mixer-track {
+  container-type: inline-size;
+}
+.slider-fill:is(.rainbow, .rainbow-spin),
+.mixer-fill:is(.rainbow, .rainbow-spin) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(0, 0, 0, 0.2)),
+    var(--rb) 0 0 / 100cqw 100% no-repeat;
+}
+.text-mask {
+  background: var(--rb);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: transparent;
+  text-shadow: none;
+}
+.svg-mask {
+  display: block;
+  background: var(--rb);
+}
+/* A shadow filter would be redone with every step. */
+.svg-mask.rainbow-spin {
+  filter: none;
+}
+/* Border of an active button: a box behind the tile that shows 3 px around it. */
+.tile-ring {
+  --tile-radius: calc(var(--cell, 110px) * 0.18);
+  position: absolute;
+  inset: -3px;
+  border-radius: calc(var(--tile-radius) + 3px);
+  background: var(--rb);
+  box-shadow: 0 0 24px rgba(255, 255, 255, 0.3);
+  transition: transform 0.09s ease-out;
+}
+.tile-ring:has(+ .tile:active:not(.tile-editing)) {
+  transform: scale(0.94);
+}
+.tile-ringed:not(.tile-err) {
+  border-color: transparent;
+  box-shadow: none;
+}
+.swatches button:is(.rainbow, .rainbow-spin) {
+  background: var(--rb) border-box;
+}
+
 /* --- Sheet (editor dialogs) ------------------------------------------------------ */
 .sheet-backdrop {
   position: fixed;
