@@ -1001,19 +1001,38 @@ textarea.input {
 .rainbow,
 .rainbow-spin {
   --rb-stops: #ff3b3b, #ff9d00, #ffe100, #2bd94f, #00cfff, #3d6bff, #b03dff, #ff3db5;
+  --rb-still: linear-gradient(var(--rb-angle, 100deg), var(--rb-stops));
 }
 .rainbow {
-  --rb: linear-gradient(100deg, var(--rb-stops));
+  --rb: var(--rb-still);
 }
 /* 30 steps a second: looks smooth at this speed and repaints half as often as a tablet could. */
 .rainbow-spin {
-  --rb: conic-gradient(from var(--spin), var(--rb-stops), #ff3b3b);
+  --rb: conic-gradient(from calc(var(--spin) + var(--rb-turn, 0deg)), var(--rb-stops), #ff3b3b);
   animation: rainbow-spin 5s steps(150) infinite;
 }
 @keyframes rainbow-spin {
   to {
     --spin: 360deg;
   }
+}
+/* A rainbow on a rainbow: half a turn ahead, so it never has the color it lies on. The turning
+   ones share one clock (syncRainbows), which keeps them apart. */
+.tile:is(.rainbow, .rainbow-spin) :is(.icon-label, .svg-mask, .slider-fill),
+.slider-fill:is(.rainbow, .rainbow-spin) ~ .slider-icon .svg-mask,
+.mixer-track:is(.rainbow, .rainbow-spin) .mixer-fill,
+.tile-ring:has(+ .tile:is(.rainbow, .rainbow-spin)) {
+  --rb-turn: 180deg;
+  --rb-still: linear-gradient(var(--rb-angle, 100deg), #00cfff, #3d6bff, #b03dff, #ff3db5, #ff3b3b, #ff9d00, #ffe100, #2bd94f);
+}
+/* Three layers: the icon is ahead of the fill, which is ahead of the tile. */
+.tile:is(.rainbow, .rainbow-spin) .slider-fill:is(.rainbow, .rainbow-spin) ~ .slider-icon .svg-mask {
+  --rb-turn: 0deg;
+  --rb-still: linear-gradient(var(--rb-angle, 100deg), var(--rb-stops));
+}
+.tile:is(.rainbow, .rainbow-spin) :is(.icon-label, .svg-mask):is(.rainbow, .rainbow-spin),
+.slider-fill:is(.rainbow, .rainbow-spin) ~ .slider-icon .svg-mask {
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8));
 }
 .tile:is(.rainbow, .rainbow-spin),
 .mixer-track:is(.rainbow, .rainbow-spin) {
@@ -1044,7 +1063,7 @@ textarea.input {
     var(--rb) 0 100% / 100% 100cqh no-repeat;
 }
 .tile-slider.vertical .slider-fill.rainbow {
-  --rb: linear-gradient(10deg, var(--rb-stops));
+  --rb-angle: 10deg;
 }
 .text-mask,
 .icon-label.clamped:is(.rainbow, .rainbow-spin) {

@@ -8,6 +8,19 @@ export const RAINBOWS = [
   { value: 'rainbow-spin', label: 'Rotating rainbow' },
 ];
 
+/**
+ * Starts every turning rainbow at the same moment (the page load), whenever it appears. Without
+ * it, text on a tile could by chance have the same colors as the tile and vanish.
+ */
+export function syncRainbows() {
+  document.addEventListener('animationstart', (e) => {
+    if (e.animationName !== 'rainbow-spin') return;
+    for (const a of (e.target as Element).getAnimations()) {
+      if ((a as CSSAnimation).animationName === 'rainbow-spin') a.startTime = 0;
+    }
+  });
+}
+
 export function isRainbow(color?: string): boolean {
   return RAINBOWS.some((r) => r.value === color);
 }
