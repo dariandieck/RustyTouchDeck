@@ -135,12 +135,13 @@ function TextIcon({ text, color, shrink }: { text: string; color?: string; shrin
     const ro = new ResizeObserver(fit);
     ro.observe(frame);
     return () => ro.disconnect();
-  }, [text, shrink]);
+    // A new color can set a new class, which drops 'clamped'.
+  }, [text, shrink, color]);
 
   return (
-    <span ref={ref} className="icon-label" style={{ lineHeight: LINE_HEIGHT, color: isRainbow(color) ? undefined : color }}>
-      {/* An own inline box, so the rainbow spans the text and not the whole line. */}
-      {isRainbow(color) ? <span className={`text-mask ${rainbowClass(color)}`}>{text}</span> : text}
+    <span ref={ref} className={`icon-label ${rainbowClass(color)}`} style={{ lineHeight: LINE_HEIGHT, color: isRainbow(color) ? undefined : color }}>
+      {/* A box as wide as the text, so one rainbow spans all its lines and not the whole label. */}
+      {isRainbow(color) ? <span className="text-mask">{text}</span> : text}
     </span>
   );
 }

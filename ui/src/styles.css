@@ -1046,14 +1046,23 @@ textarea.input {
 .tile-slider.vertical .slider-fill.rainbow {
   --rb: linear-gradient(10deg, var(--rb-stops));
 }
-.text-mask {
+.text-mask,
+.icon-label.clamped:is(.rainbow, .rainbow-spin) {
   background: var(--rb);
   -webkit-background-clip: text;
   background-clip: text;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
   color: transparent;
   text-shadow: none;
+}
+.text-mask {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+/* Line clamping needs inline text; it fills the label then, so the label paints the rainbow. */
+.icon-label.clamped .text-mask {
+  display: inline;
+  background: none;
 }
 .svg-mask {
   display: block;
