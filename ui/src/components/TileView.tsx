@@ -61,7 +61,8 @@ export function TileView({ tile, editing, state, onRun, dragOffset, isDropTarget
 
   let body;
   if (tile.kind === 'slider') {
-    body = <SliderTile tile={tile} style={style} className={`${classes} tile-slider`} editing={editing} state={state} onRun={onRun} />;
+    const vertical = span.h > span.w;
+    body = <SliderTile tile={tile} style={style} className={`${classes} tile-slider${vertical ? ' vertical' : ''}`} vertical={vertical} editing={editing} state={state} onRun={onRun} />;
   } else {
     const press = async () => {
       if (editing || !tile.action) return;
@@ -107,12 +108,14 @@ const SLIDERS: Record<SliderBinding, { action: string; min: number; read: (s: De
 
 /**
  * Slider tile: the whole tile is the track. Rest the finger briefly anywhere on it,
- * then sideways movement changes the value relatively; it never jumps to the finger.
+ * then movement along it changes the value relatively; it never jumps to the finger. It runs
+ * along the longer side: left to right, or bottom to top on tiles taller than wide.
  */
 function SliderTile({
   tile,
   style,
   className,
+  vertical,
   editing,
   state,
   onRun,
@@ -120,6 +123,7 @@ function SliderTile({
   tile: Tile;
   style: React.CSSProperties;
   className: string;
+  vertical: boolean;
   editing: boolean;
   state: DeckState | null;
   onRun: (action: Action, silent?: boolean) => Promise<boolean>;
@@ -152,7 +156,8 @@ function SliderTile({
     release.current = window.setTimeout(() => setLocal(null), 1500);
   }
 
-  const { ref, grabbed, handlers } = useGrabSlider({ value, min, max: 100, step: 1, disabled: editing, mode: 'hold', holdMs: VOLUME_HOLD_MS, onChange: change });
+  const { ref, grabbed, handlers } = useGrabSlider({ value, min, max: 100, step: 1, disabled: editing, mode: 'hold', holdMs: VOLUME_HOLD_MS, vertical, onChange: change });
+  const filled = `${((value - min) / (100 - min)) * 100}%`;
 
   return (
     <div className={`${className}${grabbed ? ' grabbed' : ''}`} style={style}>
@@ -160,6 +165,7 @@ function SliderTile({
         ref={ref}
         className="slider-track"
         role="slider"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
         aria-label={tile.label || binding.label}
         aria-valuemin={min}
         aria-valuemax={100}
@@ -167,7 +173,7 @@ function SliderTile({
         tabIndex={editing ? -1 : 0}
         {...handlers}
       >
-        <div className={`slider-fill ${rainbowClass(tile.fillColor)}`} style={{ width: `${((value - min) / (100 - min)) * 100}%` }} />
+        <div className={`slider-fill ${rainbowClass(tile.fillColor)}`} style={vertical ? { height: filled } : { width: filled }} />
         <SliderIcon tile={tile} muted={!!state?.muted} value={Math.round(value)} />
         <span className="slider-value">{Math.round(value)}%</span>
       </div>

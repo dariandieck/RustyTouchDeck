@@ -661,6 +661,24 @@ textarea.input {
   font-variant-numeric: tabular-nums;
   font-size: clamp(0.95rem, 20cqh, 1.8rem);
 }
+/* Taller than wide: from bottom to top. Nothing scrolls here and the pager handles swipes
+   itself, so the browser gets no direction at all. */
+.tile-slider.vertical .slider-track {
+  flex-direction: column-reverse;
+  padding: 7cqh 0;
+  touch-action: none;
+}
+.tile-slider.vertical .slider-fill {
+  inset: auto 0 0 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fill-c) 85%, white), color-mix(in srgb, var(--fill-c) 80%, black));
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.3);
+}
+.tile-slider.vertical .slider-icon {
+  font-size: clamp(1.1rem, 26cqw, 2.4rem);
+}
+.tile-slider.vertical .slider-value {
+  font-size: clamp(0.95rem, 20cqw, 1.8rem);
+}
 .tile-slider.grabbed {
   box-shadow:
     0 0 0 2px rgba(255, 255, 255, 0.5),
@@ -1019,6 +1037,14 @@ textarea.input {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(0, 0, 0, 0.2)),
     var(--rb) 0 0 / 100cqw 100% no-repeat;
+}
+.tile-slider.vertical .slider-fill:is(.rainbow, .rainbow-spin) {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.15), rgba(0, 0, 0, 0.2)),
+    var(--rb) 0 100% / 100% 100cqh no-repeat;
+}
+.tile-slider.vertical .slider-fill.rainbow {
+  --rb: linear-gradient(10deg, var(--rb-stops));
 }
 .text-mask {
   background: var(--rb);

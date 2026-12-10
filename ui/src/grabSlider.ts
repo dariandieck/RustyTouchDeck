@@ -19,20 +19,22 @@ interface Options {
    */
   mode?: 'thumb' | 'hold';
   holdMs?: number;
+  /** Runs from bottom to top ('hold' mode only). */
+  vertical?: boolean;
   onChange: (v: number) => void;
 }
 
 /**
  * Slider behaviour shared by the volume tile and the editor sliders. The value never
- * jumps to the finger: once grabbed, horizontal movement changes it relatively
- * (full track width = full range). A mouse in 'hold' mode grabs immediately.
+ * jumps to the finger: once grabbed, movement along the track changes it relatively
+ * (full track length = full range). A mouse in 'hold' mode grabs immediately.
  */
-export function useGrabSlider({ value, min, max, step = 1, disabled, mode = 'thumb', holdMs = VOLUME_HOLD_MS, onChange }: Options) {
+export function useGrabSlider({ value, min, max, step = 1, disabled, mode = 'thumb', holdMs = VOLUME_HOLD_MS, vertical = false, onChange }: Options) {
   const ref = useRef<HTMLDivElement>(null);
   const [grabbed, setGrabbed] = useState(false);
   const grabbedRef = useRef(false);
   const start = useRef<{ x: number; y: number; timer: number } | null>(null);
-  const lastX = useRef(0);
+  const last = useRef(0);
   // Unrounded value while dragging, so small moves add up and clamping re-anchors.
   const exact = useRef(value);
   const valueRef = useRef(value);
@@ -52,11 +54,15 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, mode = 'thu
     return () => el.removeEventListener('touchmove', block);
   }, []);
 
-  function moveTo(x: number) {
-    const width = ref.current?.getBoundingClientRect().width;
-    if (!width) return;
-    exact.current = Math.min(max, Math.max(min, exact.current + ((x - lastX.current) / width) * (max - min)));
-    lastX.current = x;
+  /** Position along the track, growing with the value. */
+  const along = (e: React.PointerEvent) => (vertical ? -e.clientY : e.clientX);
+
+  function moveTo(pos: number) {
+    const rect = ref.current?.getBoundingClientRect();
+    const length = vertical ? rect?.height : rect?.width;
+    if (!length) return;
+    exact.current = Math.min(max, Math.max(min, exact.current + ((pos - last.current) / length) * (max - min)));
+    last.current = pos;
     const v = Number((Math.round(exact.current / step) * step).toFixed(4));
     if (v !== valueRef.current) onChangeRef.current(v);
   }
@@ -92,7 +98,7 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, mode = 'thu
     : {
         onPointerDown: (e: React.PointerEvent) => {
           if (e.button > 0) return;
-          lastX.current = e.clientX;
+          last.current = along(e);
           if (mode === 'thumb') {
             if (nearThumb(e.clientX)) grab(e.pointerId);
             return;
@@ -108,10 +114,10 @@ export function useGrabSlider({ value, min, max, step = 1, disabled, mode = 'thu
           if (grabbedRef.current) {
             // A grabbed slider owns the gesture; the page pager must not swipe.
             e.stopPropagation();
-            moveTo(e.clientX);
+            moveTo(along(e));
             return;
           }
-          lastX.current = e.clientX;
+          last.current = along(e);
           if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > MOVE_TOLERANCE_PX) release();
         },
         onPointerUp: release,
