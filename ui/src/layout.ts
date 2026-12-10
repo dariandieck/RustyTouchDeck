@@ -7,12 +7,23 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
-/** This layout always exists; the UI recreates it from `defaultLayout()` when its file is missing. */
-export const DEFAULT_LAYOUT_ID = 'default';
+/** This layout always exists and keeps its name; the UI recreates it from `defaultLayout()` when its file is missing. */
+export const DEFAULT_LAYOUT = 'default';
 
-/** File-name-safe ID for a new layout (the server accepts a-z, 0-9, - and _). */
-export function newLayoutId(): string {
-  return `l-${uid()}`;
+/** Must match `MAX_NAME_CHARS` in src/http/layouts.rs. */
+export const MAX_LAYOUT_NAME = 40;
+
+/** The name is the file name on the PC: removes what Windows (or a URL) can't take while typing. */
+export function cleanLayoutName(input: string): string {
+  return input.replace(/[<>:"/\\|?*%#\u0000-\u001f\u007f-\u009f]/g, '').replace(/^[ .]+/, '');
+}
+
+/** Why a cleaned name can't be used; empty when it can. */
+export function layoutNameError(name: string, others: string[]): string {
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9]) *(\.|$)/i.test(name)) return 'Name reserved by Windows';
+  if (name.endsWith('.')) return 'Name must not end with a dot';
+  if (others.some((o) => o.toLowerCase() === name.toLowerCase())) return 'Name already exists';
+  return '';
 }
 
 export const DEFAULT_EDGE = 24;
@@ -152,7 +163,6 @@ export function defaultLayout(): Layout {
 
   return {
     version: 1,
-    name: 'Default',
     edge: 55,
     spacing: 11,
     pages: [media, app, rgb, programs, page('Clipboard', 5, undefined, [], 'clipboard')],
@@ -163,6 +173,12 @@ export function defaultLayout(): Layout {
 export function isLayout(value: unknown): value is Layout {
   const v = value as Layout;
   return !!v && Array.isArray(v.pages) && v.pages.length > 0 && v.pages.every((p) => typeof p.id === 'string' && Array.isArray(p.tiles));
+}
+
+/** Older layouts carry a name of their own; now the file name counts. */
+export function withoutName(layout: Layout): Layout {
+  const { name: _, ...rest } = layout as Layout & { name?: string };
+  return rest;
 }
 
 /** Portrait screens are narrower, so fewer columns keep the tiles usable. */

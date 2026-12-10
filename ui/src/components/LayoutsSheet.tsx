@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { DEFAULT_LAYOUT, MAX_LAYOUT_NAME, cleanLayoutName, layoutNameError } from '../layout';
 import { layoutFile, readLayoutFile } from '../layoutFile';
-import type { Layout, LayoutInfo } from '../types';
+import type { Layout } from '../types';
 import { CheckIcon, DownloadIcon } from './Icons';
 import { Sheet } from './Sheet';
 
 interface Props {
   layout: Layout;
-  currentId: string;
   currentName: string;
   /** Saves the current layout, then shows the chosen one. */
-  onSelect: (id: string) => void;
-  onRename: (name: string) => void;
+  onSelect: (name: string) => void;
+  onRename: (name: string) => Promise<void>;
   /** `copy`: start from the current layout, otherwise from the built-in default. */
   onCreate: (name: string, copy: boolean) => void;
   onImport: (layout: Layout) => void;
@@ -23,29 +23,35 @@ interface Props {
  * Everything about layouts: rename the current one, switch to a saved one (applied only
  * with the Apply button), create a new one and edit the current one as JSON.
  */
-export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRename, onCreate, onImport, onReset, onClose }: Props) {
-  const [list, setList] = useState<LayoutInfo[] | null>(null);
+export function LayoutsSheet({ layout, currentName, onSelect, onRename, onCreate, onImport, onReset, onClose }: Props) {
+  const [list, setList] = useState<string[] | null>(null);
   const [listError, setListError] = useState('');
   const [listOpen, setListOpen] = useState(false);
-  const [chosen, setChosen] = useState(currentId);
+  const [chosen, setChosen] = useState(currentName);
+  const [name, setName] = useState(currentName);
   const [newFrom, setNewFrom] = useState<'default' | 'current' | null>(null);
   const [newName, setNewName] = useState('');
   const [jsonOpen, setJsonOpen] = useState(false);
 
+  // Again after a rename.
   useEffect(() => {
+    setChosen(currentName);
+    setName(currentName);
     api
       .layouts()
       .then(setList)
       .catch((e) => setListError(e.message));
-  }, []);
+  }, [currentName]);
+
+  const renamed = name.trim();
+  const renameError = renamed === currentName ? '' : layoutNameError(renamed, (list ?? []).filter((l) => l !== currentName));
+  const created = newName.trim();
+  const createError = layoutNameError(created, list ?? []);
 
   function create() {
-    const copy = newFrom === 'current';
-    onCreate(newName.trim() || (copy ? `${currentName} copy` : 'New layout'), copy);
+    onCreate(created, newFrom === 'current');
     onClose();
   }
-
-  const chosenName = list?.find((l) => l.id === chosen)?.name;
 
   return (
     <Sheet
@@ -54,11 +60,11 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
       onClose={onClose}
       footer={
         <>
-          <span className="muted small">{chosen !== currentId && chosenName ? `Switch to “${chosenName}”` : ''}</span>
+          <span className="muted small">{chosen !== currentName ? `Switch to “${chosen}”` : ''}</span>
           <span className="spacer" />
           <button
             className="btn primary"
-            disabled={chosen === currentId}
+            disabled={chosen === currentName}
             onClick={() => {
               onSelect(chosen);
               onClose();
@@ -69,10 +75,31 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
         </>
       }
     >
-      <label className="field">
+      <div className="field">
         <span>Current layout</span>
-        <input className="input" value={currentName} maxLength={40} onChange={(e) => onRename(e.target.value)} />
-      </label>
+        <form
+          className="row nowrap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onRename(renamed);
+          }}
+        >
+          <input
+            className="input"
+            aria-label="Name of the current layout"
+            value={name}
+            maxLength={MAX_LAYOUT_NAME}
+            disabled={currentName === DEFAULT_LAYOUT}
+            onChange={(e) => setName(cleanLayoutName(e.target.value))}
+          />
+          {renamed !== currentName && (
+            <button className="btn primary" disabled={!renamed || !!renameError}>
+              Rename
+            </button>
+          )}
+        </form>
+        {renameError && <p className="error">{renameError}</p>}
+      </div>
 
       <div className="field">
         <span>Saved layouts</span>
@@ -85,12 +112,12 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
             {!list && !listError && <small className="muted">Loading …</small>}
             <div className="layout-list">
               {list?.map((l) => (
-                <button key={l.id} className={l.id === chosen ? 'on' : ''} onClick={() => setChosen(l.id)}>
+                <button key={l} className={l === chosen ? 'on' : ''} onClick={() => setChosen(l)}>
                   <span>
-                    {l.id === currentId ? currentName || l.name : l.name}
-                    {l.id === currentId && <small className="muted"> (current)</small>}
+                    {l}
+                    {l === currentName && <small className="muted"> (current)</small>}
                   </span>
-                  {l.id === chosen && <CheckIcon />}
+                  {l === chosen && <CheckIcon />}
                 </button>
               ))}
             </div>
@@ -121,15 +148,16 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
               className="input"
               autoFocus
               placeholder="Name of the new layout"
-              maxLength={40}
+              maxLength={MAX_LAYOUT_NAME}
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              onChange={(e) => setNewName(cleanLayoutName(e.target.value))}
             />
-            <button className="btn primary" disabled={!newName.trim()}>
+            <button className="btn primary" disabled={!created || !!createError}>
               Create
             </button>
           </form>
         )}
+        {newFrom && createError && <p className="error">{createError}</p>}
       </div>
 
       <div className="field">
@@ -137,7 +165,7 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
         <button className="btn" onClick={() => setJsonOpen(!jsonOpen)} aria-expanded={jsonOpen}>
           {jsonOpen ? 'Hide JSON' : 'Show JSON of the current layout'}
         </button>
-        {jsonOpen && <JsonEditor layout={layout} onImport={onImport} onReset={onReset} onDone={onClose} />}
+        {jsonOpen && <JsonEditor layout={layout} name={currentName} onImport={onImport} onReset={onReset} onDone={onClose} />}
       </div>
     </Sheet>
   );
@@ -147,7 +175,7 @@ export function LayoutsSheet({ layout, currentId, currentName, onSelect, onRenam
  * Current layout as JSON: back up, edit by hand or move to another PC. The text field
  * shows the layout only; downloaded files also carry the stored images.
  */
-function JsonEditor({ layout, onImport, onReset, onDone }: { layout: Layout; onImport: (l: Layout) => void; onReset: () => void; onDone: () => void }) {
+function JsonEditor({ layout, name, onImport, onReset, onDone }: { layout: Layout; name: string; onImport: (l: Layout) => void; onReset: () => void; onDone: () => void }) {
   const [json, setJson] = useState(() => JSON.stringify(layout, null, 2));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -161,8 +189,7 @@ function JsonEditor({ layout, onImport, onReset, onDone }: { layout: Layout; onI
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const name = (layout.name || 'layout').replace(/[^\w-]+/g, '-').toLowerCase();
-    a.download = `rustytouchdeck-${name}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${name}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

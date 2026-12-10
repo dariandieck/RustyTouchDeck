@@ -83,8 +83,6 @@ export interface Page {
 
 export interface Layout {
   version: 1;
-  /** Shown in the layout list. Missing = the file name. */
-  name?: string;
   pages: Page[];
   /** Space between the tiles and the screen edges in px, for all pages. Missing = DEFAULT_EDGE. */
   edge?: number;
@@ -92,12 +90,6 @@ export interface Layout {
   spacing?: number;
   /** Tiles centered vertically on every page. Missing = top. */
   center?: boolean;
-}
-
-/** Entry of the layout list (`GET /api/layouts`). */
-export interface LayoutInfo {
-  id: string;
-  name: string;
 }
 
 export interface AudioState {

@@ -1,4 +1,4 @@
-import type { Action, AppInfo, AudioState, Catalog, Layout, LayoutInfo, MixerState } from './types';
+import type { Action, AppInfo, AudioState, Catalog, Layout, MixerState } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -81,10 +81,14 @@ export const api = {
   approvalCode: (id: string, code: string) => request<{ ok: true }>('POST', '/api/approval/code', { id, code }),
   cancelApproval: (id: string) => request<{ ok: true }>('POST', '/api/approval/cancel', { id }),
 
-  layouts: () => request<LayoutInfo[]>('GET', '/api/layouts'),
-  layout: (id: string) => request<Layout>('GET', `/api/layouts/${id}`),
+  /** Layout names = their file names on the PC. */
+  layouts: () => request<string[]>('GET', '/api/layouts'),
+  layout: (name: string) => request<Layout>('GET', `/api/layouts/${encodeURIComponent(name)}`),
+  /** Fails when the name is taken. */
+  createLayout: (name: string, layout: Layout) => request<{ ok: true }>('POST', '/api/layouts', { name, layout }),
+  renameLayout: (from: string, to: string) => request<{ ok: true }>('POST', `/api/layouts/${encodeURIComponent(from)}`, { name: to }),
   /** Creates or overwrites. Deleting is only possible on the PC. */
-  saveLayout: (id: string, layout: Layout, opts?: Options) => request<{ ok: true }>('PUT', `/api/layouts/${id}`, layout, opts),
+  saveLayout: (name: string, layout: Layout, opts?: Options) => request<{ ok: true }>('PUT', `/api/layouts/${encodeURIComponent(name)}`, layout, opts),
 
   action: (action: Action) => request<{ ok: true; state: AudioState | null }>('POST', '/api/action', action),
   /** `live`: extra sources to include, e.g. ['rgb']. */

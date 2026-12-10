@@ -135,7 +135,7 @@ fn read_json_max<T: for<'de> Deserialize<'de>>(req: &mut Request, max: u64) -> R
 fn needs_password(method: &Method, path: &str) -> bool {
     match method {
         Method::Put => path.starts_with(layouts::URL_PREFIX),
-        Method::Post => matches!(path, "/api/sounds" | "/api/sound-fetch"),
+        Method::Post => matches!(path, "/api/layouts" | "/api/sounds" | "/api/sound-fetch") || path.starts_with(layouts::URL_PREFIX),
         Method::Get => path == "/api/image-fetch",
         _ => false,
     }
@@ -419,16 +419,53 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
 
         (Method::Get, "/api/layouts") => Reply::json(200, json!(layouts::list(&app.paths.layouts))),
         (Method::Get, p) if p.starts_with(layouts::URL_PREFIX) => {
-            let id = &p[layouts::URL_PREFIX.len()..];
-            match layouts::load(&app.paths.layouts, id) {
+            let name = layouts::name_from_path(p);
+            match layouts::load(&app.paths.layouts, &name) {
                 Some(bytes) => {
-                    log::info(&format!("Layout '{id}' loaded by {client}"));
+                    log::info(&format!("Layout '{name}' loaded by {client}"));
                     Reply::bytes(bytes, "application/json")
                 }
                 None => {
-                    log::info(&format!("Layout '{id}' not found ({client})"));
+                    log::info(&format!("Layout '{name}' not found ({client})"));
                     Reply::error(404, "Layout not found")
                 }
+            }
+        }
+        (Method::Post, "/api/layouts") => {
+            #[derive(Deserialize)]
+            struct New {
+                name: String,
+                layout: Value,
+            }
+            let new: New = match read_json(req) {
+                Ok(n) => n,
+                Err(r) => return r,
+            };
+            match layouts::create(&app.paths.layouts, &new.name, &new.layout) {
+                Ok(()) => {
+                    log::info(&format!("Layout '{}' created by {client}", new.name));
+                    Reply::ok()
+                }
+                Err(e) => Reply::error(400, e),
+            }
+        }
+        // Renames.
+        (Method::Post, p) if p.starts_with(layouts::URL_PREFIX) => {
+            #[derive(Deserialize)]
+            struct Rename {
+                name: String,
+            }
+            let to: Rename = match read_json(req) {
+                Ok(r) => r,
+                Err(r) => return r,
+            };
+            let from = layouts::name_from_path(p);
+            match layouts::rename(&app.paths.layouts, &from, &to.name) {
+                Ok(()) => {
+                    log::info(&format!("Layout '{from}' renamed to '{}' by {client}", to.name));
+                    Reply::ok()
+                }
+                Err(e) => Reply::error(400, e),
             }
         }
         // Creates or overwrites. There is deliberately no DELETE: layouts are deleted on the PC.
@@ -437,10 +474,10 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 Ok(v) => v,
                 Err(r) => return r,
             };
-            let id = &p[layouts::URL_PREFIX.len()..];
-            match layouts::save(&app.paths.layouts, id, &layout) {
+            let name = layouts::name_from_path(p);
+            match layouts::save(&app.paths.layouts, &name, &layout) {
                 Ok(()) => {
-                    log::info(&format!("Layout '{id}' saved by {client}"));
+                    log::info(&format!("Layout '{name}' saved by {client}"));
                     Reply::ok()
                 }
                 Err(e) => Reply::error(400, e),

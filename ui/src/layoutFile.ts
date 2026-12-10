@@ -1,6 +1,6 @@
 import { api } from './api';
 import { LOCAL_IMAGE, imageName, toDataUrl } from './image';
-import { isLayout } from './layout';
+import { isLayout, withoutName } from './layout';
 import type { Layout } from './types';
 
 /** A downloaded layout: the layout plus its stored images as data URLs, keyed by server path. */
@@ -29,7 +29,8 @@ export async function layoutFile(layout: Layout): Promise<string> {
 export async function readLayoutFile(json: string): Promise<Layout> {
   const parsed = JSON.parse(json) as LayoutFile;
   if (!isLayout(parsed)) throw new Error('Not a valid layout');
-  const { images, ...layout } = parsed;
+  const { images, ...rest } = parsed;
+  const layout = withoutName(rest);
   if (!images) return layout;
   const moved = new Map<string, string>();
   for (const [path, data] of Object.entries(images)) {

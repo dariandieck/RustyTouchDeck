@@ -1,60 +1,81 @@
-//! Several layouts as `layouts/<id>.json`. Every device can list, read, create and
-//! overwrite them; deleting is only possible on the PC (delete the file).
-//! The layout `default` always exists: the UI recreates it when its file is missing.
+//! Several layouts as `layouts/<name>.json`; the file name is the layout's name. Every device
+//! can list, read, create, rename and overwrite them; deleting is only possible on the PC
+//! (delete the file). The layout `default` always exists: the UI recreates it when its file is
+//! missing, so it keeps its name.
 
+use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
-pub const URL_PREFIX: &str = "/api/layouts/";
-const DEFAULT_ID: &str = "default";
+use super::files;
 
-/// IDs become file names, so only a safe character set is allowed.
-fn valid_id(id: &str) -> bool {
-    (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+pub const URL_PREFIX: &str = "/api/layouts/";
+const DEFAULT_NAME: &str = "default";
+const MAX_NAME_CHARS: usize = 40;
+
+fn valid_name(name: &str) -> bool {
+    name.chars().count() <= MAX_NAME_CHARS && files::valid_name(name)
 }
 
-fn file(dir: &Path, id: &str) -> Option<PathBuf> {
-    valid_id(id).then(|| dir.join(format!("{id}.json")))
+/// Layout name in a request path, without `URL_PREFIX`.
+pub fn name_from_path(path: &str) -> String {
+    files::decode_percent(&path[URL_PREFIX.len()..], false)
+}
+
+fn file(dir: &Path, name: &str) -> std::io::Result<PathBuf> {
+    if !valid_name(name) {
+        return Err(Error::new(ErrorKind::InvalidInput, "Invalid layout name"));
+    }
+    Ok(dir.join(format!("{name}.json")))
+}
+
+fn taken(name: &str) -> Error {
+    Error::new(ErrorKind::AlreadyExists, format!("Layout “{name}” already exists"))
 }
 
 /// Moves the single `layout.json` of older versions to `layouts/default.json`.
 pub fn migrate(legacy: &Path, dir: &Path) {
-    let target = dir.join(format!("{DEFAULT_ID}.json"));
+    let target = dir.join(format!("{DEFAULT_NAME}.json"));
     if legacy.exists() && !target.exists() {
         let _ = std::fs::rename(legacy, target);
     }
 }
 
-/// `[{ id, name }]`, the default layout first, then by name.
-pub fn list(dir: &Path) -> Vec<Value> {
-    let mut items: Vec<(String, String)> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let id = name.strip_suffix(".json")?.to_string();
-            if !valid_id(&id) {
-                return None;
-            }
-            let layout: Value = serde_json::from_slice(&std::fs::read(entry.path()).ok()?).ok()?;
-            let title = layout.get("name").and_then(Value::as_str).filter(|n| !n.trim().is_empty());
-            let title = title.map(str::to_string).unwrap_or_else(|| if id == DEFAULT_ID { "Default".into() } else { id.clone() });
-            Some((id, title))
-        })
-        .collect();
-    items.sort_by_key(|(id, name)| (id != DEFAULT_ID, name.to_lowercase()));
-    items.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect()
+/// Names, the default layout first, then alphabetically.
+pub fn list(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = layout_files(dir).into_iter().map(|(name, _)| name).collect();
+    names.sort_by_key(|n| (n != DEFAULT_NAME, n.to_lowercase()));
+    names
 }
 
-pub fn load(dir: &Path, id: &str) -> Option<Vec<u8>> {
-    std::fs::read(file(dir, id)?).ok()
+pub fn load(dir: &Path, name: &str) -> Option<Vec<u8>> {
+    std::fs::read(file(dir, name).ok()?).ok()
 }
 
-pub fn save(dir: &Path, id: &str, layout: &Value) -> std::io::Result<()> {
-    let path = file(dir, id).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "Invalid layout ID"))?;
+/// Like `save`, but never overwrites another layout.
+pub fn create(dir: &Path, name: &str, layout: &Value) -> std::io::Result<()> {
+    if file(dir, name)?.exists() {
+        return Err(taken(name));
+    }
+    save(dir, name, layout)
+}
+
+pub fn rename(dir: &Path, from: &str, to: &str) -> std::io::Result<()> {
+    if from == DEFAULT_NAME {
+        return Err(Error::new(ErrorKind::InvalidInput, "The default layout keeps its name"));
+    }
+    let (source, target) = (file(dir, from)?, file(dir, to)?);
+    // Windows ignores the case, so changing only the case finds the layout itself.
+    if target.exists() && from.to_lowercase() != to.to_lowercase() {
+        return Err(taken(to));
+    }
+    std::fs::rename(source, target)
+}
+
+pub fn save(dir: &Path, name: &str, layout: &Value) -> std::io::Result<()> {
+    let path = file(dir, name)?;
     // Write to a temp file first, then rename: no half-written layout on crash.
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, layout.to_string())?;
@@ -120,8 +141,8 @@ fn layout_files(dir: &Path) -> Vec<(String, PathBuf)> {
         .flatten()
         .flatten()
         .filter_map(|e| {
-            let id = e.file_name().to_string_lossy().strip_suffix(".json")?.to_string();
-            valid_id(&id).then(|| (id, e.path()))
+            let name = e.file_name().to_string_lossy().strip_suffix(".json")?.to_string();
+            valid_name(&name).then(|| (name, e.path()))
         })
         .collect();
     files.sort();
@@ -150,13 +171,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids() {
-        assert!(valid_id("default"));
-        assert!(valid_id("l-3f2a_9"));
-        assert!(!valid_id(""));
-        assert!(!valid_id("../config"));
-        assert!(!valid_id("A"));
-        assert!(!valid_id(&"a".repeat(41)));
+    fn names() {
+        for ok in ["default", "New default", "Büro (2)", "v1.2"] {
+            assert!(valid_name(ok), "{ok}");
+        }
+        for bad in ["", "../config", "a/b", "a:b", "what?", " a", "a.", "con", "NUL.x", &"a".repeat(41)] {
+            assert!(!valid_name(bad), "{bad}");
+        }
+        assert_eq!(name_from_path("/api/layouts/New%20default"), "New default");
+    }
+
+    #[test]
+    fn create_and_rename() {
+        let dir = std::env::temp_dir().join(format!("rtd-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let l = json!({ "pages": [] });
+        save(&dir, "default", &l).unwrap();
+        create(&dir, "Work", &l).unwrap();
+        create(&dir, "games", &l).unwrap();
+        assert!(create(&dir, "work", &l).is_err());
+        assert!(rename(&dir, "Work", "Games").is_err());
+        assert!(rename(&dir, "default", "x").is_err());
+        assert!(rename(&dir, "Work", "a/b").is_err());
+        rename(&dir, "Work", "work").unwrap();
+        rename(&dir, "work", "Office").unwrap();
+        assert_eq!(list(&dir), ["default", "games", "Office"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
