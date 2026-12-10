@@ -306,10 +306,6 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             log::info(&format!("Password confirmed from {client}"));
             Reply::ok()
         }
-        (Method::Post, "/api/elevate/end") => {
-            app.sessions.end_elevation(tok);
-            Reply::ok()
-        }
 
         (Method::Post, "/api/logout") => {
             if let Some(t) = token {

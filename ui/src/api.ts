@@ -70,7 +70,6 @@ export const api = {
   logout: () => request<{ ok: true }>('POST', '/api/logout', {}),
   /** Password again on a signed-in device. */
   elevate: (password: string) => request<{ ok: true }>('POST', '/api/elevate', { password }),
-  endElevation: () => request<{ ok: true }>('POST', '/api/elevate/end', {}),
 
   layouts: () => request<LayoutInfo[]>('GET', '/api/layouts'),
   layout: (id: string) => request<Layout>('GET', `/api/layouts/${id}`),

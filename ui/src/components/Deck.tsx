@@ -400,13 +400,6 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     setEditing(true);
   }, [ensureElevated]);
 
-  // Leaving edit mode ends the password confirmation, after the last change is saved.
-  const wasEditing = useRef(false);
-  useEffect(() => {
-    if (wasEditing.current && !editing) flushSave().finally(() => api.endElevation().catch(() => {}));
-    wasEditing.current = editing;
-  }, [editing, flushSave]);
-
   function saveTile(sourcePageId: string, tile: Tile, targetPageId: string) {
     update((l) => ({
       ...l,

@@ -116,10 +116,6 @@ impl Sessions {
         }
     }
 
-    pub fn end_elevation(&self, token: &str) {
-        self.elevated.lock().unwrap().remove(token);
-    }
-
     pub fn create(&self, ip: &str, agent: String) -> String {
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).expect("Random source unavailable");
