@@ -16,7 +16,7 @@ interface Props {
   empty: { label: string; svg: string };
   /** Offers `empty` as a choice too. */
   clearable?: boolean;
-  groups: { label: string; items: PickItem[] }[];
+  groups: { label?: string; items: PickItem[] }[];
   value?: string;
   onPick: (value: string) => void;
 }
@@ -66,8 +66,8 @@ export function ListPicker({ label, empty, clearable, groups, value, onPick }: P
             </button>
           )}
           {groups.map((g) => (
-            <div key={g.label} className="action-group">
-              <small className="muted">{g.label}</small>
+            <div key={g.label ?? ''} className="action-group">
+              {g.label && <small className="muted">{g.label}</small>}
               {g.items.map((i) => (
                 <button key={i.value} className={[i.value === value && 'on', i.blocked && 'blocked'].filter(Boolean).join(' ')} onClick={() => pick(i.value)}>
                   <ItemLabel {...i} />

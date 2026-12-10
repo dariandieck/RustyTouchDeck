@@ -146,10 +146,11 @@ export interface DeckState extends AudioState {
   keepAwake: boolean;
 }
 
+/** Entry of config.toml a button can start; `kind` is also the action type. */
 export interface CatalogAction {
+  kind: 'program' | 'open' | 'script';
   id: string;
   name: string;
-  kind: 'program' | 'open' | 'script';
   /** Not allowed by `allowed_actions` in config.toml. */
   blocked?: boolean;
 }

@@ -19,14 +19,18 @@ use std::time::Duration;
 use anyhow::Result;
 use serde::Deserialize;
 
-use crate::config::Config;
+use crate::config::{Config, ENTRY_KINDS};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
 pub enum Action {
-    /// Program/script/target from `config.toml` by ID.
-    #[serde(rename = "program.run")]
-    ProgramRun { id: String },
+    /// Entries of `config.toml` by ID (see config::ENTRY_KINDS).
+    #[serde(rename = "program")]
+    Program { id: String },
+    #[serde(rename = "open")]
+    Open { id: String },
+    #[serde(rename = "script")]
+    Script { id: String },
     /// Web address in the default browser (http/https only).
     #[serde(rename = "url.open")]
     UrlOpen { url: String },
@@ -116,7 +120,9 @@ pub enum Action {
 
 pub fn execute(action: &Action, cfg: &Config) -> Result<()> {
     match action {
-        Action::ProgramRun { id } => process::run(id, cfg),
+        Action::Program { id } => process::run_program(id, cfg),
+        Action::Open { id } => process::open_target(id, cfg),
+        Action::Script { id } => process::run_script(id, cfg),
         Action::UrlOpen { url } => process::open_url(url),
 
         Action::Keys { combo } => input::send_combo(combo),
@@ -184,26 +190,30 @@ pub fn all_types() -> Vec<String> {
     list.split('`').skip(1).step_by(2).filter(|t| *t != "sequence").map(String::from).collect()
 }
 
-/// Entry of `allowed_actions` that allows a single program: `program.run.` + its ID.
-pub fn program_type(id: &str) -> String {
-    format!("program.run.{id}")
+/// `allowed_actions` names entries of config.toml by their key (`program.spotify`), everything
+/// else by its type.
+fn key(action: &serde_json::Value) -> String {
+    let ty = action["type"].as_str().unwrap_or_default();
+    if ENTRY_KINDS.contains(&ty) { format!("{ty}.{}", action["id"].as_str().unwrap_or_default()) } else { ty.to_string() }
 }
 
-/// The first type of the action, or of a macro's steps, that `allowed` doesn't cover.
-/// `program.run` covers every program, else the program itself has to be listed.
-pub fn blocked_type(action: &serde_json::Value, allowed: &[String]) -> Option<String> {
-    let ty = action["type"].as_str().unwrap_or_default();
-    if ty == "sequence" {
-        return action["steps"].as_array()?.iter().find_map(|s| blocked_type(s, allowed));
+/// The action itself, or each step of a macro.
+fn steps(action: &serde_json::Value) -> Vec<&serde_json::Value> {
+    match action["type"].as_str() {
+        Some("sequence") => action["steps"].as_array().into_iter().flatten().flat_map(steps).collect(),
+        _ => vec![action],
     }
-    if crate::config::matches(allowed, ty) {
-        return None;
-    }
-    if ty == "program.run" {
-        let program = program_type(action["id"].as_str().unwrap_or_default());
-        return (!crate::config::matches(allowed, &program)).then_some(program);
-    }
-    Some(ty.to_string())
+}
+
+/// Key of the first action or macro step that `allowed` doesn't cover.
+pub fn blocked(action: &serde_json::Value, allowed: &[String]) -> Option<String> {
+    steps(action).into_iter().map(key).find(|k| !crate::config::matches(allowed, k))
+}
+
+/// Key of the first action or macro step whose entry is not in config.toml (renamed, deleted).
+pub fn missing(action: &serde_json::Value, cfg: &Config) -> Option<String> {
+    let entries: Vec<String> = cfg.entries().iter().map(|e| e.key()).collect();
+    steps(action).into_iter().filter(|a| a["type"].as_str().is_some_and(|t| ENTRY_KINDS.contains(&t))).map(key).find(|k| !entries.contains(k))
 }
 
 #[cfg(test)]
@@ -215,7 +225,7 @@ mod tests {
     fn types() {
         let all = all_types();
         assert!(all.len() > 20, "{all:?}");
-        for t in ["program.run", "url.open", "media.next", "audio.app_volume", "rgb.apply_effect"] {
+        for t in ["program", "open", "script", "url.open", "media.next", "audio.app_volume", "rgb.apply_effect"] {
             assert!(all.iter().any(|a| a == t), "{t} missing in {all:?}");
         }
         assert!(!all.iter().any(|a| a == "sequence"));
@@ -224,27 +234,32 @@ mod tests {
     #[test]
     fn blocking() {
         let allowed = ["media.*", "audio.volume_*", "rgb.next"].map(String::from);
-        assert_eq!(blocked_type(&json!({ "type": "media.next" }), &allowed), None);
-        assert_eq!(blocked_type(&json!({ "type": "audio.volume_set", "value": 3 }), &allowed), None);
-        assert_eq!(blocked_type(&json!({ "type": "audio.mute_toggle" }), &allowed), Some("audio.mute_toggle".into()));
-        assert_eq!(blocked_type(&json!({ "type": "rgb.next_x" }), &allowed), Some("rgb.next_x".into()));
+        assert_eq!(blocked(&json!({ "type": "media.next" }), &allowed), None);
+        assert_eq!(blocked(&json!({ "type": "audio.volume_set", "value": 3 }), &allowed), None);
+        assert_eq!(blocked(&json!({ "type": "audio.mute_toggle" }), &allowed), Some("audio.mute_toggle".into()));
+        assert_eq!(blocked(&json!({ "type": "rgb.next_x" }), &allowed), Some("rgb.next_x".into()));
         let mac = json!({ "type": "sequence", "steps": [{ "type": "media.next" }, { "type": "input.keys", "combo": "win+r" }] });
-        assert_eq!(blocked_type(&mac, &allowed), Some("input.keys".into()));
-        assert_eq!(blocked_type(&json!({ "type": "url.open" }), &["*".to_string()]), None);
+        assert_eq!(blocked(&mac, &allowed), Some("input.keys".into()));
+        assert_eq!(blocked(&json!({ "type": "url.open" }), &["*".to_string()]), None);
     }
 
     #[test]
-    fn single_programs() {
-        let run = |id: &str| json!({ "type": "program.run", "id": id });
-        let allowed = ["program.run.taskmanager", "program.run.steam_*"].map(String::from);
-        assert_eq!(blocked_type(&run("taskmanager"), &allowed), None);
-        assert_eq!(blocked_type(&run("steam_game"), &allowed), None);
-        assert_eq!(blocked_type(&run("taskmanager2"), &allowed), Some("program.run.taskmanager2".into()));
-        assert_eq!(blocked_type(&json!({ "type": "program.run" }), &allowed), Some("program.run.".into()));
-        let mac = json!({ "type": "sequence", "steps": [run("taskmanager"), run("notepad")] });
-        assert_eq!(blocked_type(&mac, &allowed), Some("program.run.notepad".into()));
-        for all in ["program.run", "program.*", "program.run.*", "*"] {
-            assert_eq!(blocked_type(&run("notepad"), &[all.to_string()]), None);
-        }
+    fn entries() {
+        let entry = |kind: &str, id: &str| json!({ "type": kind, "id": id });
+        let allowed = ["program.spotify", "open.steam_*"].map(String::from);
+        assert_eq!(blocked(&entry("program", "spotify"), &allowed), None);
+        assert_eq!(blocked(&entry("open", "steam_x"), &allowed), None);
+        assert_eq!(blocked(&entry("program", "spotify2"), &allowed), Some("program.spotify2".into()));
+        assert_eq!(blocked(&entry("script", "spotify"), &allowed), Some("script.spotify".into()));
+        assert_eq!(blocked(&json!({ "type": "program" }), &allowed), Some("program.".into()));
+        let mac = json!({ "type": "sequence", "steps": [entry("program", "spotify"), entry("script", "lock")] });
+        assert_eq!(blocked(&mac, &allowed), Some("script.lock".into()));
+        // "open.*" means entries, not any URL.
+        assert_eq!(blocked(&json!({ "type": "url.open", "url": "x.y" }), &["open.*".to_string()]), Some("url.open".into()));
+
+        let cfg: Config = toml::from_str("password = 'x'\n[program.spotify]\npath = 's.exe'").unwrap();
+        assert_eq!(missing(&entry("program", "spotify"), &cfg), None);
+        assert_eq!(missing(&mac, &cfg), Some("script.lock".into()));
+        assert_eq!(missing(&json!({ "type": "media.next" }), &cfg), None);
     }
 }

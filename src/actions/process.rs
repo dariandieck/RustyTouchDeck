@@ -9,55 +9,60 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{PCWSTR, w};
 
-use crate::config::{ActionKind, Config, Shell};
+use crate::config::{Config, Shell};
 use crate::log;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-pub fn run(id: &str, cfg: &Config) -> Result<()> {
-    let def = cfg.actions.get(id).ok_or_else(|| anyhow!("Action '{id}' not in config.toml"))?;
-    match &def.kind {
-        ActionKind::Program { path, args, cwd } => {
-            let path = expand_env(path);
-            let mut cmd = Command::new(&path);
-            cmd.args(args.iter().map(|a| expand_env(a)));
-            match cwd {
-                Some(dir) => cmd.current_dir(expand_env(dir)),
-                None => match Path::new(&path).parent() {
-                    Some(parent) if parent.is_dir() => cmd.current_dir(parent),
-                    _ => &mut cmd,
-                },
-            };
-            cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-            cmd.spawn().with_context(|| format!("Failed to start {path}"))?;
-            Ok(())
-        }
-        ActionKind::Open { target } => open(&expand_env(target)),
-        ActionKind::Script { shell, file, inline, args, cwd, hidden } => {
-            let mut cmd = script_command(*shell, file.as_deref(), inline.as_deref())?;
-            cmd.args(args.iter().map(|a| expand_env(a)));
-            if let Some(dir) = cwd {
-                cmd.current_dir(expand_env(dir));
-            }
-            if *hidden {
-                cmd.creation_flags(CREATE_NO_WINDOW);
-            }
-            cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
-            let child = cmd.spawn().with_context(|| format!("Cannot start script '{id}'"))?;
-            // Wait for the result in the background and only log it, so the button responds immediately.
-            let id = id.to_string();
-            std::thread::spawn(move || match child.wait_with_output() {
-                Ok(out) if out.status.success() => log::info(&format!("Script '{id}' finished")),
-                Ok(out) => log::error(&format!(
-                    "Script '{id}' exit {:?}: {}",
-                    out.status.code(),
-                    String::from_utf8_lossy(&out.stderr).chars().take(500).collect::<String>()
-                )),
-                Err(e) => log::error(&format!("Script '{id}': {e}")),
-            });
-            Ok(())
-        }
+fn not_found(kind: &str, id: &str) -> anyhow::Error {
+    anyhow!("{kind}.{id} is not in config.toml")
+}
+
+pub fn run_program(id: &str, cfg: &Config) -> Result<()> {
+    let def = cfg.program.get(id).ok_or_else(|| not_found("program", id))?;
+    let path = expand_env(&def.path);
+    let mut cmd = Command::new(&path);
+    cmd.args(def.args.iter().map(|a| expand_env(a)));
+    match &def.cwd {
+        Some(dir) => cmd.current_dir(expand_env(dir)),
+        None => match Path::new(&path).parent() {
+            Some(parent) if parent.is_dir() => cmd.current_dir(parent),
+            _ => &mut cmd,
+        },
+    };
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.spawn().with_context(|| format!("Failed to start {path}"))?;
+    Ok(())
+}
+
+pub fn open_target(id: &str, cfg: &Config) -> Result<()> {
+    open(&expand_env(&cfg.open.get(id).ok_or_else(|| not_found("open", id))?.target))
+}
+
+pub fn run_script(id: &str, cfg: &Config) -> Result<()> {
+    let def = cfg.script.get(id).ok_or_else(|| not_found("script", id))?;
+    let mut cmd = script_command(def.shell, def.file.as_deref(), def.inline.as_deref())?;
+    cmd.args(def.args.iter().map(|a| expand_env(a)));
+    if let Some(dir) = &def.cwd {
+        cmd.current_dir(expand_env(dir));
     }
+    if def.hidden {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let child = cmd.spawn().with_context(|| format!("Cannot start script '{id}'"))?;
+    // Wait for the result in the background and only log it, so the button responds immediately.
+    let id = id.to_string();
+    std::thread::spawn(move || match child.wait_with_output() {
+        Ok(out) if out.status.success() => log::info(&format!("Script '{id}' finished")),
+        Ok(out) => log::error(&format!(
+            "Script '{id}' exit {:?}: {}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).chars().take(500).collect::<String>()
+        )),
+        Err(e) => log::error(&format!("Script '{id}': {e}")),
+    });
+    Ok(())
 }
 
 fn script_command(shell: Shell, file: Option<&str>, inline: Option<&str>) -> Result<Command> {

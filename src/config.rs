@@ -80,9 +80,13 @@ pub struct Config {
     pub signalrgb: SignalRgbConfig,
     #[serde(default)]
     pub security: SecurityConfig,
-    /// Predefined programs/scripts. Key = ID referenced by the tablet.
+    /// What devices may start, by ID. `<kind>.<id>` is the key in buttons and `allowed_actions`.
     #[serde(default)]
-    pub actions: BTreeMap<String, ActionDef>,
+    pub program: BTreeMap<String, Program>,
+    #[serde(default)]
+    pub open: BTreeMap<String, Open>,
+    #[serde(default)]
+    pub script: BTreeMap<String, Script>,
 }
 
 fn default_bind() -> String {
@@ -104,8 +108,8 @@ pub struct SignalRgbConfig {
 #[serde(default)]
 pub struct SecurityConfig {
     /// Action types devices may run: exact (`media.next`), a prefix with `*` (`media.*`,
-    /// `audio.volume_*`) or `*` for all. `program.run.<id>` allows a single program. Macros
-    /// need every step allowed.
+    /// `audio.volume_*`) or `*` for all. Entries of this file by their key
+    /// (`program.spotify`, `open.*`). Macros need every step allowed.
     pub allowed_actions: Vec<String>,
 }
 
@@ -124,36 +128,62 @@ pub fn matches(patterns: &[String], ty: &str) -> bool {
     })
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct ActionDef {
-    pub name: Option<String>,
-    #[serde(flatten)]
-    pub kind: ActionKind,
+/// Tables of config.toml with entries a device can start; also the action types.
+pub const ENTRY_KINDS: [&str; 3] = ["program", "open", "script"];
+
+pub struct Entry<'a> {
+    pub kind: &'static str,
+    pub id: &'a str,
+    pub name: &'a str,
 }
 
+impl Entry<'_> {
+    pub fn key(&self) -> String {
+        format!("{}.{}", self.kind, self.id)
+    }
+}
+
+impl Config {
+    pub fn entries(&self) -> Vec<Entry<'_>> {
+        fn list<'a, T>(kind: &'static str, map: &'a BTreeMap<String, T>, name: fn(&T) -> &Option<String>) -> impl Iterator<Item = Entry<'a>> {
+            map.iter().map(move |(id, def)| Entry { kind, id, name: name(def).as_deref().unwrap_or(id) })
+        }
+        list("program", &self.program, |d| &d.name)
+            .chain(list("open", &self.open, |d| &d.name))
+            .chain(list("script", &self.script, |d| &d.name))
+            .collect()
+    }
+}
+
+/// Starts an .exe directly.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum ActionKind {
-    /// Starts an .exe directly.
-    Program {
-        path: String,
-        #[serde(default)]
-        args: Vec<String>,
-        cwd: Option<String>,
-    },
-    /// Opens a file, folder, shortcut or URL (also steam://, discord:// ...) like a double-click.
-    Open { target: String },
-    /// Runs a script with an interpreter.
-    Script {
-        shell: Shell,
-        file: Option<String>,
-        inline: Option<String>,
-        #[serde(default)]
-        args: Vec<String>,
-        cwd: Option<String>,
-        #[serde(default = "yes")]
-        hidden: bool,
-    },
+pub struct Program {
+    pub name: Option<String>,
+    pub path: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    pub cwd: Option<String>,
+}
+
+/// Opens a file, folder, shortcut or URL (also steam://, discord:// ...) like a double-click.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Open {
+    pub name: Option<String>,
+    pub target: String,
+}
+
+/// Runs a script with an interpreter.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Script {
+    pub name: Option<String>,
+    pub shell: Shell,
+    pub file: Option<String>,
+    pub inline: Option<String>,
+    #[serde(default)]
+    pub args: Vec<String>,
+    pub cwd: Option<String>,
+    #[serde(default = "yes")]
+    pub hidden: bool,
 }
 
 fn yes() -> bool {
@@ -273,9 +303,11 @@ fn synced_security(text: &str) -> Option<String> {
 
     let defaults = SecurityConfig::default();
     let has = |key: &str| section.is_some_and(|s| s.contains_key(key));
-    let programs = table.get("actions").and_then(toml::Value::as_table);
-    let programs: Vec<&str> = programs.map(|a| a.keys().map(String::as_str).collect()).unwrap_or_default();
-    let mut block = action_list(&programs);
+    let entries = ENTRY_KINDS.iter().flat_map(|kind| {
+        let ids = table.get(*kind).and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+        ids.into_iter().map(move |id| format!("{kind}.{id}"))
+    });
+    let mut block = action_list(entries.collect());
     if !has("allowed_actions") {
         block.push(String::new());
         block.push("# Action types devices may run: exact, a group like \"media.*\" or \"*\" for all.".into());
@@ -289,11 +321,12 @@ fn synced_security(text: &str) -> Option<String> {
     new.parse::<toml::Table>().ok().map(|_| new)
 }
 
-/// One comment line per group (`media`, `audio` …), wrapped. `programs`: IDs from `[actions]`.
-fn action_list(programs: &[&str]) -> Vec<String> {
-    let mut types = crate::actions::all_types();
+/// One comment line per group (`media`, `audio` …), wrapped. `entries`: keys of this file's
+/// programs, targets and scripts, listed instead of their types.
+fn action_list(entries: Vec<String>) -> Vec<String> {
     // A quoted key could hold a line break, which would end the comment.
-    types.extend(programs.iter().filter(|id| !id.contains(char::is_control)).map(|id| crate::actions::program_type(id)));
+    let mut types: Vec<String> = entries.into_iter().filter(|key| !key.contains(char::is_control)).collect();
+    types.extend(crate::actions::all_types().into_iter().filter(|t| !ENTRY_KINDS.contains(&t.as_str())));
     let mut groups: Vec<Vec<String>> = Vec::new();
     for t in types {
         let group = t.split('.').next().unwrap_or_default().to_string();
@@ -317,9 +350,9 @@ fn action_list(programs: &[&str]) -> Vec<String> {
         }
         lines.push(line);
     }
-    lines.push("# program.run allows all programs, program.run.<id> a single one.".into());
-    lines.push("# Riskier: program.run, url.open, sound.play and input.* (keys and text can do".into());
-    lines.push("# anything a user at the keyboard can).".into());
+    lines.push("# program.*, open.* and script.* allow all entries of this file of that kind.".into());
+    lines.push("# Riskier: program.*, open.*, script.*, url.open, sound.play and input.* (keys and text".into());
+    lines.push("# can do anything a user at the keyboard can).".into());
     lines.push(LIST_END.into());
     lines
 }
@@ -357,46 +390,40 @@ effects = [
 [security]
 
 # ---------------------------------------------------------------------------
-# Actions: programs and scripts the device is allowed to trigger.
-# name: shown in the device editor (the ID when missing), can be changed any time.
-# <id> in [actions.<id>]: stored in the buttons and used in allowed_actions as
-# program.run.<id>. Changing it disconnects existing buttons.
+# What the device is allowed to start. The key, e.g. program.notepad, is stored in the
+# buttons and used in allowed_actions; changing it disconnects existing buttons.
 #
-# kind = "program"  -> start an .exe directly (path, args, cwd)
-# kind = "open"     -> open a file, folder, .lnk or URL (target)
-# kind = "script"   -> run a script (shell, file OR inline, args, cwd, hidden)
-#                      shell: powershell | pwsh | cmd | python | node | bash
+# [program.<id>]  start an .exe directly (path, args, cwd)
+# [open.<id>]     open a file, folder, .lnk or URL (target)
+# [script.<id>]   run a script (shell, file OR inline, args, cwd, hidden)
+#                 shell: powershell | pwsh | cmd | python | node | bash
+#
+# name: shown in the device editor (the ID when missing), can be changed any time.
 # Put paths in 'single quotes', then backslashes are no problem.
 # ---------------------------------------------------------------------------
 
-[actions.notepad]
+[program.notepad]
 name = "Notepad"
-kind = "program"
 path = 'C:\Windows\System32\notepad.exe'
 
-[actions.explorer]
-name = "Downloads"
-kind = "open"
-target = '%USERPROFILE%\Downloads'
-
-[actions.taskmanager]
+[program.task_manager]
 name = "Task Manager"
-kind = "program"
 path = 'C:\Windows\System32\Taskmgr.exe'
 
-[actions.spotify]
+[program.spotify]
 name = "Spotify"
-kind = "program"
 path = '%APPDATA%\Spotify\Spotify.exe'
 
-[actions.steam_game]
+[open.downloads_directory]
+name = "Downloads"
+target = '%USERPROFILE%\Downloads'
+
+[open.steam_clustertruck]
 name = "Clustertruck"
-kind = "open"
 target = "steam://rungameid/397950"
 
-[actions.lock]
+[script.lock]
 name = "Lock"
-kind = "script"
 shell = "cmd"
 inline = "rundll32.exe user32.dll,LockWorkStation"
 "#;
@@ -405,7 +432,7 @@ inline = "rundll32.exe user32.dll,LockWorkStation"
 mod tests {
     use super::*;
 
-    const OLD: &str = "password = \"x\"\n\n[actions.notepad]\nkind = \"program\"\npath = 'n.exe'\n";
+    const OLD: &str = "password = \"x\"\n\n[program.notepad]\npath = 'n.exe'\n\n[script.lock]\nshell = \"cmd\"\n";
 
     #[test]
     fn adds_section_with_defaults() {
@@ -414,7 +441,9 @@ mod tests {
         assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
         assert!(new.contains("#   media.play_pause, media.next"));
         assert!(new.contains("url.open"));
-        assert!(new.contains("program.run, program.run.notepad"));
+        assert!(new.contains("#   program.notepad\n#   script.lock\n"));
+        let keys: Vec<String> = cfg.entries().iter().map(Entry::key).collect();
+        assert_eq!(keys, ["program.notepad", "script.lock"]);
         // Stable: a second start changes nothing.
         assert_eq!(synced_security(&new).unwrap(), new);
     }

@@ -20,6 +20,7 @@ use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 
 use crate::actions::{self, Action, audio, clipboard, media, mixer, rgb, sound};
 use crate::app::App;
+use crate::config::{Config, ENTRY_KINDS};
 use crate::log;
 use approval::{Outcome, Phase, Purpose};
 
@@ -146,18 +147,16 @@ fn password_needed() -> Reply {
     Reply::json(403, json!({ "ok": false, "error": "Password needed", "elevate": true }))
 }
 
-fn program_blocked(cfg: &crate::config::Config, id: &str) -> bool {
-    actions::blocked_type(&json!({ "type": "program.run", "id": id }), &cfg.security.allowed_actions).is_some()
-}
-
-/// Action types `allowed_actions` doesn't cover. `program.run` is only one of them when no
-/// program at all is allowed.
-fn blocked_types(cfg: &crate::config::Config) -> Vec<String> {
-    let any_program = cfg.actions.keys().any(|id| !program_blocked(cfg, id));
-    actions::all_types()
-        .into_iter()
-        .filter(|t| !crate::config::matches(&cfg.security.allowed_actions, t) && !(t == "program.run" && any_program))
-        .collect()
+/// Action types `allowed_actions` doesn't cover. Of the entry kinds only those without any
+/// allowed entry.
+fn blocked_types(cfg: &Config) -> Vec<String> {
+    let allowed = |key: &str| crate::config::matches(&cfg.security.allowed_actions, key);
+    let entries = cfg.entries();
+    let blocked = |ty: &String| match ENTRY_KINDS.contains(&ty.as_str()) {
+        true => !allowed(&format!("{ty}.")) && !entries.iter().any(|e| e.kind == ty && allowed(&e.key())),
+        false => !allowed(ty),
+    };
+    actions::all_types().into_iter().filter(blocked).collect()
 }
 
 /// Fills in the device's network name in the background.
@@ -493,9 +492,14 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 Ok(a) => a,
                 Err(e) => return Reply::error(400, format!("Invalid JSON: {e}")),
             };
-            if let Some(ty) = actions::blocked_type(&raw, &cfg.security.allowed_actions) {
-                log::info(&format!("Action {ty} from {client} blocked by allowed_actions"));
-                return Reply::error(403, format!("{ty} is blocked in config.toml"));
+            // First, since a renamed entry is usually not allowed under its old key either.
+            if let Some(key) = actions::missing(&raw, &cfg) {
+                log::info(&format!("Action {key} from {client} is not in config.toml"));
+                return Reply::error(404, format!("{key} is not in config.toml"));
+            }
+            if let Some(key) = actions::blocked(&raw, &cfg.security.allowed_actions) {
+                log::info(&format!("Action {key} from {client} blocked by allowed_actions"));
+                return Reply::error(403, format!("{key} is blocked in config.toml"));
             }
             if !layouts::allows(&app.paths.layouts, &raw, &clipboard::history) && !app.sessions.is_elevated(tok, true) {
                 log::info(&format!("Action {} from {client} needs the password (not in a layout)", action_summary(&raw)));
@@ -563,16 +567,9 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
 
         (Method::Get, "/api/catalog") => {
             let actions: Vec<Value> = cfg
-                .actions
+                .entries()
                 .iter()
-                .map(|(id, def)| {
-                    let kind = match def.kind {
-                        crate::config::ActionKind::Program { .. } => "program",
-                        crate::config::ActionKind::Open { .. } => "open",
-                        crate::config::ActionKind::Script { .. } => "script",
-                    };
-                    json!({ "id": id, "name": def.name.as_deref().unwrap_or(id), "kind": kind, "blocked": program_blocked(&cfg, id) })
-                })
+                .map(|e| json!({ "kind": e.kind, "id": e.id, "name": e.name, "blocked": !crate::config::matches(&cfg.security.allowed_actions, &e.key()) }))
                 .collect();
             Reply::json(
                 200,

@@ -88,7 +88,7 @@ function page(name: string, columns: number, columnsPortrait: number | undefined
 
 const svg = (name: string, iconColor?: string): Partial<Tile> => ({ iconMode: 'svg', svg: name, iconColor });
 const text = (value: string, iconColor?: string): Partial<Tile> => ({ iconMode: 'text', text: value, iconColor });
-const run = (id: string): Action => ({ type: 'program.run', id });
+const run = (kind: 'program' | 'open' | 'script', id: string): Action => ({ type: kind, id });
 
 const WHITE = '#ffffff';
 const RED = '#ef4444';
@@ -138,16 +138,16 @@ export function defaultLayout(): Layout {
   ]);
 
   const programs = page('Programs', 6, 2, [
-    makeTile(run('notepad'), { label: 'Notepad', ...svg('clipboard') }),
-    makeTile(run('taskmanager'), { label: 'Task Manager', iconMode: 'image', image: '/api/images/task_manager_icon.png' }),
-    makeTile(run('lock'), { label: 'Lock', ...svg('lock') }),
-    makeTile(run('spotify'), {
+    makeTile(run('program', 'notepad'), { label: 'Notepad', ...svg('clipboard') }),
+    makeTile(run('program', 'task_manager'), { label: 'Task Manager', iconMode: 'image', image: '/api/images/task_manager_icon.png' }),
+    makeTile(run('script', 'lock'), { label: 'Lock', ...svg('lock') }),
+    makeTile(run('program', 'spotify'), {
       label: 'Spotify',
       iconMode: 'image',
       image: '/api/images/spotify_icon.png',
     }),
-    makeTile(run('explorer'), { label: 'Downloads', ...svg('folder-open') }),
-    makeTile(run('steam_game'), { label: 'Clustertruck', ...svg('gamepad') }),
+    makeTile(run('open', 'downloads_directory'), { label: 'Downloads', ...svg('folder-open') }),
+    makeTile(run('open', 'steam_clustertruck'), { label: 'Clustertruck', ...svg('gamepad') }),
     makeTile(
       {
         type: 'sequence',

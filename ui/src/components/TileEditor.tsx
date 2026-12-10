@@ -5,7 +5,7 @@ import { actionDef, effectName, newAction, type Field } from '../actions';
 import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS, NEW_TILE_SVG } from '../layout';
-import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
+import type { Action, Catalog, DeckState, Page, SliderBinding, Span, Tile } from '../types';
 import { FileLibrary } from './FileLibrary';
 import { ActionPicker } from './ActionPicker';
 import { IconEditor } from './IconEditor';
@@ -45,13 +45,6 @@ const FOLLOW_LABELS: Record<FollowedState, string> = {
   awake: 'Icon follows keep screen on',
 };
 
-/** Sections of the config.toml entry list. */
-const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string; svg: string }[] = [
-  { kind: 'open', label: 'Open', svg: 'folder' },
-  { kind: 'program', label: 'Program', svg: 'rocket' },
-  { kind: 'script', label: 'Script', svg: 'terminal' },
-];
-
 /** Largest tile span in both directions; GridPage clamps it to the page. */
 const MAX_SPAN = 4;
 const SPANS = Array.from({ length: MAX_SPAN }, (_, i) => (i + 1) as Span);
@@ -73,6 +66,9 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     };
   }
 
+  /** Name of the chosen config.toml entry, which the button gets until it is edited. */
+  const entryName = (action?: Action) => catalog?.actions.find((a) => a.kind === action?.type && a.id === action.id)?.name;
+
   function changeType(type: string) {
     // A button without action only shows its picture (e.g. text).
     if (!type) return setDraft((d) => ({ ...d, action: undefined }));
@@ -82,7 +78,7 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     for (const f of next?.fields ?? []) {
       if (f.type === 'outputs' && catalog) action[f.key] = catalog.outputs.map((o) => o.name);
     }
-    setDraft((d) => autoFill({ ...d, action }, def ?? {}, next ?? {}));
+    setDraft((d) => autoFill({ ...d, action }, { label: entryName(d.action) ?? def?.label, svg: def?.svg }, next ?? {}));
   }
 
   function changeSlider(slider: SliderBinding) {
@@ -95,16 +91,11 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
     setDraft((d) => ({ ...d, action: { ...(d.action as Action), [key]: value } }));
   }
 
-  function pickProgram(id: string) {
-    const prev = catalog?.actions.find((a) => a.id === draft.action?.id);
-    const next = catalog?.actions.find((a) => a.id === id);
-    setDraft((d) =>
-      autoFill(
-        { ...d, action: { ...(d.action as Action), id } },
-        { label: prev?.name ?? def?.label },
-        { label: next?.name },
-      ),
-    );
+  function pickEntry(id: string) {
+    setDraft((d) => {
+      const action = { ...(d.action as Action), id };
+      return autoFill({ ...d, action }, { label: entryName(d.action) ?? def?.label }, { label: entryName(action) });
+    });
   }
 
   /** The name follows the effect until edited. */
@@ -206,9 +197,10 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
             <FieldInput
               key={f.key}
               field={f}
+              kind={draft.action?.type}
               value={draft.action?.[f.key]}
               catalog={catalog}
-              onChange={(v) => (f.type === 'program' ? pickProgram(v as string) : f.type === 'effect' ? pickEffect(v as string) : f.type === 'sound' ? pickSound(v as SoundPick) : setParam(f.key, v))}
+              onChange={(v) => (f.type === 'entry' ? pickEntry(v as string) : f.type === 'effect' ? pickEffect(v as string) : f.type === 'sound' ? pickSound(v as SoundPick) : setParam(f.key, v))}
             />
           ))}
         </>
@@ -300,23 +292,23 @@ export function TileEditor({ tile, isNew, pageId, pages, catalog, onSave, onDele
   );
 }
 
-function FieldInput({ field, value, catalog, onChange }: { field: Field; value: unknown; catalog: Catalog | null; onChange: (v: unknown) => void }) {
+function FieldInput({ field, kind, value, catalog, onChange }: { field: Field; /** Action type. */ kind?: string; value: unknown; catalog: Catalog | null; onChange: (v: unknown) => void }) {
   const help = field.help && <small className="muted">{field.help}</small>;
 
   switch (field.type) {
-    case 'program':
+    case 'entry': {
+      const entries = catalog?.actions.filter((a) => a.kind === kind) ?? [];
+      const svg = actionDef(kind)?.svg ?? '';
       return (
         <ListPicker
           label={field.label}
-          empty={{ label: catalog?.actions.length ? 'Select from config.toml ...' : 'No actions in config.toml', svg: 'rocket' }}
-          groups={PROGRAM_KINDS.map((k) => ({
-            label: k.label,
-            items: (catalog?.actions ?? []).filter((a) => a.kind === k.kind).map((a) => ({ value: a.id, label: a.name, svg: k.svg, blocked: a.blocked })),
-          })).filter((g) => g.items.length > 0)}
+          empty={{ label: entries.length ? 'Select from config.toml ...' : `No [${kind}.<id>] in config.toml`, svg }}
+          groups={[{ items: entries.map((a) => ({ value: a.id, label: a.name, svg, blocked: a.blocked })) }]}
           value={value as string | undefined}
           onPick={onChange}
         />
       );
+    }
 
     case 'effect':
       return (

@@ -15,7 +15,7 @@ export type FieldType =
   | 'url' // text with the URL keyboard
   | 'textarea'
   | 'number'
-  | 'program' // pick from [actions] in config.toml
+  | 'entry' // config.toml entry of the action's kind ([program.<id>], [open.<id>], [script.<id>])
   | 'output' // one audio output device
   | 'outputs' // several audio output devices
   | 'sound' // soundboard file on the PC (also sets `url` for a downloaded one)
@@ -47,7 +47,7 @@ export interface ActionDef {
   active?: (s: DeckState, action: Action) => boolean;
 }
 
-export const GROUPS = ['Programs', 'Media', 'Audio', 'Sound', 'RGB', 'Input', 'Screen', 'Advanced'] as const;
+export const GROUPS = ['Execute', 'Media', 'Audio', 'Sound', 'RGB', 'Input', 'Screen', 'Advanced'] as const;
 
 /**
  * Screen actions change this device's own settings (Deck.tsx) and never reach the server,
@@ -61,16 +61,12 @@ export function effectName(entry: unknown): string {
 export const isScreenAction = (type: string) => type.startsWith('screen.');
 
 export const ACTIONS: ActionDef[] = [
-  {
-    type: 'program.run',
-    group: 'Programs',
-    label: 'Start program',
-    svg: 'rocket',
-    fields: [{ key: 'id', label: 'Run Program / Script', type: 'program' }],
-  },
+  { type: 'program', group: 'Execute', label: 'Program', svg: 'rocket', fields: [{ key: 'id', label: 'Program', type: 'entry' }] },
+  { type: 'open', group: 'Execute', label: 'Open', svg: 'folder', fields: [{ key: 'id', label: 'Target', type: 'entry' }] },
+  { type: 'script', group: 'Execute', label: 'Script', svg: 'terminal', fields: [{ key: 'id', label: 'Script', type: 'entry' }] },
   {
     type: 'url.open',
-    group: 'Programs',
+    group: 'Execute',
     label: 'Open URL',
     svg: 'globe',
     fields: [{ key: 'url', label: 'URL', type: 'url', placeholder: 'https://…' }],
