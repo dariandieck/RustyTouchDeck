@@ -146,9 +146,18 @@ fn password_needed() -> Reply {
     Reply::json(403, json!({ "ok": false, "error": "Password needed", "elevate": true }))
 }
 
-/// Action types `allowed_actions` doesn't cover.
+fn program_blocked(cfg: &crate::config::Config, id: &str) -> bool {
+    actions::blocked_type(&json!({ "type": "program.run", "id": id }), &cfg.security.allowed_actions).is_some()
+}
+
+/// Action types `allowed_actions` doesn't cover. `program.run` is only one of them when no
+/// program at all is allowed.
 fn blocked_types(cfg: &crate::config::Config) -> Vec<String> {
-    actions::all_types().into_iter().filter(|t| !crate::config::matches(&cfg.security.allowed_actions, t)).collect()
+    let any_program = cfg.actions.keys().any(|id| !program_blocked(cfg, id));
+    actions::all_types()
+        .into_iter()
+        .filter(|t| !crate::config::matches(&cfg.security.allowed_actions, t) && !(t == "program.run" && any_program))
+        .collect()
 }
 
 /// Fills in the device's network name in the background.
@@ -525,7 +534,7 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                         crate::config::ActionKind::Open { .. } => "open",
                         crate::config::ActionKind::Script { .. } => "script",
                     };
-                    json!({ "id": id, "name": def.name.as_deref().unwrap_or(id), "kind": kind })
+                    json!({ "id": id, "name": def.name.as_deref().unwrap_or(id), "kind": kind, "blocked": program_blocked(&cfg, id) })
                 })
                 .collect();
             Reply::json(

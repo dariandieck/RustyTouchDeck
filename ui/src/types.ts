@@ -158,6 +158,8 @@ export interface CatalogAction {
   id: string;
   name: string;
   kind: 'program' | 'open' | 'script';
+  /** Not allowed by `allowed_actions` in config.toml. */
+  blocked?: boolean;
 }
 
 export interface AudioDevice {

@@ -6,11 +6,13 @@ import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS, NEW_TILE_SVG } from '../layout';
 import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
+import { svgMarkup } from '../svgIcons';
 import { FileLibrary } from './FileLibrary';
 import { ActionPicker } from './ActionPicker';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { Sheet } from './Sheet';
+import { SvgIcon } from './TileIcon';
 import { TileView } from './TileView';
 
 interface Props {
@@ -306,7 +308,10 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
     case 'program':
       return (
         <label className="field">
-          <span>{field.label}</span>
+          <span className="program-label">
+            {field.label}
+            {catalog?.actions.some((a) => a.id === value && a.blocked) && <SvgIcon markup={svgMarkup('lock') ?? ''} className="program-lock" />}
+          </span>
           <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
             <option value="" disabled>
               {catalog?.actions.length ? 'Select from config.toml ...' : 'No actions in config.toml'}
@@ -318,7 +323,7 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
                   <optgroup key={k.kind} label={k.label}>
                     {items.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name}
+                        {a.blocked ? `${a.name} (blocked)` : a.name}
                       </option>
                     ))}
                   </optgroup>

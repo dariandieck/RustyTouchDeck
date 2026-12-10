@@ -184,13 +184,26 @@ pub fn all_types() -> Vec<String> {
     list.split('`').skip(1).step_by(2).filter(|t| *t != "sequence").map(String::from).collect()
 }
 
+/// Entry of `allowed_actions` that allows a single program: `program.run.` + its ID.
+pub fn program_type(id: &str) -> String {
+    format!("program.run.{id}")
+}
+
 /// The first type of the action, or of a macro's steps, that `allowed` doesn't cover.
+/// `program.run` covers every program, else the program itself has to be listed.
 pub fn blocked_type(action: &serde_json::Value, allowed: &[String]) -> Option<String> {
     let ty = action["type"].as_str().unwrap_or_default();
     if ty == "sequence" {
         return action["steps"].as_array()?.iter().find_map(|s| blocked_type(s, allowed));
     }
-    (!crate::config::matches(allowed, ty)).then(|| ty.to_string())
+    if crate::config::matches(allowed, ty) {
+        return None;
+    }
+    if ty == "program.run" {
+        let program = program_type(action["id"].as_str().unwrap_or_default());
+        return (!crate::config::matches(allowed, &program)).then_some(program);
+    }
+    Some(ty.to_string())
 }
 
 #[cfg(test)]
@@ -218,5 +231,20 @@ mod tests {
         let mac = json!({ "type": "sequence", "steps": [{ "type": "media.next" }, { "type": "input.keys", "combo": "win+r" }] });
         assert_eq!(blocked_type(&mac, &allowed), Some("input.keys".into()));
         assert_eq!(blocked_type(&json!({ "type": "url.open" }), &["*".to_string()]), None);
+    }
+
+    #[test]
+    fn single_programs() {
+        let run = |id: &str| json!({ "type": "program.run", "id": id });
+        let allowed = ["program.run.taskmanager", "program.run.steam_*"].map(String::from);
+        assert_eq!(blocked_type(&run("taskmanager"), &allowed), None);
+        assert_eq!(blocked_type(&run("steam_game"), &allowed), None);
+        assert_eq!(blocked_type(&run("taskmanager2"), &allowed), Some("program.run.taskmanager2".into()));
+        assert_eq!(blocked_type(&json!({ "type": "program.run" }), &allowed), Some("program.run.".into()));
+        let mac = json!({ "type": "sequence", "steps": [run("taskmanager"), run("notepad")] });
+        assert_eq!(blocked_type(&mac, &allowed), Some("program.run.notepad".into()));
+        for all in ["program.run", "program.*", "program.run.*", "*"] {
+            assert_eq!(blocked_type(&run("notepad"), &[all.to_string()]), None);
+        }
     }
 }

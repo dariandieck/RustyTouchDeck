@@ -104,7 +104,8 @@ pub struct SignalRgbConfig {
 #[serde(default)]
 pub struct SecurityConfig {
     /// Action types devices may run: exact (`media.next`), a prefix with `*` (`media.*`,
-    /// `audio.volume_*`) or `*` for all. Macros need every step allowed.
+    /// `audio.volume_*`) or `*` for all. `program.run.<id>` allows a single program. Macros
+    /// need every step allowed.
     pub allowed_actions: Vec<String>,
 }
 
@@ -272,7 +273,9 @@ fn synced_security(text: &str) -> Option<String> {
 
     let defaults = SecurityConfig::default();
     let has = |key: &str| section.is_some_and(|s| s.contains_key(key));
-    let mut block = action_list();
+    let programs = table.get("actions").and_then(toml::Value::as_table);
+    let programs: Vec<&str> = programs.map(|a| a.keys().map(String::as_str).collect()).unwrap_or_default();
+    let mut block = action_list(&programs);
     if !has("allowed_actions") {
         block.push(String::new());
         block.push("# Action types devices may run: exact, a group like \"media.*\" or \"*\" for all.".into());
@@ -286,10 +289,13 @@ fn synced_security(text: &str) -> Option<String> {
     new.parse::<toml::Table>().ok().map(|_| new)
 }
 
-/// One comment line per group (`media`, `audio` …), wrapped.
-fn action_list() -> Vec<String> {
+/// One comment line per group (`media`, `audio` …), wrapped. `programs`: IDs from `[actions]`.
+fn action_list(programs: &[&str]) -> Vec<String> {
+    let mut types = crate::actions::all_types();
+    // A quoted key could hold a line break, which would end the comment.
+    types.extend(programs.iter().filter(|id| !id.contains(char::is_control)).map(|id| crate::actions::program_type(id)));
     let mut groups: Vec<Vec<String>> = Vec::new();
-    for t in crate::actions::all_types() {
+    for t in types {
         let group = t.split('.').next().unwrap_or_default().to_string();
         match groups.iter_mut().find(|g| g[0].split('.').next() == Some(group.as_str())) {
             Some(g) => g.push(t),
@@ -311,6 +317,7 @@ fn action_list() -> Vec<String> {
         }
         lines.push(line);
     }
+    lines.push("# program.run allows all programs, program.run.<id> a single one.".into());
     lines.push("# Riskier: program.run, url.open, sound.play and input.* (keys and text can do".into());
     lines.push("# anything a user at the keyboard can).".into());
     lines.push(LIST_END.into());
@@ -405,6 +412,7 @@ mod tests {
         assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
         assert!(new.contains("#   media.play_pause, media.next"));
         assert!(new.contains("url.open"));
+        assert!(new.contains("program.run, program.run.notepad"));
         // Stable: a second start changes nothing.
         assert_eq!(synced_security(&new).unwrap(), new);
     }
