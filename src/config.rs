@@ -358,7 +358,9 @@ effects = [
 
 # ---------------------------------------------------------------------------
 # Actions: programs and scripts the device is allowed to trigger.
-# The name in [actions.<id>] is the ID you select in the device editor.
+# name: shown in the device editor (the ID when missing), can be changed any time.
+# <id> in [actions.<id>]: stored in the buttons and used in allowed_actions as
+# program.run.<id>. Changing it disconnects existing buttons.
 #
 # kind = "program"  -> start an .exe directly (path, args, cwd)
 # kind = "open"     -> open a file, folder, .lnk or URL (target)
