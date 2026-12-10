@@ -90,7 +90,7 @@ const LIST: [Category, string, string][] = [
   ['Audio', 'equalizer', '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'],
   ['Audio', 'waveform', '<path d="M2 12h1M6 8v8M10 4v16M14 7v10M18 10v4M22 12h-1"/>'],
   ['Audio', 'levels', '<path d="M5 20v-5M9.5 20V9M14 20v-8M18.5 20V4"/>'],
-  ['Audio', 'megaphone', '<path d="M3 10v4a1 1 0 0 0 1 1h3l8 5V4L7 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5h2.5l-1.5-5M18.5 9a4 4 0 0 1 0 6"/>'],
+  ['Audio', 'megaphone', '<path d="M3 10v3a1 1 0 0 0 .8 1L17 17.5v-12L3.8 9a1 1 0 0 0-.8 1z"/><path d="M6 14.6v2.9a2.5 2.5 0 0 0 5 0v-1.6M20.5 9a4 4 0 0 1 0 5"/>'],
 
   // System
   ['System', 'power', '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
