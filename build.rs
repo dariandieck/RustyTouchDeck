@@ -2,6 +2,7 @@
 //    a placeholder is created so `cargo build` still works.
 // 2. app.ico becomes the .exe icon: converted into a compiled resource file (.res) that
 //    the MSVC linker takes directly, so neither rc.exe nor an extra crate is needed.
+//    The same file holds the manifest.
 // 3. Commit hash and subject are embedded for GET /api/info (version comes from Cargo.toml).
 use std::path::Path;
 
@@ -9,6 +10,18 @@ use std::path::Path;
 const ICON_ID: u16 = 1;
 const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
+const RT_MANIFEST: u16 = 24;
+/// Common Controls 6, which task dialogs need (platform/approval.rs).
+const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>
+    <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+  </requestedPrivileges></security></trustInfo>
+  <dependency><dependentAssembly>
+    <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
+  </dependentAssembly></dependency>
+</assembly>
+"#;
 
 fn main() {
     let dist = Path::new("ui/dist");
@@ -36,7 +49,9 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let ico = std::fs::read("app.ico").expect("app.ico missing");
         let res = Path::new(&std::env::var("OUT_DIR").unwrap()).join("app.res");
-        std::fs::write(&res, icon_res(&ico)).unwrap();
+        let mut data = icon_res(&ico);
+        push_resource(&mut data, RT_MANIFEST, 1, 0x1030, MANIFEST.as_bytes());
+        std::fs::write(&res, data).unwrap();
         println!("cargo:rustc-link-arg-bins={}", res.display());
     }
 }

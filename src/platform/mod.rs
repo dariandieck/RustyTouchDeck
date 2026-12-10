@@ -1,5 +1,6 @@
 //! Windows-specific helpers: COM, single instance, message box, LAN address.
 
+pub mod approval;
 pub mod autostart;
 pub mod window;
 

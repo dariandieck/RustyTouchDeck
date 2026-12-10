@@ -2,6 +2,7 @@
 //!
 //! New API route: add it to the `match` in `route`.
 
+pub mod approval;
 pub mod auth;
 pub mod files;
 pub mod layouts;
@@ -20,12 +21,14 @@ use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
 use crate::actions::{self, Action, audio, clipboard, media, mixer, rgb, sound};
 use crate::app::App;
 use crate::log;
+use approval::{Outcome, Phase, Purpose};
 
 /// A tablet needs little parallelism; 3 threads keep a slow macro
 /// or a SignalRGB timeout from blocking everything.
 const WORKERS: usize = 3;
 const MAX_BODY: u64 = 2 * 1024 * 1024;
 const IMAGE_PREFIX: &str = "/api/images/";
+const SESSION_COOKIE_AGE: Duration = Duration::from_secs(365 * 24 * 3600);
 
 pub struct Reply {
     status: u16,
@@ -158,14 +161,19 @@ pub fn lookup_host(app: &Arc<App>, token: &str, ip: &str) {
     });
 }
 
-/// Password check with throttling per IP: from the 4th failure on, the IP has to wait and
-/// even the right password is refused until the pause is over.
-fn check_password(app: &App, client: &str, given: &str, password: &str) -> Result<(), Reply> {
-    if let Some(secs) = app.login_guard.paused(client) {
-        return Err(Reply::error(429, format!("Too many attempts. Wait {}.", wait_text(secs))).header("Retry-After", secs.to_string()));
+fn check_pause(app: &App, client: &str) -> Result<(), Reply> {
+    match app.login_guard.paused(client) {
+        Some(secs) => Err(Reply::error(429, format!("Too many attempts. Wait {}.", wait_text(secs))).header("Retry-After", secs.to_string())),
+        None => Ok(()),
     }
+}
+
+/// Password check with throttling per IP: from the 4th failure on, the IP has to wait and
+/// even the right password is refused until the pause is over. Denied approvals and wrong
+/// codes count too, so the failures are only forgotten once the device is let in.
+fn check_password(app: &App, client: &str, given: &str, password: &str) -> Result<(), Reply> {
+    check_pause(app, client)?;
     if auth::constant_time_eq(given.as_bytes(), password.as_bytes()) {
-        app.login_guard.succeeded(client);
         return Ok(());
     }
     match app.login_guard.failed(client) {
@@ -178,6 +186,40 @@ fn check_password(app: &App, client: &str, given: &str, password: &str) -> Resul
             Err(Reply::error(401, "Wrong password"))
         }
     }
+}
+
+/// Right password on a device that isn't approved (any more): asks on the PC.
+fn ask_approval(app: &Arc<App>, client: &str, agent: &str, purpose: Purpose) -> Reply {
+    if crate::platform::pc_locked() {
+        return Reply::error(423, "PC is locked");
+    }
+    match approval::request(app, client, agent, purpose) {
+        Some(id) => Reply::json(202, json!({ "ok": true, "approval": id })),
+        None => Reply::error(409, "Another device is waiting for approval"),
+    }
+}
+
+fn cookie(app: &App, name: &str, value: &str, max_age: Duration) -> String {
+    let secure = if app.https { "; Secure" } else { "" };
+    format!("{name}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{secure}", max_age.as_secs())
+}
+
+/// New session for an approved device.
+fn sign_in(app: &Arc<App>, client: &str, agent: String, device: &str) -> Reply {
+    app.login_guard.succeeded(client);
+    let token = app.sessions.create(client, agent, device);
+    // The password was just typed, so editing right away needs no second prompt.
+    app.sessions.elevate(&token);
+    lookup_host(app, &token, client);
+    log::info(&format!("Login from {client}"));
+    Reply::ok().header("Set-Cookie", cookie(app, auth::COOKIE_NAME, &token, SESSION_COOKIE_AGE))
+}
+
+fn elevate(app: &App, client: &str, session: &str) -> Reply {
+    app.login_guard.succeeded(client);
+    app.sessions.elevate(session);
+    log::info(&format!("Password confirmed from {client}"));
+    Reply::ok()
 }
 
 fn wait_text(secs: u64) -> String {
@@ -234,7 +276,9 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
     let cfg = app.config.get();
     app.sessions.sync_password(&cfg.password);
 
-    let token = header(req, "Cookie").and_then(auth::token_from_cookie).map(str::to_string);
+    let cookies = header(req, "Cookie").unwrap_or_default();
+    let token = auth::token_from_cookie(cookies, auth::COOKIE_NAME).map(str::to_string);
+    let device = auth::token_from_cookie(cookies, auth::DEVICE_COOKIE).unwrap_or_default().to_string();
     let authenticated = token.as_deref().is_some_and(|t| app.sessions.touch(t, &client));
 
     // CSRF protection: browsers don't send application/json from foreign sites without a preflight.
@@ -265,16 +309,63 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 return r;
             }
             let agent = auth::agent_summary(header(req, "User-Agent").unwrap_or_default(), login.touch);
-            let token = app.sessions.create(&client, agent);
-            // The password was just typed, so editing right away needs no second prompt.
-            app.sessions.elevate(&token);
-            lookup_host(app, &token, &client);
-            log::info(&format!("Login from {client}"));
-            let secure = if app.https { "; Secure" } else { "" };
-            Reply::ok().header(
-                "Set-Cookie",
-                format!("{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000{secure}", auth::COOKIE_NAME),
-            )
+            if !app.sessions.is_approved(&device) {
+                return ask_approval(app, &client, &agent.clone(), Purpose::SignIn { agent });
+            }
+            sign_in(app, &client, agent, &device)
+        }
+        // The device that waits for approval: how far it is, the code, giving up.
+        (Method::Post, "/api/approval" | "/api/approval/code" | "/api/approval/cancel") => {
+            #[derive(Deserialize)]
+            struct Approval {
+                id: String,
+                #[serde(default)]
+                code: String,
+            }
+            let body: Approval = match read_json(req) {
+                Ok(b) => b,
+                Err(r) => return r,
+            };
+            match path {
+                "/api/approval" => {
+                    let phase = match app.approvals.phase(&body.id, &client) {
+                        Some(Phase::Asking) => "asking",
+                        Some(Phase::Code) => "code",
+                        Some(Phase::Denied) => "denied",
+                        None => "over",
+                    };
+                    Reply::json(200, json!({ "phase": phase }))
+                }
+                "/api/approval/cancel" => {
+                    app.approvals.cancel(&body.id, &client);
+                    Reply::ok()
+                }
+                _ => {
+                    if let Err(r) = check_pause(app, &client) {
+                        return r;
+                    }
+                    match app.approvals.submit(&body.id, &client, body.code.trim()) {
+                        Outcome::Approved(purpose) => {
+                            log::info(&format!("Device from {client} approved"));
+                            let (device, reply) = match purpose {
+                                Purpose::SignIn { agent } => {
+                                    let device = app.sessions.approve(None);
+                                    let reply = sign_in(app, &client, agent, &device);
+                                    (device, reply)
+                                }
+                                Purpose::Elevate { session } => (app.sessions.approve(Some(&session)), elevate(app, &client, &session)),
+                            };
+                            reply.header("Set-Cookie", cookie(app, auth::DEVICE_COOKIE, &device, auth::APPROVAL))
+                        }
+                        outcome => {
+                            log::info(&format!("Wrong approval code from {client}"));
+                            app.login_guard.failed(&client);
+                            // 410: the request is over, the device has to start again.
+                            Reply::error(if outcome == Outcome::Wrong { 422 } else { 410 }, "Wrong code")
+                        }
+                    }
+                }
+            }
         }
         _ if !authenticated => Reply::error(401, "Not signed in"),
         // Locked PC: nothing runs, changes or reads the clipboard; showing the deck still works.
@@ -302,9 +393,11 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
             if let Err(r) = check_password(app, &client, &body.password, &cfg.password) {
                 return r;
             }
-            app.sessions.elevate(tok);
-            log::info(&format!("Password confirmed from {client}"));
-            Reply::ok()
+            if !app.sessions.is_approved(&device) {
+                let agent = app.sessions.agent(tok).unwrap_or_default();
+                return ask_approval(app, &client, &agent, Purpose::Elevate { session: tok.to_string() });
+            }
+            elevate(app, &client, tok)
         }
 
         (Method::Post, "/api/logout") => {

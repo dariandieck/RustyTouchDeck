@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, setElevateHandler } from '../api';
+import { Approval } from './Approval';
 import { Sheet } from './Sheet';
 
 /**
@@ -11,6 +12,7 @@ export function PasswordPrompt() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [approval, setApproval] = useState('');
   const resolve = useRef<((ok: boolean) => void) | null>(null);
 
   useEffect(() => {
@@ -26,6 +28,7 @@ export function PasswordPrompt() {
   }, []);
 
   function finish(ok: boolean) {
+    setApproval('');
     setOpen(false);
     resolve.current?.(ok);
     resolve.current = null;
@@ -36,8 +39,9 @@ export function PasswordPrompt() {
     setBusy(true);
     setError('');
     try {
-      await api.elevate(password);
-      finish(true);
+      const result = await api.elevate(password);
+      if (result.approval) setApproval(result.approval);
+      else finish(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     } finally {
@@ -46,6 +50,26 @@ export function PasswordPrompt() {
   }
 
   if (!open) return null;
+  if (approval)
+    return (
+      <Sheet
+        title="Approval"
+        onClose={() => {
+          api.cancelApproval(approval).catch(() => {});
+          finish(false);
+        }}
+      >
+        <Approval
+          id={approval}
+          onDone={() => finish(true)}
+          onEnd={(message) => {
+            if (!message) return finish(false);
+            setApproval('');
+            setError(message);
+          }}
+        />
+      </Sheet>
+    );
   return (
     <Sheet
       title="Password"

@@ -2,6 +2,7 @@
 //! so the tablet stays signed in after a server restart.
 //! If the password in `config.toml` changes, all sessions become invalid.
 //! Each session remembers its device, so the tray can list and sign out devices.
+//! Devices approved on the PC (see `approval`) are remembered by a cookie of their own.
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -14,6 +15,10 @@ use serde::{Deserialize, Serialize};
 /// The oldest session goes when a new one exceeds this (iOS home-screen apps count separately).
 const MAX_SESSIONS: usize = 10;
 pub const COOKIE_NAME: &str = "rtd_session";
+pub const DEVICE_COOKIE: &str = "rtd_device";
+/// After this long, the next password entry needs the approval on the PC again. Signed-in
+/// devices stay signed in.
+pub const APPROVAL: Duration = Duration::from_secs(7 * 24 * 3600);
 /// A password entry allows editing and actions outside the layouts for this long after the
 /// last request that needed it.
 pub const ELEVATION: Duration = Duration::from_secs(600);
@@ -34,6 +39,16 @@ struct Session {
     /// Unix seconds.
     #[serde(default)]
     last_seen: u64,
+    /// Its approval, so signing it out in the tray ends that too.
+    #[serde(default)]
+    device: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Approved {
+    token: String,
+    /// Unix seconds.
+    until: u64,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -42,6 +57,8 @@ struct Stored {
     password_fingerprint: u64,
     #[serde(default)]
     sessions: Vec<Session>,
+    #[serde(default)]
+    approved: Vec<Approved>,
     /// Bare tokens of older versions, read once.
     #[serde(default, skip_serializing)]
     tokens: Vec<String>,
@@ -67,6 +84,12 @@ fn fingerprint(password: &str) -> u64 {
     h.finish()
 }
 
+pub fn random_token() -> String {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).expect("Random source unavailable");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -78,18 +101,19 @@ impl Sessions {
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
         for token in std::mem::take(&mut stored.tokens) {
-            stored.sessions.push(Session { token, host: None, agent: "Unknown device".into(), ip: String::new(), last_seen: 0 });
+            stored.sessions.push(Session { token, host: None, agent: "Unknown device".into(), ip: String::new(), last_seen: 0, device: String::new() });
         }
         Self { path, inner: Mutex::new(stored), elevated: Mutex::default() }
     }
 
-    /// Discards all sessions if the password changed since they were created.
+    /// Discards all sessions and approvals if the password changed since they were created.
     pub fn sync_password(&self, password: &str) {
         let fp = fingerprint(password);
         let mut inner = self.inner.lock().unwrap();
         if inner.password_fingerprint != fp {
             inner.password_fingerprint = fp;
             inner.sessions.clear();
+            inner.approved.clear();
             self.elevated.lock().unwrap().clear();
             self.save(&inner);
         }
@@ -116,12 +140,37 @@ impl Sessions {
         }
     }
 
-    pub fn create(&self, ip: &str, agent: String) -> String {
-        let mut bytes = [0u8; 32];
-        getrandom::fill(&mut bytes).expect("Random source unavailable");
-        let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    /// Approved on the PC and not expired yet.
+    pub fn is_approved(&self, device: &str) -> bool {
+        let inner = self.inner.lock().unwrap();
+        let now = now();
+        inner.approved.iter().any(|a| now < a.until && constant_time_eq(a.token.as_bytes(), device.as_bytes()))
+    }
+
+    /// Just approved on the PC; returns the token for the device cookie. `session`: the device
+    /// is already signed in.
+    pub fn approve(&self, session: Option<&str>) -> String {
+        let device = random_token();
         let mut inner = self.inner.lock().unwrap();
-        inner.sessions.push(Session { token: token.clone(), host: None, agent, ip: ip.to_string(), last_seen: now() });
+        let now = now();
+        inner.approved.retain(|a| now < a.until);
+        inner.approved.push(Approved { token: device.clone(), until: now + APPROVAL.as_secs() });
+        if let Some(s) = session.and_then(|t| inner.sessions.iter_mut().find(|s| s.token == t)) {
+            s.device = device.clone();
+        }
+        self.save(&inner);
+        device
+    }
+
+    pub fn agent(&self, token: &str) -> Option<String> {
+        let inner = self.inner.lock().unwrap();
+        inner.sessions.iter().find(|s| s.token == token).map(|s| s.agent.clone())
+    }
+
+    pub fn create(&self, ip: &str, agent: String, device: &str) -> String {
+        let token = random_token();
+        let mut inner = self.inner.lock().unwrap();
+        inner.sessions.push(Session { token: token.clone(), host: None, agent, ip: ip.to_string(), last_seen: now(), device: device.to_string() });
         let excess = inner.sessions.len().saturating_sub(MAX_SESSIONS);
         inner.sessions.drain(..excess);
         self.save(&inner);
@@ -174,6 +223,18 @@ impl Sessions {
         list
     }
 
+    /// Signed out on the PC: the device also needs a new approval.
+    pub fn revoke(&self, token: &str) {
+        {
+            let mut inner = self.inner.lock().unwrap();
+            if let Some(device) = inner.sessions.iter().find(|s| s.token == token).map(|s| s.device.clone()) {
+                inner.approved.retain(|a| a.token != device);
+            }
+        }
+        self.remove(token);
+    }
+
+    /// Signed out on the device, which stays approved.
     pub fn remove(&self, token: &str) {
         let mut inner = self.inner.lock().unwrap();
         inner.sessions.retain(|s| s.token != token);
@@ -184,6 +245,7 @@ impl Sessions {
     pub fn remove_all(&self) {
         let mut inner = self.inner.lock().unwrap();
         inner.sessions.clear();
+        inner.approved.clear();
         self.elevated.lock().unwrap().clear();
         self.save(&inner);
     }
@@ -246,12 +308,12 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// Reads the session token from the Cookie header.
-pub fn token_from_cookie(cookie_header: &str) -> Option<&str> {
+/// Reads a token from the Cookie header.
+pub fn token_from_cookie<'a>(cookie_header: &'a str, name: &str) -> Option<&'a str> {
     cookie_header
         .split(';')
         .filter_map(|part| part.trim().split_once('='))
-        .find(|(name, _)| *name == COOKIE_NAME)
+        .find(|(n, _)| *n == name)
         .map(|(_, value)| value)
 }
 
@@ -326,6 +388,26 @@ mod tests {
         assert_eq!(pause_after(5), Some(Duration::from_secs(60)));
         assert_eq!(pause_after(7), Some(Duration::from_secs(240)));
         assert_eq!(pause_after(40), Some(MAX_PAUSE));
+    }
+
+    #[test]
+    fn approvals() {
+        let path = std::env::temp_dir().join(format!("rtd-test-{}.json", random_token()));
+        let s = Sessions::load(path.clone());
+        assert!(!s.is_approved(""));
+        let device = s.approve(None);
+        assert!(s.is_approved(&device));
+        // Signing out on the device keeps the approval, on the PC it ends it.
+        s.remove(&s.create("1.1.1.1", "iPhone".into(), &device));
+        assert!(Sessions::load(path.clone()).is_approved(&device));
+        s.revoke(&s.create("1.1.1.1", "iPhone".into(), &device));
+        assert!(!s.is_approved(&device));
+        // Expired: the session stays.
+        let token = s.create("1.1.1.1", "iPhone".into(), "");
+        let device = s.approve(Some(&token));
+        s.inner.lock().unwrap().approved[0].until = now();
+        assert!(!s.is_approved(&device) && s.touch(&token, "1.1.1.1"));
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

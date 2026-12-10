@@ -43,7 +43,8 @@ async function send(path: string, init: RequestInit, opts: Options = {}): Promis
     const res = await fetch(path, { ...init, credentials: 'same-origin' });
     if (res.ok) return res;
     const data = await res.json().catch(() => null);
-    if (res.status === 401 && path !== '/api/login') onUnauthorized?.();
+    // On the password routes, 401 means a wrong password, not an ended session.
+    if (res.status === 401 && path !== '/api/login' && path !== '/api/elevate') onUnauthorized?.();
     if (res.status === 403 && data?.elevate && !opts.quiet && !retried && (await askPassword())) continue;
     throw new ApiError(data?.error ?? res.statusText, res.status);
   }
@@ -63,13 +64,22 @@ async function request<T>(method: string, path: string, body?: unknown, opts?: O
   return (await res.json().catch(() => null)) as T;
 }
 
+/** `approval`: the password was right, but the PC has to approve this device first (request ID). */
+export interface PasswordResult {
+  ok: true;
+  approval?: string;
+}
+
 export const api = {
   session: () => request<{ authenticated: boolean; elevated: boolean }>('GET', '/api/session'),
   /** `touch`: lets the server tell an iPad (which reports a Mac) from a Mac in the device list. */
-  login: (password: string) => request<{ ok: true }>('POST', '/api/login', { password, touch: navigator.maxTouchPoints > 1 }),
+  login: (password: string) => request<PasswordResult>('POST', '/api/login', { password, touch: navigator.maxTouchPoints > 1 }),
   logout: () => request<{ ok: true }>('POST', '/api/logout', {}),
   /** Password again on a signed-in device. */
-  elevate: (password: string) => request<{ ok: true }>('POST', '/api/elevate', { password }),
+  elevate: (password: string) => request<PasswordResult>('POST', '/api/elevate', { password }),
+  approval: (id: string) => request<{ phase: 'asking' | 'code' | 'denied' | 'over' }>('POST', '/api/approval', { id }),
+  approvalCode: (id: string, code: string) => request<{ ok: true }>('POST', '/api/approval/code', { id, code }),
+  cancelApproval: (id: string) => request<{ ok: true }>('POST', '/api/approval/cancel', { id }),
 
   layouts: () => request<LayoutInfo[]>('GET', '/api/layouts'),
   layout: (id: string) => request<Layout>('GET', `/api/layouts/${id}`),

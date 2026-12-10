@@ -3,6 +3,7 @@
 use anyhow::Result;
 
 use crate::config::{ConfigStore, Paths};
+use crate::http::approval::Approvals;
 use crate::http::auth::{LoginGuard, Sessions};
 
 pub struct App {
@@ -10,6 +11,8 @@ pub struct App {
     pub config: ConfigStore,
     pub sessions: Sessions,
     pub login_guard: LoginGuard,
+    /// Device that waits for approval on the PC.
+    pub approvals: Approvals,
     /// Decided once on start: certificate and key present. Changes need a restart.
     pub https: bool,
 }
@@ -23,6 +26,7 @@ impl App {
             config: ConfigStore::load(paths.config.clone())?,
             sessions: Sessions::load(paths.sessions.clone()),
             login_guard: LoginGuard::default(),
+            approvals: Approvals::default(),
             paths,
         })
     }

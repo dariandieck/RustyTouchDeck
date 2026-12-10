@@ -106,7 +106,7 @@ fn tray_data(hwnd: HWND) -> NOTIFYICONDATAW {
 }
 
 /// The .exe icon (resource 1, embedded by build.rs) at 32 px; Windows default icon as fallback.
-unsafe fn app_icon() -> HICON {
+pub(super) unsafe fn app_icon() -> HICON {
     unsafe {
         GetModuleHandleW(None)
             .ok()
@@ -279,7 +279,7 @@ unsafe fn show_menu(hwnd: HWND) {
             id if (ID_DEVICE..ID_DEVICE + devices.len()).contains(&id) => {
                 let d = &devices[id - ID_DEVICE];
                 if super::confirm(&format!("Sign out {}?", d.name)) {
-                    app.sessions.remove(&d.token);
+                    app.sessions.revoke(&d.token);
                     log::info(&format!("Device {} signed out in the tray", d.name));
                 }
                 Ok(())

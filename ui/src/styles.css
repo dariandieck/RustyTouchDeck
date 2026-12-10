@@ -98,6 +98,23 @@ h3 {
   height: 72px;
   justify-self: center;
 }
+.approval {
+  display: grid;
+  gap: 16px;
+  text-align: center;
+}
+.approval p {
+  margin: 0;
+}
+.approval-code {
+  text-align: center;
+  font-size: 1.4rem;
+  letter-spacing: 0.2em;
+}
+.approval-code::placeholder {
+  font-size: 1rem;
+  letter-spacing: normal;
+}
 
 /* --- Form elements --------------------------------------------------------------- */
 .input {

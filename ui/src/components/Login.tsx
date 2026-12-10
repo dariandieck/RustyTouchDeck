@@ -1,24 +1,45 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { Approval } from './Approval';
 
 export function Login({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [approval, setApproval] = useState('');
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await api.login(password);
-      onSuccess();
+      const result = await api.login(password);
+      if (result.approval) setApproval(result.approval);
+      else onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     } finally {
       setBusy(false);
     }
   }
+
+  if (approval)
+    return (
+      <div className="center">
+        <div className="card login">
+          <img src="/icon.svg" alt="" className="login-logo" />
+          <h1>RustyTouchDeck</h1>
+          <Approval
+            id={approval}
+            onDone={onSuccess}
+            onEnd={(message = '') => {
+              setApproval('');
+              setError(message);
+            }}
+          />
+        </div>
+      </div>
+    );
 
   return (
     <div className="center">
