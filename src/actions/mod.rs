@@ -19,7 +19,7 @@ use std::time::Duration;
 use anyhow::Result;
 use serde::Deserialize;
 
-use crate::config::{Config, ENTRY_KINDS};
+use crate::config::{Config, ENTRY_KINDS, SecurityConfig};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
@@ -205,9 +205,13 @@ fn steps(action: &serde_json::Value) -> Vec<&serde_json::Value> {
     }
 }
 
-/// Key of the first action or macro step that `allowed` doesn't cover.
-pub fn blocked(action: &serde_json::Value, allowed: &[String]) -> Option<String> {
-    steps(action).into_iter().map(key).find(|k| !crate::config::matches(allowed, k))
+/// Key of the first action or macro step that config.toml doesn't allow.
+pub fn blocked(action: &serde_json::Value, security: &SecurityConfig) -> Option<String> {
+    let allowed = |a: &serde_json::Value| match a["type"].as_str() {
+        Some("url.open") => process::url_allowed(a["url"].as_str().unwrap_or_default(), &security.allowed_urls),
+        _ => crate::config::matches(&security.allowed_actions, &key(a)),
+    };
+    steps(action).into_iter().find(|a| !allowed(a)).map(key)
 }
 
 /// Key of the first action or macro step whose entry is not in config.toml (renamed, deleted).
@@ -220,6 +224,10 @@ pub fn missing(action: &serde_json::Value, cfg: &Config) -> Option<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn security(allowed: &[String]) -> SecurityConfig {
+        SecurityConfig { allowed_actions: allowed.to_vec(), allowed_urls: vec![] }
+    }
 
     #[test]
     fn types() {
@@ -234,28 +242,30 @@ mod tests {
     #[test]
     fn blocking() {
         let allowed = ["media.*", "audio.volume_*", "rgb.next"].map(String::from);
-        assert_eq!(blocked(&json!({ "type": "media.next" }), &allowed), None);
-        assert_eq!(blocked(&json!({ "type": "audio.volume_set", "value": 3 }), &allowed), None);
-        assert_eq!(blocked(&json!({ "type": "audio.mute_toggle" }), &allowed), Some("audio.mute_toggle".into()));
-        assert_eq!(blocked(&json!({ "type": "rgb.next_x" }), &allowed), Some("rgb.next_x".into()));
+        assert_eq!(blocked(&json!({ "type": "media.next" }), &security(&allowed)), None);
+        assert_eq!(blocked(&json!({ "type": "audio.volume_set", "value": 3 }), &security(&allowed)), None);
+        assert_eq!(blocked(&json!({ "type": "audio.mute_toggle" }), &security(&allowed)), Some("audio.mute_toggle".into()));
+        assert_eq!(blocked(&json!({ "type": "rgb.next_x" }), &security(&allowed)), Some("rgb.next_x".into()));
         let mac = json!({ "type": "sequence", "steps": [{ "type": "media.next" }, { "type": "input.keys", "combo": "win+r" }] });
-        assert_eq!(blocked(&mac, &allowed), Some("input.keys".into()));
-        assert_eq!(blocked(&json!({ "type": "url.open" }), &["*".to_string()]), None);
+        assert_eq!(blocked(&mac, &security(&allowed)), Some("input.keys".into()));
+        assert_eq!(blocked(&json!({ "type": "input.keys" }), &security(&["*".to_string()])), None);
     }
 
     #[test]
     fn entries() {
         let entry = |kind: &str, id: &str| json!({ "type": kind, "id": id });
         let allowed = ["program.spotify", "open.steam_*"].map(String::from);
-        assert_eq!(blocked(&entry("program", "spotify"), &allowed), None);
-        assert_eq!(blocked(&entry("open", "steam_x"), &allowed), None);
-        assert_eq!(blocked(&entry("program", "spotify2"), &allowed), Some("program.spotify2".into()));
-        assert_eq!(blocked(&entry("script", "spotify"), &allowed), Some("script.spotify".into()));
-        assert_eq!(blocked(&json!({ "type": "program" }), &allowed), Some("program.".into()));
+        assert_eq!(blocked(&entry("program", "spotify"), &security(&allowed)), None);
+        assert_eq!(blocked(&entry("open", "steam_x"), &security(&allowed)), None);
+        assert_eq!(blocked(&entry("program", "spotify2"), &security(&allowed)), Some("program.spotify2".into()));
+        assert_eq!(blocked(&entry("script", "spotify"), &security(&allowed)), Some("script.spotify".into()));
+        assert_eq!(blocked(&json!({ "type": "program" }), &security(&allowed)), Some("program.".into()));
         let mac = json!({ "type": "sequence", "steps": [entry("program", "spotify"), entry("script", "lock")] });
-        assert_eq!(blocked(&mac, &allowed), Some("script.lock".into()));
-        // "open.*" means entries, not any URL.
-        assert_eq!(blocked(&json!({ "type": "url.open", "url": "x.y" }), &["open.*".to_string()]), Some("url.open".into()));
+        assert_eq!(blocked(&mac, &security(&allowed)), Some("script.lock".into()));
+        // Addresses have their own list.
+        let url = json!({ "type": "sequence", "steps": [{ "type": "url.open", "url": "x.y/z" }] });
+        assert_eq!(blocked(&url, &security(&["*".to_string()])), Some("url.open".into()));
+        assert_eq!(blocked(&url, &SecurityConfig { allowed_actions: vec![], allowed_urls: vec!["https://x.y/*".into()] }), None);
 
         let cfg: Config = toml::from_str("password = 'x'\n[program.spotify]\npath = 's.exe'").unwrap();
         assert_eq!(missing(&entry("program", "spotify"), &cfg), None);

@@ -168,4 +168,6 @@ export interface Catalog {
   effects: string[];
   /** Action types `allowed_actions` in config.toml doesn't allow. */
   blocked?: string[];
+  /** Addresses "Open URL" may open, `allowed_urls` in config.toml. */
+  allowed_urls: string[];
 }

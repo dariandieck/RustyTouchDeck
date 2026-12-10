@@ -141,7 +141,9 @@ pub fn open_url(url: &str) -> Result<()> {
     open(&web_url(url)?)
 }
 
-/// `example.com` becomes `https://example.com`; other schemes are refused.
+/// The address as it is checked and opened: `Example.com` becomes `https://example.com/`. Other
+/// schemes are refused, and so is what a browser would rewrite (`\`, `/../`), since it could
+/// lead out of an allowed address.
 fn web_url(url: &str) -> Result<String> {
     let url = url.trim();
     if url.is_empty() || url.len() > 2048 || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
@@ -155,23 +157,65 @@ fn web_url(url: &str) -> Result<String> {
     } else {
         format!("https://{url}")
     };
-    if full.split_once("://").is_none_or(|(_, rest)| rest.is_empty() || rest.starts_with('/')) {
+    let (scheme, rest) = full.split_once("://").unwrap_or_default();
+    let (host, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let path = tail.split(['?', '#']).next().unwrap_or_default().to_ascii_lowercase().replace("%2e", ".");
+    if host.is_empty() || full.contains('\\') || path.split('/').any(|part| part == "." || part == "..") {
         bail!("Invalid URL");
     }
-    Ok(full)
+    let slash = if tail.starts_with('/') { "" } else { "/" };
+    Ok(format!("{}://{}{slash}{tail}", scheme.to_ascii_lowercase(), host.to_ascii_lowercase()))
+}
+
+/// `patterns`: `allowed_urls` of config.toml, exact or a beginning with `*` at the end. A
+/// beginning always covers the whole host: `https://github.com*` is no `github.com.evil.com`.
+pub fn url_allowed(url: &str, patterns: &[String]) -> bool {
+    let Ok(url) = web_url(url) else { return false };
+    patterns.iter().any(|p| match p.trim().strip_suffix('*') {
+        Some("") => true,
+        Some(scheme) if scheme.ends_with("://") => url.starts_with(&scheme.to_ascii_lowercase()),
+        Some(start) => web_url(start).is_ok_and(|start| url.starts_with(&start)),
+        None => web_url(p).is_ok_and(|p| p == url),
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::web_url;
+    use super::{url_allowed, web_url};
 
     #[test]
     fn urls() {
         assert_eq!(web_url(" https://example.com/a?b=c ").unwrap(), "https://example.com/a?b=c");
-        assert_eq!(web_url("HTTP://Example.com").unwrap(), "HTTP://Example.com");
+        assert_eq!(web_url("HTTP://Example.com").unwrap(), "http://example.com/");
+        assert_eq!(web_url("example.com?Q=1").unwrap(), "https://example.com/?Q=1");
         assert_eq!(web_url("example.com/path").unwrap(), "https://example.com/path");
-        for bad in ["", "file:///C:/Windows/System32/cmd.exe", "steam://run/1", "https://", "https:///x", "https://a b", "a\nb"] {
+        for bad in ["", "file:///C:/Windows/System32/cmd.exe", "steam://run/1", "https://", "https:///x", "https://a b", "a\nb", "https://a.b/x/../y", "a.b/%2E./y", "https://a.b\\c"] {
             assert!(web_url(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn allowed_urls() {
+        let ok = |url: &str, pattern: &str| url_allowed(url, &[pattern.to_string()]);
+        for url in ["https://github.com/a/b?c#d", "https://github.com", "GitHub.com/a"] {
+            assert!(ok(url, "https://github.com/*"), "{url}");
+        }
+        for url in [
+            "http://github.com/a",
+            "https://github.com.evil.com/",
+            "https://github.com@evil.com/",
+            "https://evil.com/https://github.com/",
+            "https://www.github.com/",
+            "https://github.com\\@evil.com",
+            "steam://run/1",
+        ] {
+            assert!(!ok(url, "https://github.com/*"), "{url}");
+        }
+        assert!(!ok("https://github.com.evil.com/", "https://github.com*"));
+        assert!(ok("https://github.com/me/x", "github.com/me/*") && !ok("https://github.com/you", "github.com/me/*"));
+        assert!(!ok("https://github.com/me/../you", "github.com/me/*"));
+        assert!(ok("https://a.b/x", "https://a.b/x") && !ok("https://a.b/x/y", "https://a.b/x"));
+        assert!(ok("http://a.b", "*") && ok("https://a.b", "https://*") && !ok("http://a.b", "https://*"));
+        assert!(!url_allowed("https://a.b", &[]));
     }
 }

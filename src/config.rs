@@ -111,12 +111,15 @@ pub struct SecurityConfig {
     /// `audio.volume_*`) or `*` for all. Entries of this file by their key
     /// (`program.spotify`, `open.*`). Macros need every step allowed.
     pub allowed_actions: Vec<String>,
+    /// Addresses `url.open` may open (see process::url_allowed). The only list that counts for
+    /// it: `allowed_actions` doesn't cover `url.open`, not even with `*`.
+    pub allowed_urls: Vec<String>,
 }
 
 impl Default for SecurityConfig {
     /// The least dangerous groups: they can't start programs, type or open anything.
     fn default() -> Self {
-        Self { allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec() }
+        Self { allowed_actions: ["media.*", "audio.*", "rgb.*"].map(String::from).to_vec(), allowed_urls: Vec::new() }
     }
 }
 
@@ -314,6 +317,13 @@ fn synced_security(text: &str) -> Option<String> {
         block.push("# Macros need every step allowed.".into());
         block.push(format!("allowed_actions = {}", toml_list(&defaults.allowed_actions)));
     }
+    if !has("allowed_urls") {
+        block.push(String::new());
+        block.push("# Web addresses buttons may open (url.open): exact, or a beginning with * at the end.".into());
+        block.push("allowed_urls = [".into());
+        block.push("  # \"https://github.com/*\",".into());
+        block.push("]".into());
+    }
     lines.splice(at..at, block);
 
     let mut new = lines.join(newline);
@@ -326,7 +336,7 @@ fn synced_security(text: &str) -> Option<String> {
 fn action_list(entries: Vec<String>) -> Vec<String> {
     // A quoted key could hold a line break, which would end the comment.
     let mut types: Vec<String> = entries.into_iter().filter(|key| !key.contains(char::is_control)).collect();
-    types.extend(crate::actions::all_types().into_iter().filter(|t| !ENTRY_KINDS.contains(&t.as_str())));
+    types.extend(crate::actions::all_types().into_iter().filter(|t| !ENTRY_KINDS.contains(&t.as_str()) && t != "url.open"));
     let mut groups: Vec<Vec<String>> = Vec::new();
     for t in types {
         let group = t.split('.').next().unwrap_or_default().to_string();
@@ -351,8 +361,8 @@ fn action_list(entries: Vec<String>) -> Vec<String> {
         lines.push(line);
     }
     lines.push("# program.*, open.* and script.* allow all entries of this file of that kind.".into());
-    lines.push("# Riskier: program.*, open.*, script.*, url.open, sound.play and input.* (keys and text".into());
-    lines.push("# can do anything a user at the keyboard can).".into());
+    lines.push("# Riskier: program.*, open.*, script.*, sound.play and input.* (keys and text can do".into());
+    lines.push("# anything a user at the keyboard can). url.open has its own list, allowed_urls.".into());
     lines.push(LIST_END.into());
     lines
 }
@@ -440,7 +450,7 @@ mod tests {
         let cfg: Config = toml::from_str(&new).unwrap();
         assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
         assert!(new.contains("#   media.play_pause, media.next"));
-        assert!(new.contains("url.open"));
+        assert!(!new.contains("#   url.open") && cfg.security.allowed_urls.is_empty());
         assert!(new.contains("#   program.notepad\n#   script.lock\n"));
         let keys: Vec<String> = cfg.entries().iter().map(Entry::key).collect();
         assert_eq!(keys, ["program.notepad", "script.lock"]);

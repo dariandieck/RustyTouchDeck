@@ -1707,3 +1707,10 @@ textarea.input {
 .action-lock {
   margin-left: auto;
 }
+/* Next to a field label: the value is not allowed by config.toml. */
+.label-lock {
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  vertical-align: -2px;
+}

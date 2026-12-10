@@ -152,9 +152,10 @@ fn password_needed() -> Reply {
 fn blocked_types(cfg: &Config) -> Vec<String> {
     let allowed = |key: &str| crate::config::matches(&cfg.security.allowed_actions, key);
     let entries = cfg.entries();
-    let blocked = |ty: &String| match ENTRY_KINDS.contains(&ty.as_str()) {
-        true => !allowed(&format!("{ty}.")) && !entries.iter().any(|e| e.kind == ty && allowed(&e.key())),
-        false => !allowed(ty),
+    let blocked = |ty: &String| match ty.as_str() {
+        "url.open" => cfg.security.allowed_urls.is_empty(),
+        kind if ENTRY_KINDS.contains(&kind) => !allowed(&format!("{kind}.")) && !entries.iter().any(|e| e.kind == kind && allowed(&e.key())),
+        _ => !allowed(ty),
     };
     actions::all_types().into_iter().filter(blocked).collect()
 }
@@ -497,9 +498,9 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                 log::info(&format!("Action {key} from {client} is not in config.toml"));
                 return Reply::error(404, format!("{key} is not in config.toml"));
             }
-            if let Some(key) = actions::blocked(&raw, &cfg.security.allowed_actions) {
-                log::info(&format!("Action {key} from {client} blocked by allowed_actions"));
-                return Reply::error(403, format!("{key} is blocked in config.toml"));
+            if let Some(key) = actions::blocked(&raw, &cfg.security) {
+                log::info(&format!("Action {key} from {client} blocked by config.toml"));
+                return Reply::error(403, if key == "url.open" { "URL is not in allowed_urls in config.toml".into() } else { format!("{key} is blocked in config.toml") });
             }
             if !layouts::allows(&app.paths.layouts, &raw, &clipboard::history) && !app.sessions.is_elevated(tok, true) {
                 log::info(&format!("Action {} from {client} needs the password (not in a layout)", action_summary(&raw)));
@@ -578,6 +579,7 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
                     "outputs": audio::outputs().unwrap_or_default(),
                     "effects": cfg.signalrgb.effects,
                     "blocked": blocked_types(&cfg),
+                    "allowed_urls": cfg.security.allowed_urls,
                 }),
             )
         }

@@ -2,16 +2,19 @@ import { useRef, useState } from 'react';
 import { api } from '../api';
 import { RAINBOWS, isRainbow } from '../rainbow';
 import { actionDef, effectName, newAction, type Field } from '../actions';
+import { urlAllowed } from '../allowedUrls';
 import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS, NEW_TILE_SVG } from '../layout';
 import type { Action, Catalog, DeckState, Page, SliderBinding, Span, Tile } from '../types';
+import { svgMarkup } from '../svgIcons';
 import { FileLibrary } from './FileLibrary';
 import { ActionPicker } from './ActionPicker';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
 import { ListPicker } from './ListPicker';
 import { Sheet } from './Sheet';
+import { SvgIcon } from './TileIcon';
 import { TileView } from './TileView';
 
 interface Props {
@@ -416,7 +419,12 @@ function FieldInput({ field, kind, value, catalog, onChange }: { field: Field; /
     default:
       return (
         <label className="field">
-          <span>{field.label}</span>
+          <span>
+            {field.label}
+            {field.type === 'url' && !!value && catalog && !urlAllowed(value as string, catalog.allowed_urls) && (
+              <SvgIcon markup={svgMarkup('lock') ?? ''} className="label-lock" />
+            )}
+          </span>
           <input
             className="input"
             autoCapitalize="off"
