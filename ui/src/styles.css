@@ -1155,6 +1155,8 @@ textarea.input {
   overscroll-behavior: contain;
   padding: 8px 20px 20px;
   display: grid;
+  /* Wide content has to shrink instead of making the sheet scroll sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 .sheet-foot {
@@ -1251,7 +1253,8 @@ textarea.input {
   border: none;
   background: transparent;
   border-radius: 9px;
-  padding: 10px;
+  /* Narrow at the sides: six of them have to fit on a phone. */
+  padding: 10px 2px;
   font-weight: 600;
   cursor: pointer;
   color: var(--muted);
@@ -1579,7 +1582,7 @@ textarea.input {
   /* Landscape phone: preview in its own column next to the form. */
   /* row-gap 0: the preview spans many implicit rows, real gaps would add empty space */
   .sheet-body:has(.editor-preview) {
-    grid-template-columns: 190px 1fr;
+    grid-template-columns: 190px minmax(0, 1fr);
     align-items: start;
     row-gap: 0;
   }
