@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { effectName } from './actions';
 import type { AppInfo, AudioState, Layout, Tile } from './types';
 
 let cached: Promise<AppInfo> | null = null;
@@ -35,7 +36,7 @@ export const VARIABLES: Variable[] = [
   { key: 'version', label: 'App version', value: (i) => i.version },
   { key: 'commit_hash', label: 'Commit hash', value: (i) => i.commit },
   { key: 'commit_message', label: 'Commit message', value: (i) => i.message },
-  { key: 'rgb_effect', label: 'RGB effect', source: 'rgb', live: (s) => s.rgb?.effect },
+  { key: 'rgb_effect', label: 'RGB effect', source: 'rgb', live: (s) => effectName(s.rgb?.effect) },
   { key: 'media_title', label: 'Media title', source: 'media', live: (s) => s.media?.title },
   { key: 'media_artist', label: 'Media artist', source: 'media', live: (s) => s.media?.artist },
   { key: 'media_album', label: 'Media album', source: 'media', live: (s) => s.media?.album },

@@ -167,8 +167,8 @@ export const ACTIONS: ActionDef[] = [
     label: 'Set effect',
     svg: 'sparkles',
     fields: [{ key: 'effect', label: 'Effect', type: 'effect' }],
-    // The current effect is the one a button applied last.
-    active: (s, a) => !!s.rgb?.effect && s.rgb.effect === effectName(a.effect),
+    // The current effect is the one a button applied last, compared with its parameters.
+    active: (s, a) => !!s.rgb?.effect && s.rgb.effect === a.effect,
   },
 
   {

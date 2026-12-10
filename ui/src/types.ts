@@ -144,7 +144,7 @@ export interface MediaInfo {
 }
 
 export interface RgbState {
-  /** Effect a button applied last. */
+  /** Config entry (with parameters) a button applied last. */
   effect: string | null;
 }
 

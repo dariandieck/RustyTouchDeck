@@ -13,6 +13,7 @@ use crate::config::SignalRgbConfig;
 
 #[derive(Serialize)]
 pub struct RgbState {
+    /// Whole config entry: the same effect can be listed with different parameters.
     pub effect: Option<String>,
 }
 
@@ -21,7 +22,7 @@ pub struct RgbState {
 static APPLIED: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn state() -> RgbState {
-    RgbState { effect: APPLIED.lock().unwrap().as_deref().map(|e| effect_link(e).0.to_string()) }
+    RgbState { effect: APPLIED.lock().unwrap().clone() }
 }
 
 /// Applies an effect from `effects` in config.toml.
@@ -64,22 +65,21 @@ fn effects(cfg: &SignalRgbConfig) -> Result<&[String]> {
 }
 
 fn apply(entry: &str) -> Result<()> {
-    super::process::open(&effect_link(entry).1)?;
+    super::process::open(&effect_link(entry))?;
     *APPLIED.lock().unwrap() = Some(entry.to_string());
     Ok(())
 }
 
-/// Effect name and link of a config entry like `Rainbow Rise?speed=20`. `silentlaunch` keeps
+/// Link of a config entry like `Rainbow Rise?speed=20`. `silentlaunch` keeps
 /// the SignalRGB window closed.
-fn effect_link(entry: &str) -> (&str, String) {
+fn effect_link(entry: &str) -> String {
     let (name, params) = entry.split_once('?').unwrap_or((entry, ""));
-    let name = name.trim();
-    let mut link = format!("signalrgb://effect/apply/{}?-silentlaunch-", crate::http::files::encode_component(name));
+    let mut link = format!("signalrgb://effect/apply/{}?-silentlaunch-", crate::http::files::encode_component(name.trim()));
     if !params.trim().is_empty() {
         link.push('&');
         link.push_str(params.trim());
     }
-    (name, link)
+    link
 }
 
 #[cfg(test)]
@@ -88,10 +88,10 @@ mod tests {
 
     #[test]
     fn links() {
-        assert_eq!(effect_link("Neon Shift"), ("Neon Shift", "signalrgb://effect/apply/Neon%20Shift?-silentlaunch-".to_string()));
+        assert_eq!(effect_link("Neon Shift"), "signalrgb://effect/apply/Neon%20Shift?-silentlaunch-");
         assert_eq!(
             effect_link("Rainbow Rise ?speed=20&reverse=true"),
-            ("Rainbow Rise", "signalrgb://effect/apply/Rainbow%20Rise?-silentlaunch-&speed=20&reverse=true".to_string())
+            "signalrgb://effect/apply/Rainbow%20Rise?-silentlaunch-&speed=20&reverse=true"
         );
     }
 }
