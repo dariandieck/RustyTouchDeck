@@ -316,7 +316,31 @@ textarea.input {
      (camera cutout, status bar; .deck pads by it, on the side in landscape); the bottom
      counts from the screen edge, the page dots bar lies inside it. At least 14px on top
      for the edit-mode corner badges, the same in both modes. */
-  padding: max(14px, var(--edge, 24px)) var(--edge, 24px) max(0px, calc(var(--edge, 24px) - var(--bar-height) - var(--inset-bottom)));
+  --page-top: max(14px, var(--edge, 24px));
+  --page-bottom: max(0px, calc(var(--edge, 24px) - var(--bar-height) - var(--inset-bottom)));
+  padding: var(--page-top) var(--edge, 24px) var(--page-bottom);
+}
+/* "Center vertically" for mixer and clipboard (GridPage does its own): equal space above and
+   below between the top safe area and the page dots bar. The lower spacer starts with what the
+   page has more padding on top, and gives way first when the content needs the space. */
+.page.centered > :is(.mixer, .clip) {
+  display: flex;
+  flex-direction: column;
+}
+.page.centered > :is(.mixer, .clip) > * {
+  flex-shrink: 0;
+}
+.page.centered > :is(.mixer, .clip)::before,
+.page.centered > :is(.mixer, .clip)::after {
+  content: '';
+}
+.page.centered > :is(.mixer, .clip)::before {
+  flex: 1 1 0px;
+  margin-bottom: calc(-1 * var(--gap));
+}
+.page.centered > :is(.mixer, .clip)::after {
+  flex: 1 1 max(0px, calc(var(--page-top) - var(--page-bottom) - var(--below, 0px)));
+  margin-top: calc(-1 * var(--gap));
 }
 
 /* Tile size from container width: square cells, any number of columns. */
@@ -768,7 +792,17 @@ textarea.input {
   max-width: 900px;
   margin: 0 auto;
   display: grid;
-  gap: 16px;
+  align-content: start;
+  --gap: 16px;
+  gap: var(--gap);
+  /* A long history scrolls; sideways swipes still page (pan-y). */
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.clip > p {
+  margin: 0;
 }
 .clip-compose {
   background: var(--surface);
@@ -823,9 +857,11 @@ textarea.input {
   height: calc(100% + 10px);
   margin: -10px max(-4px, calc((100% - 908px) / 2)) 0;
   padding: 10px 4px 4px;
+  --below: 4px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  --gap: 12px;
+  gap: var(--gap);
   /* More apps than fit: the list scrolls; sideways swipes still page (pan-y). */
   overflow-y: auto;
   overscroll-behavior: contain;

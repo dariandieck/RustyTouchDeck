@@ -581,7 +581,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         <main className="pages" {...pager.handlers}>
           <div className="pages-track" ref={pager.trackRef}>
           {layout.pages.map((page, i) => (
-            <section className="page" key={page.id}>
+            <section className={`page${layout.center ? ' centered' : ''}`} key={page.id}>
               {page.kind === 'clipboard' ? (
                 <ClipboardPage active={i === pageIdx} onRun={run} notify={notify} />
               ) : page.kind === 'mixer' ? (
