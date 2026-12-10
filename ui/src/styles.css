@@ -1707,12 +1707,3 @@ textarea.input {
 .action-lock {
   margin-left: auto;
 }
-.program-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.program-lock {
-  width: 14px;
-  height: 14px;
-}

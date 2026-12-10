@@ -6,13 +6,12 @@ import { toDataUrl } from '../image';
 import { canFollowSystem, followedState, type FollowedState } from '../icon';
 import { ACTIVE_COLORS, COLORS, ICON_COLORS, NEW_TILE_SVG } from '../layout';
 import type { Action, Catalog, CatalogAction, DeckState, Page, SliderBinding, Span, Tile } from '../types';
-import { svgMarkup } from '../svgIcons';
 import { FileLibrary } from './FileLibrary';
 import { ActionPicker } from './ActionPicker';
 import { IconEditor } from './IconEditor';
 import { CopyIcon, TrashIcon } from './Icons';
+import { ListPicker } from './ListPicker';
 import { Sheet } from './Sheet';
-import { SvgIcon } from './TileIcon';
 import { TileView } from './TileView';
 
 interface Props {
@@ -47,10 +46,10 @@ const FOLLOW_LABELS: Record<FollowedState, string> = {
 };
 
 /** Sections of the config.toml entry list. */
-const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string }[] = [
-  { kind: 'open', label: 'Open' },
-  { kind: 'program', label: 'Program' },
-  { kind: 'script', label: 'Script' },
+const PROGRAM_KINDS: { kind: CatalogAction['kind']; label: string; svg: string }[] = [
+  { kind: 'open', label: 'Open', svg: 'folder' },
+  { kind: 'program', label: 'Program', svg: 'rocket' },
+  { kind: 'script', label: 'Script', svg: 'terminal' },
 ];
 
 /** Largest tile span in both directions; GridPage clamps it to the page. */
@@ -307,31 +306,16 @@ function FieldInput({ field, value, catalog, onChange }: { field: Field; value: 
   switch (field.type) {
     case 'program':
       return (
-        <label className="field">
-          <span className="program-label">
-            {field.label}
-            {catalog?.actions.some((a) => a.id === value && a.blocked) && <SvgIcon markup={svgMarkup('lock') ?? ''} className="program-lock" />}
-          </span>
-          <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
-            <option value="" disabled>
-              {catalog?.actions.length ? 'Select from config.toml ...' : 'No actions in config.toml'}
-            </option>
-            {PROGRAM_KINDS.map((k) => {
-              const items = catalog?.actions.filter((a) => a.kind === k.kind) ?? [];
-              return (
-                items.length > 0 && (
-                  <optgroup key={k.kind} label={k.label}>
-                    {items.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.blocked ? `${a.name} (blocked)` : a.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )
-              );
-            })}
-          </select>
-        </label>
+        <ListPicker
+          label={field.label}
+          empty={{ label: catalog?.actions.length ? 'Select from config.toml ...' : 'No actions in config.toml', svg: 'rocket' }}
+          groups={PROGRAM_KINDS.map((k) => ({
+            label: k.label,
+            items: (catalog?.actions ?? []).filter((a) => a.kind === k.kind).map((a) => ({ value: a.id, label: a.name, svg: k.svg, blocked: a.blocked })),
+          })).filter((g) => g.items.length > 0)}
+          value={value as string | undefined}
+          onPick={onChange}
+        />
       );
 
     case 'effect':
