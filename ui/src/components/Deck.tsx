@@ -23,6 +23,8 @@ const PAGE_KEY = 'rtd.page';
 /** Which layout this device shows; every device picks its own. */
 const LAYOUT_KEY = 'rtd.layout';
 const LONG_PRESS_MS = 500;
+/** A finger that moves further is swiping, not pressing. */
+const TAP_TOLERANCE_PX = 10;
 const LONG_PRESS_IGNORE = 'input, textarea, select, .slider-track, .mixer-track, .grab-range, .sheet-backdrop, .menu-wrap';
 const STATE_POLL_MS = 4000;
 const MEDIA_REFRESH_MS = 700;
@@ -394,11 +396,16 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
   /** Editing needs the password again, unless it was confirmed in the last minutes. */
   const ensureElevated = useCallback(async () => !!(await api.session().catch(() => null))?.elevated || askPassword(), []);
 
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  // Edit mode shows at once; the server refuses changes without the password anyway.
   const startEditing = useCallback(async () => {
-    if (!(await ensureElevated())) return;
-    api.catalog().then(setCatalog).catch(() => {});
     setEditing(true);
-  }, [ensureElevated]);
+    api.catalog().then(setCatalog).catch(() => {});
+    const session = await api.session().catch(() => null);
+    if (session?.elevated || !editingRef.current) return;
+    if (!(await askPassword())) setEditing(false);
+  }, []);
 
   function saveTile(sourcePageId: string, tile: Tile, targetPageId: string) {
     update((l) => ({
@@ -487,8 +494,26 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
   };
-  const longPress = editing
-    ? {}
+  // In edit mode, a tap on empty space (not on a tile or control) ends it. Handled on
+  // release instead of on click, which iOS delays or drops right after a long press.
+  const emptyTap = useRef<{ id: number; x: number; y: number } | null>(null);
+  const deckPress = editing
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          const onControl = (e.target as Element).closest('button, input, select, textarea, a, .tile-wrap, .sheet-backdrop, .menu-wrap');
+          emptyTap.current = e.button > 0 || onControl ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
+        },
+        onPointerUp: (e: React.PointerEvent) => {
+          const t = emptyTap.current;
+          emptyTap.current = null;
+          if (t?.id !== e.pointerId || Math.hypot(e.clientX - t.x, e.clientY - t.y) > TAP_TOLERANCE_PX) return;
+          swallowClick.current = true;
+          setEditing(false);
+        },
+        onPointerCancel: () => {
+          emptyTap.current = null;
+        },
+      }
     : {
         onPointerDown: (e: React.PointerEvent) => {
           // Not on controls that use holding themselves (sliders, text fields, menus).
@@ -504,14 +529,14 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         },
         onPointerMove: (e: React.PointerEvent) => {
           const p = press.current;
-          if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress();
+          if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_TOLERANCE_PX) cancelPress();
         },
         onPointerUp: cancelPress,
         onPointerCancel: cancelPress,
         onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       };
-  // Always attached (edit mode is already on when it fires): the click that ends a long
-  // press must neither press the button underneath nor end edit mode again. Touch devices
+  // Always attached (the mode has already changed when it fires): the click that follows a
+  // long press or the tap ending edit mode must not press what is underneath. Touch devices
   // often send no such click, so the next press ends the waiting and counts right away.
   const onNewPress = () => {
     swallowClick.current = false;
@@ -522,13 +547,6 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     e.stopPropagation();
     e.preventDefault();
   };
-
-  /** In edit mode, a tap on empty space (not on a tile or control) ends it. */
-  function leaveEditOnBackground(e: React.MouseEvent) {
-    if (!editing) return;
-    const target = e.target as Element;
-    if (!target.closest('button, input, select, textarea, a, .tile-wrap, .sheet-backdrop, .menu-wrap')) setEditing(false);
-  }
 
   async function logout() {
     if (!confirm('Sign out on this device?')) return;
@@ -541,7 +559,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
 
   return (
     <ImageRepairContext.Provider value={repairImage}>
-      <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} onPointerDownCapture={onNewPress} onClickCapture={swallowLongPressClick} {...longPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
+      <div className={`deck${editing ? ' editing' : ''}`} onPointerDownCapture={onNewPress} onClickCapture={swallowLongPressClick} {...deckPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
         <main className="pages" {...pager.handlers}>
           <div className="pages-track" ref={pager.trackRef}>
           {layout.pages.map((page, i) => (
