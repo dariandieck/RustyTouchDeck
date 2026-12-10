@@ -482,7 +482,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
 
   // --- Long press anywhere (tiles, background, edges, page dots) enters edit mode -------
   const press = useRef<{ x: number; y: number; timer: number } | null>(null);
-  const longPressAt = useRef(0);
+  const swallowClick = useRef(false);
   const cancelPress = () => {
     if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
@@ -496,7 +496,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
           cancelPress();
           const timer = window.setTimeout(() => {
             press.current = null;
-            longPressAt.current = Date.now();
+            swallowClick.current = true;
             haptic(15);
             startEditing();
           }, LONG_PRESS_MS);
@@ -511,13 +511,16 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
         onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       };
   // Always attached (edit mode is already on when it fires): the click that ends a long
-  // press must neither press the button underneath nor end edit mode again.
+  // press must neither press the button underneath nor end edit mode again. Touch devices
+  // often send no such click, so the next press ends the waiting and counts right away.
+  const onNewPress = () => {
+    swallowClick.current = false;
+  };
   const swallowLongPressClick = (e: React.MouseEvent) => {
-    if (Date.now() - longPressAt.current < 800) {
-      longPressAt.current = 0;
-      e.stopPropagation();
-      e.preventDefault();
-    }
+    if (!swallowClick.current) return;
+    swallowClick.current = false;
+    e.stopPropagation();
+    e.preventDefault();
   };
 
   /** In edit mode, a tap on empty space (not on a tile or control) ends it. */
@@ -538,7 +541,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
 
   return (
     <ImageRepairContext.Provider value={repairImage}>
-      <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} onClickCapture={swallowLongPressClick} {...longPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
+      <div className={`deck${editing ? ' editing' : ''}`} onClick={leaveEditOnBackground} onPointerDownCapture={onNewPress} onClickCapture={swallowLongPressClick} {...longPress} style={{ '--edge': `${layout.edge ?? DEFAULT_EDGE}px`, '--spacing': (layout.spacing ?? DEFAULT_SPACING) / 100 } as React.CSSProperties}>
         <main className="pages" {...pager.handlers}>
           <div className="pages-track" ref={pager.trackRef}>
           {layout.pages.map((page, i) => (
