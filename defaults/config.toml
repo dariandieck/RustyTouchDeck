@@ -1,0 +1,73 @@
+# RustyTouchDeck configuration
+# Password for the device.
+password = "{PASSWORD}"
+
+# Address and port. 0.0.0.0 = reachable from the whole LAN. Changes require a restart.
+bind = "0.0.0.0:{PORT}"
+
+# Number of remembered clipboard entries (RAM only).
+clipboard_history = 10
+
+[signalrgb]
+# Effects the device can apply, by name as shown in SignalRGB. Next, previous and random
+# effect buttons go through this list in its order.
+# Parameters may follow the name: "Rainbow Rise?speed=20&reverse=true"
+effects = [
+  "Rainbow Rise?speed=30&reverse=true",
+  "Solid Color?color=%23ffffc8&breathe=false",
+  "Solid Color?color=%23ad0202&breathe=false",
+  "Color Wave",
+  "Neon Shift",
+  "Titanium",
+  "Aurora"
+]
+
+# ---------------------------------------------------------------------------
+# What the device is allowed to start. The key, e.g. program.notepad, is stored in the
+# buttons and used in allowed_actions; changing it disconnects existing buttons.
+#
+# [program.<id>]  start an .exe directly (path, args, cwd)
+# [open.<id>]     open a file, folder, .lnk or URL (target)
+# [script.<id>]   run a script (shell, file OR inline, args, cwd, hidden)
+#                 shell: powershell | pwsh | cmd | python | node | bash
+#
+# name: shown in the device editor (the ID when missing), can be changed any time.
+# Put paths in 'single quotes', then backslashes are no problem.
+# ---------------------------------------------------------------------------
+
+[program.notepad]
+name = "Notepad"
+path = 'C:\Windows\System32\notepad.exe'
+
+[open.downloads_directory]
+name = "Downloads"
+target = '%USERPROFILE%\Downloads'
+
+[program.task_manager]
+name = "Task Manager"
+path = 'C:\Windows\System32\Taskmgr.exe'
+
+[program.spotify]
+name = "Spotify"
+path = '%APPDATA%\Spotify\Spotify.exe'
+
+[open.steam_clustertruck]
+name = "Clustertruck"
+target = "steam://rungameid/397950"
+
+[script.lock]
+name = "Lock"
+shell = "cmd"
+inline = "rundll32.exe user32.dll,LockWorkStation"
+
+[security]
+
+# Web addresses buttons may open (url.open): exact, or a beginning with * at the end.
+allowed_urls = [
+  "https://github.com/*",
+  "https://rust-lang.org/*",
+]
+
+# Action types devices may run: exact, a group like "media.*" or "*" for all.
+# Macros need every step allowed.
+allowed_actions = ["media.*", "audio.*", "rgb.*", "program.task_manager", "program.spotify", "program.notepad", "sound.play"]

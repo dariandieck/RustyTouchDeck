@@ -9,6 +9,7 @@ use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
 
 use anyhow::{Context, Result};
+use include_dir::{Dir, include_dir};
 use serde::Deserialize;
 
 /// Local builds are the dev variant: own data folder, port and autostart entry, so they run
@@ -248,6 +249,26 @@ fn read(path: &PathBuf) -> Result<Config> {
     toml::from_str(&text).with_context(|| format!("{} is invalid", path.display()))
 }
 
+/// What a new data folder starts with, in the same structure. The UI uses the same layout file
+/// for "New from default" and "Reset to default".
+static DEFAULTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/defaults");
+/// `{PASSWORD}` and `{PORT}` are filled in by `ensure_default`.
+const DEFAULT_CONFIG: &str = include_str!("../defaults/config.toml");
+
+/// Writes the default layout, images and sounds that are missing; existing files stay as they are.
+pub fn restore_files(data_dir: &Path) {
+    for file in DEFAULTS.dirs().flat_map(Dir::files) {
+        let path = data_dir.join(file.path());
+        if path.exists() {
+            continue;
+        }
+        match std::fs::write(&path, file.contents()) {
+            Ok(()) => crate::log::info(&format!("Created {}", file.path().display())),
+            Err(e) => crate::log::error(&format!("Cannot create {}: {e}", path.display())),
+        }
+    }
+}
+
 /// On first run, creates a commented example configuration with a random password.
 /// Returns the password if the file was newly created.
 pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
@@ -378,66 +399,6 @@ fn random_password() -> String {
     bytes.iter().map(|b| ALPHABET[*b as usize % ALPHABET.len()] as char).collect()
 }
 
-const DEFAULT_CONFIG: &str = r#"# RustyTouchDeck configuration
-# Password for the device.
-password = "{PASSWORD}"
-
-# Address and port. 0.0.0.0 = reachable from the whole LAN. Changes require a restart.
-bind = "0.0.0.0:{PORT}"
-
-# Number of remembered clipboard entries (RAM only).
-clipboard_history = 10
-
-[signalrgb]
-# Effects the device can apply, by name as shown in SignalRGB. Next, previous and random
-# effect buttons go through this list in its order.
-# Parameters may follow the name: "Rainbow Rise?speed=20&reverse=true"
-effects = [
-  # "Rainbow Rise",
-  # "Neon Shift",
-]
-
-[security]
-
-# ---------------------------------------------------------------------------
-# What the device is allowed to start. The key, e.g. program.notepad, is stored in the
-# buttons and used in allowed_actions; changing it disconnects existing buttons.
-#
-# [program.<id>]  start an .exe directly (path, args, cwd)
-# [open.<id>]     open a file, folder, .lnk or URL (target)
-# [script.<id>]   run a script (shell, file OR inline, args, cwd, hidden)
-#                 shell: powershell | pwsh | cmd | python | node | bash
-#
-# name: shown in the device editor (the ID when missing), can be changed any time.
-# Put paths in 'single quotes', then backslashes are no problem.
-# ---------------------------------------------------------------------------
-
-[program.notepad]
-name = "Notepad"
-path = 'C:\Windows\System32\notepad.exe'
-
-[program.task_manager]
-name = "Task Manager"
-path = 'C:\Windows\System32\Taskmgr.exe'
-
-[program.spotify]
-name = "Spotify"
-path = '%APPDATA%\Spotify\Spotify.exe'
-
-[open.downloads_directory]
-name = "Downloads"
-target = '%USERPROFILE%\Downloads'
-
-[open.steam_clustertruck]
-name = "Clustertruck"
-target = "steam://rungameid/397950"
-
-[script.lock]
-name = "Lock"
-shell = "cmd"
-inline = "rundll32.exe user32.dll,LockWorkStation"
-"#;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -475,11 +436,54 @@ mod tests {
         assert!(synced_security("not toml [").is_none());
     }
 
+    fn template() -> Config {
+        let text = DEFAULT_CONFIG.replace("{PASSWORD}", "p").replace("{PORT}", "1");
+        toml::from_str(&synced_security(&text).unwrap()).unwrap()
+    }
+
     #[test]
     fn template_parses() {
-        let text = DEFAULT_CONFIG.replace("{PASSWORD}", "p").replace("{PORT}", "1");
-        let new = synced_security(&text).unwrap();
-        let cfg: Config = toml::from_str(&new).unwrap();
-        assert_eq!(cfg.security.allowed_actions, SecurityConfig::default().allowed_actions);
+        let cfg = template();
+        assert_eq!((cfg.password.as_str(), cfg.bind.as_str()), ("p", "0.0.0.0:1"));
+        assert!(!cfg.security.allowed_actions.is_empty());
+    }
+
+    /// The default layout only uses entries, pictures and sounds that come with it.
+    #[test]
+    fn default_layout_is_complete() {
+        let cfg = template();
+        let keys: Vec<String> = cfg.entries().iter().map(Entry::key).collect();
+        let file = |folder: &str, name: &str| DEFAULTS.get_file(format!("{folder}/{name}")).is_some();
+        let layout: serde_json::Value = serde_json::from_slice(DEFAULTS.get_file("layouts/default.json").unwrap().contents()).unwrap();
+        for tile in layout["pages"].as_array().unwrap().iter().flat_map(|p| p["tiles"].as_array().unwrap()) {
+            let action = &tile["action"];
+            let ty = action["type"].as_str().unwrap_or_default();
+            if ENTRY_KINDS.contains(&ty) {
+                let key = format!("{ty}.{}", action["id"].as_str().unwrap());
+                assert!(keys.contains(&key), "{key}");
+            }
+            if ty == "sound.play" {
+                let name = action["file"].as_str().unwrap();
+                assert!(file("sounds", name), "{name}");
+            }
+            // Pictures with a web address are downloaded by the UI.
+            if let Some(image) = tile["image"].as_str().filter(|_| tile["imageUrl"].is_null()) {
+                let name = crate::http::files::decode_percent(image.strip_prefix("/api/images/").unwrap(), false);
+                assert!(file("images", &name), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn restores_only_missing_files() {
+        let dir = std::env::temp_dir().join(format!("rtd-defaults-{}", std::process::id()));
+        for folder in DEFAULTS.dirs() {
+            std::fs::create_dir_all(dir.join(folder.path())).unwrap();
+        }
+        std::fs::write(dir.join("layouts/default.json"), "mine").unwrap();
+        restore_files(&dir);
+        assert_eq!(std::fs::read(dir.join("layouts/default.json")).unwrap(), b"mine");
+        assert!(dir.join("images/Notepad.png").exists() && !dir.join("config.toml").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

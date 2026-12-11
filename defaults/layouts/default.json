@@ -1,0 +1,738 @@
+{
+  "center": true,
+  "edge": 55,
+  "pages": [
+    {
+      "columns": 6,
+      "columnsPortrait": 3,
+      "id": "8xv31u1mkhtx",
+      "kind": "grid",
+      "name": "RustyTouchDeck ",
+      "tiles": [
+        {
+          "action": {
+            "type": "url.open",
+            "url": "https://rust-lang.org/"
+          },
+          "color": "#0f172a",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow-spin",
+          "iconMode": "text",
+          "id": "8gfe8caaqfsz",
+          "kind": "button",
+          "label": "Start program",
+          "svg": "globe",
+          "text": "RustyTouchDeck Dashboard",
+          "w": 3
+        },
+        {
+          "action": {
+            "type": "url.open",
+            "url": "https://github.com/dariandieck/RustyTouchDeck"
+          },
+          "color": "#0d9488",
+          "h": 1,
+          "icon": "",
+          "iconMode": "text",
+          "id": "ydp4dzwbkhtx",
+          "kind": "button",
+          "label": "Commit",
+          "svg": "globe",
+          "text": "Commit Hash: <<commit_hash>>",
+          "w": 2
+        },
+        {
+          "action": {
+            "type": "url.open",
+            "url": "https://github.com/dariandieck/RustyTouchDeck"
+          },
+          "color": "#1a9fff",
+          "h": 1,
+          "icon": "",
+          "iconMode": "text",
+          "id": "3pd5ksnrkhtx",
+          "kind": "button",
+          "label": "Latest Change",
+          "svg": "globe",
+          "text": "Latest Change: <<commit_message>>",
+          "w": 3
+        },
+        {
+          "action": {
+            "type": "url.open",
+            "url": "https://github.com/dariandieck/RustyTouchDeck"
+          },
+          "color": "#7c3aed",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "text",
+          "id": "dw0wk8c8khtx",
+          "kind": "button",
+          "label": "Version",
+          "svg": "globe",
+          "text": "v<<version>>",
+          "w": 1
+        },
+        {
+          "color": "#475569",
+          "fillColor": "#000000",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow",
+          "iconMode": "svg",
+          "id": "o8k834utduiv",
+          "kind": "slider",
+          "label": "Brightness",
+          "slider": "brightness",
+          "svg": "sun",
+          "w": 2
+        },
+        {
+          "action": {
+            "type": "screen.keep_awake_toggle"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconFollowsSystem": true,
+          "iconMode": "svg",
+          "id": "kmhy0pocfq11",
+          "kind": "button",
+          "label": "Keep screen on",
+          "svg": "eye",
+          "w": 1
+        }
+      ]
+    },
+    {
+      "columns": 8,
+      "columnsPortrait": 3,
+      "id": "z2sias3okhtx",
+      "kind": "grid",
+      "name": "Media",
+      "tiles": [
+        {
+          "color": "#0f172a",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow-spin",
+          "iconMode": "text",
+          "id": "toyqjvf78idy",
+          "kind": "button",
+          "label": "New",
+          "svg": "plus",
+          "text": "Multimedia Control Deck",
+          "w": 3
+        },
+        {
+          "action": {
+            "type": "media.previous"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ef4444",
+          "iconMode": "svg",
+          "id": "yky95z55khtx",
+          "kind": "button",
+          "label": "Previous track",
+          "svg": "previous",
+          "w": 1
+        },
+        {
+          "action": {
+            "type": "media.play_pause"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "svg",
+          "id": "pcdvj8unkhtx",
+          "kind": "button",
+          "label": "Play / Pause",
+          "svg": "play-pause",
+          "w": 1
+        },
+        {
+          "action": {
+            "type": "media.next"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#22c55e",
+          "iconMode": "svg",
+          "id": "enk4zvtqkhtx",
+          "kind": "button",
+          "label": "Next track",
+          "svg": "next",
+          "w": 1
+        },
+        {
+          "action": {
+            "seconds": 10,
+            "type": "media.seek_back"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "text",
+          "id": "bdy9gvcj87i1",
+          "kind": "button",
+          "label": "Skip back",
+          "svg": "skip-back",
+          "text": "-10 s",
+          "w": 1
+        },
+        {
+          "action": {
+            "seconds": 10,
+            "type": "media.seek_forward"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "text",
+          "id": "vshb6t2580bn",
+          "kind": "button",
+          "label": "Skip forward",
+          "svg": "skip-forward",
+          "text": "+10 s",
+          "w": 1
+        },
+        {
+          "action": {
+            "type": "audio.volume_set",
+            "value": 100
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow",
+          "iconMode": "text",
+          "iconScale": 0.85,
+          "id": "xgvkalb3khtx",
+          "kind": "button",
+          "label": "Set volume",
+          "svg": "volume-mid",
+          "text": "100% Audio",
+          "w": 1
+        },
+        {
+          "action": {
+            "type": "audio.mic_toggle"
+          },
+          "activeColor": "#ef4444",
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ef4444",
+          "iconFollowsSystem": true,
+          "iconMode": "svg",
+          "id": "unbuj6a5khtx",
+          "kind": "button",
+          "label": "Microphone on/off",
+          "svg": "mic",
+          "w": 1
+        },
+        {
+          "action": {
+            "type": "audio.mute_toggle"
+          },
+          "activeColor": "#ef4444",
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ef4444",
+          "iconFollowsSystem": true,
+          "iconMode": "svg",
+          "id": "bdduoo4ckhtx",
+          "kind": "button",
+          "label": "Mute on/off",
+          "svg": "volume-high",
+          "w": 1
+        },
+        {
+          "color": "#1f2937",
+          "fillColor": "#22c55e",
+          "h": 3,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconFollowsSystem": true,
+          "iconMode": "svg",
+          "iconScale": 1.15,
+          "id": "kpg39qpakhtx",
+          "kind": "slider",
+          "label": "Volume",
+          "slider": "volume",
+          "svg": "pizza",
+          "w": 1
+        },
+        {
+          "action": {
+            "device": "Lautsprecher (Realtek(R) Audio)",
+            "type": "audio.output_set"
+          },
+          "activeColor": "rainbow-spin",
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "u09ov62dkhtx",
+          "kind": "button",
+          "label": "Set output device",
+          "svg": "speaker",
+          "w": 1
+        },
+        {
+          "action": {
+            "step": 5,
+            "type": "audio.volume_up"
+          },
+          "color": "#16a34a",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "svg",
+          "id": "jhtuij0ckhtx",
+          "kind": "button",
+          "label": "Volume up",
+          "svg": "volume-plus",
+          "w": 1
+        },
+        {
+          "action": {
+            "device": "Lautsprecher (7.1 Surround Sound)",
+            "type": "audio.output_set"
+          },
+          "activeColor": "rainbow-spin",
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "edms6grrkhtx",
+          "kind": "button",
+          "label": "Set output device",
+          "svg": "headset",
+          "w": 1
+        },
+        {
+          "action": {
+            "step": 5,
+            "type": "audio.volume_down"
+          },
+          "color": "#e11d48",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "svg",
+          "id": "klfpcfgfkhtx",
+          "kind": "button",
+          "label": "Volume down",
+          "svg": "volume-minus",
+          "w": 1
+        }
+      ]
+    },
+    {
+      "columns": 6,
+      "columnsPortrait": 3,
+      "id": "h7uiwte5khtx",
+      "kind": "grid",
+      "name": "RGB",
+      "tiles": [
+        {
+          "color": "#0f172a",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow-spin",
+          "iconMode": "text",
+          "id": "zez4rxw13mog",
+          "kind": "button",
+          "label": "New",
+          "svg": "plus",
+          "text": "RGB Control Center",
+          "w": 3
+        },
+        {
+          "action": {
+            "type": "rgb.previous"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "n1ivlkb3khtx",
+          "kind": "button",
+          "label": "Previous effect",
+          "svg": "arrow-left",
+          "w": 1
+        },
+        {
+          "action": {
+            "type": "rgb.next"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "uwmrgg5skhtx",
+          "kind": "button",
+          "label": "Next effect",
+          "svg": "arrow-right",
+          "text": "Cycle ",
+          "w": 1
+        },
+        {
+          "color": "#c026d3",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "text",
+          "id": "vqwmrs0tkhtx",
+          "kind": "button",
+          "label": "Current effect",
+          "svg": "plus",
+          "text": "Current effect: <<rgb_effect>>",
+          "w": 3
+        },
+        {
+          "action": {
+            "type": "rgb.shuffle"
+          },
+          "color": "#2563eb",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "svg",
+          "id": "8ml95724khtx",
+          "kind": "button",
+          "label": "Random effect",
+          "svg": "dice",
+          "w": 1
+        },
+        {
+          "action": {
+            "effect": "Solid Color?color=%23ffffc8&breathe=false",
+            "type": "rgb.apply_effect"
+          },
+          "activeColor": "#ffffff",
+          "color": "#ffffff",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#0f172a",
+          "iconMode": "text",
+          "id": "4csvi9nh1ml0",
+          "kind": "button",
+          "label": "Solid Color",
+          "svg": "sparkles",
+          "text": "Solid White",
+          "w": 1
+        },
+        {
+          "action": {
+            "effect": "Solid Color?color=%23ad0202&breathe=false",
+            "type": "rgb.apply_effect"
+          },
+          "activeColor": "#ef4444",
+          "color": "#e11d48",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#0f172a",
+          "iconMode": "text",
+          "id": "ulnuoctb6v1m",
+          "kind": "button",
+          "label": "Solid Color",
+          "svg": "sparkles",
+          "text": "Solid Red",
+          "w": 1
+        },
+        {
+          "action": {
+            "effect": "Rainbow Rise?speed=30&reverse=true",
+            "type": "rgb.apply_effect"
+          },
+          "activeColor": "rainbow-spin",
+          "color": "rainbow-spin",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow-spin",
+          "iconMode": "text",
+          "id": "rmkwf86e30hm",
+          "kind": "button",
+          "label": "Rainbow Rise",
+          "svg": "sparkles",
+          "text": "Rainbow",
+          "w": 1
+        }
+      ]
+    },
+    {
+      "columns": 6,
+      "columnsPortrait": 2,
+      "id": "pb2myrw7khtx",
+      "kind": "grid",
+      "name": "Programs",
+      "tiles": [
+        {
+          "color": "#0f172a",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow-spin",
+          "iconMode": "text",
+          "id": "jo3lpozhaa44",
+          "kind": "button",
+          "label": "New",
+          "svg": "plus",
+          "text": "Launch Site",
+          "w": 2
+        },
+        {
+          "action": {
+            "id": "notepad",
+            "type": "program"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "image",
+          "iconPadding": 60,
+          "iconScale": 0.6,
+          "iconY": -10,
+          "id": "sptgxoagkhtx",
+          "image": "/api/images/Notepad.png",
+          "kind": "button",
+          "label": "Notepad",
+          "svg": "clipboard",
+          "w": 1
+        },
+        {
+          "action": {
+            "id": "task_manager",
+            "type": "program"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "image",
+          "iconPadding": 86,
+          "iconScale": 0.95,
+          "id": "du7k5f39khtx",
+          "image": "/api/images/Task%20Manager.png",
+          "kind": "button",
+          "label": "Task Manager",
+          "svg": "rocket",
+          "w": 1
+        },
+        {
+          "action": {
+            "id": "lock",
+            "type": "script"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "z7yyob6ukhtx",
+          "kind": "button",
+          "label": "Lock",
+          "svg": "lock",
+          "w": 1
+        },
+        {
+          "action": {
+            "id": "spotify",
+            "type": "program"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "image",
+          "iconScale": 0.95,
+          "id": "2yuke9kqkhtx",
+          "image": "/api/images/Spotify.png",
+          "kind": "button",
+          "label": "Spotify",
+          "svg": "rocket",
+          "w": 1
+        },
+        {
+          "action": {
+            "id": "steam_clustertruck",
+            "type": "open"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "y7sx3j4lkhtx",
+          "kind": "button",
+          "label": "Clustertruck",
+          "svg": "gamepad",
+          "w": 1
+        },
+        {
+          "action": {
+            "delay_ms": 150,
+            "steps": [
+              {
+                "combo": "win+r",
+                "type": "input.keys"
+              },
+              {
+                "text": "cmd\n",
+                "type": "input.type"
+              }
+            ],
+            "type": "sequence"
+          },
+          "color": "#1f2937",
+          "h": 1,
+          "icon": "",
+          "iconMode": "svg",
+          "id": "zln2ghpfkhtx",
+          "kind": "button",
+          "label": "Terminal",
+          "svg": "terminal",
+          "w": 1
+        }
+      ]
+    },
+    {
+      "columns": 5,
+      "columnsPortrait": 2,
+      "id": "8cf4mzfzs3dt",
+      "kind": "grid",
+      "name": "Soundboard",
+      "tiles": [
+        {
+          "color": "#0f172a",
+          "h": 1,
+          "icon": "",
+          "iconColor": "rainbow-spin",
+          "iconMode": "text",
+          "id": "d9ddi7oj3ysw",
+          "kind": "button",
+          "label": "New",
+          "svg": "plus",
+          "text": "Soundboard",
+          "w": 3
+        },
+        {
+          "action": {
+            "device": "Lautsprecher (BlackShark V3 X)",
+            "file": "vine boom.mp3",
+            "repeat": "restart",
+            "type": "sound.play",
+            "volume": 100
+          },
+          "color": "#e11d48",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "svg",
+          "id": "mr9iyed6t6fl",
+          "kind": "button",
+          "label": "vine boom",
+          "svg": "push-button-outline",
+          "w": 1
+        },
+        {
+          "action": {
+            "device": "Lautsprecher (BlackShark V3 X)",
+            "file": "discord join.mp3",
+            "repeat": "restart",
+            "type": "sound.play",
+            "volume": 100
+          },
+          "color": "#0061fe",
+          "h": 1,
+          "icon": "",
+          "iconColor": "#ffffff",
+          "iconMode": "svg",
+          "id": "mm7l2sdjyktk",
+          "kind": "button",
+          "label": "Discord",
+          "svg": "push-button-outline",
+          "w": 1
+        }
+      ]
+    },
+    {
+      "columns": 5,
+      "id": "4vz26culmzx6",
+      "kind": "mixer",
+      "name": "Page 6",
+      "tiles": [
+        {
+          "app": "nvcontainer.exe",
+          "color": "#1f2937",
+          "h": 1,
+          "hidden": true,
+          "icon": "",
+          "id": "mixer-nvcontainer.exe",
+          "kind": "button",
+          "label": "",
+          "w": 1
+        },
+        {
+          "app": "system",
+          "color": "#1f2937",
+          "fillColor": "#ef4444",
+          "h": 1,
+          "icon": "",
+          "id": "mixer-system",
+          "kind": "button",
+          "label": "",
+          "w": 1
+        },
+        {
+          "app": "chrome.exe",
+          "color": "#1f2937",
+          "fillColor": "#22c55e",
+          "h": 1,
+          "icon": "",
+          "id": "mixer-chrome.exe",
+          "kind": "button",
+          "label": "",
+          "w": 1
+        },
+        {
+          "app": "spotify.exe",
+          "color": "#1f2937",
+          "fillColor": "#22c55e",
+          "h": 1,
+          "icon": "",
+          "iconMode": "app",
+          "id": "mixer-spotify.exe",
+          "kind": "button",
+          "label": "",
+          "w": 1
+        },
+        {
+          "app": "overwatch.exe",
+          "color": "#1f2937",
+          "fillColor": "#22c55e",
+          "h": 1,
+          "icon": "",
+          "id": "mixer-overwatch.exe",
+          "kind": "button",
+          "label": "",
+          "w": 1
+        }
+      ]
+    },
+    {
+      "columns": 5,
+      "id": "i6u30kg9khtx",
+      "kind": "clipboard",
+      "name": "Clipboard",
+      "tiles": []
+    }
+  ],
+  "spacing": 15,
+  "version": 1
+}

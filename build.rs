@@ -36,6 +36,7 @@ fn main() {
         .unwrap();
     }
     println!("cargo:rerun-if-changed=ui/dist");
+    println!("cargo:rerun-if-changed=defaults");
 
     git_info();
 

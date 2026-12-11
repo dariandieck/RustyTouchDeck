@@ -15,6 +15,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
+    // The default layout lies outside of ui/ (defaults/layouts).
+    fs: { allow: ['..'] },
     proxy: { '/api': target, '/rootCA.crt': target },
   },
   build: { target: 'es2022', assetsInlineLimit: 0 },
