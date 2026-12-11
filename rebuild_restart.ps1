@@ -1,5 +1,5 @@
 # Rebuilds UI + server and restarts the running instance, so changes show up on the tablet.
-# Usage: .\restart.ps1   (or in VS Code: Ctrl+Shift+B)
+# Usage: .\rebuild_restart.ps1   (or in VS Code: Ctrl+Shift+B)
 # Afterwards reload the page on the tablet.
 
 $exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'

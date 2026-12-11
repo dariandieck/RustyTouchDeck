@@ -38,7 +38,7 @@ Write-Host "`nCertificate created for: $($names -join ', ')" -ForegroundColor Gr
 Write-Host @"
 
 Next steps:
- 1. Restart the server (.\restart.ps1, or tray icon -> Quit and start it again).
+ 1. Restart the server (.\rebuild_restart.ps1, or tray icon -> Quit and start it again).
  2. On the iPhone/iPad, open in Safari:  https://${ip}:${port}/rootCA.crt
     (Safari warns about the connection: Show Details -> visit this website.)
     Allow the download of the configuration profile.
