@@ -40,6 +40,12 @@ const SEARCH = '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>';
 const FILE = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>';
 const CLIPBOARD = '<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/>';
 const CIRCLE = '<circle cx="12" cy="12" r="10"/>';
+/** Round push button seen from above: cap, its side, the base with its edge. Thinner lines than the
+ * other icons, since they lie close together. */
+const pushButton = (filled: boolean) =>
+  `<g stroke-width="1.5"><path d="M4.5 7.6v3c0 2.8 3.4 5.1 7.5 5.1s7.5-2.3 7.5-5.1v-3"${filled ? ' fill="currentColor" fill-opacity=".45"' : ''}/>` +
+  `<ellipse cx="12" cy="7.6" rx="7.5" ry="5.1"${filled ? ` ${FILL}` : ''}/>` +
+  '<path d="M3.7 8.2A10.4 7 0 1 0 20.3 8.2M1.6 12.8v1.7c0 3.9 4.7 7 10.4 7s10.4-3.1 10.4-7v-1.7"/></g>';
 const SHIELD = '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>';
 const LOCK_BODY = '<rect x="4" y="11" width="16" height="10" rx="2"/>';
 
@@ -91,6 +97,8 @@ const LIST: [Category, string, string][] = [
   ['Audio', 'waveform', '<path d="M2 12h1M6 8v8M10 4v16M14 7v10M18 10v4M22 12h-1"/>'],
   ['Audio', 'levels', '<path d="M5 20v-5M9.5 20V9M14 20v-8M18.5 20V4"/>'],
   ['Audio', 'megaphone', '<path d="M3 10v3a1 1 0 0 0 .8 1L17 17.5v-12L3.8 9a1 1 0 0 0-.8 1z"/><path d="M6 14.6v2.9a2.5 2.5 0 0 0 5 0v-1.6M20.5 9a4 4 0 0 1 0 5"/>'],
+  ['Audio', 'push-button', pushButton(true)],
+  ['Audio', 'push-button-outline', pushButton(false)],
 
   // System
   ['System', 'power', '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
