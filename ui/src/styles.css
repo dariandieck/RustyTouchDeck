@@ -789,18 +789,42 @@ textarea.input {
 }
 
 /* --- Clipboard ------------------------------------------------------------------- */
+/* Scroll box of mixer and clipboard: reaches --side into the edge spacing left and right, so the
+   scrollbar lies beside the rows instead of on them (iOS draws it over the content). The rows
+   keep the page width, at most 900px, and only give way when the edge spacing is smaller. */
+.mixer,
 .clip {
-  max-width: 900px;
-  margin: 0 auto;
+  --side: 16px;
+  /* Width the scrollbar takes from the box; 0 where it lies over the content. */
+  --bar: 8px;
+  --side-margin: max(-1 * min(var(--edge, 24px), var(--side)), (100% - 900px - 2 * var(--side)) / 2);
+  margin-inline: var(--side-margin);
+  padding-inline: var(--side) calc(var(--side) - var(--bar));
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+@supports (-webkit-touch-callout: none) {
+  .mixer,
+  .clip {
+    --bar: 0px;
+  }
+}
+:is(.mixer, .clip)::-webkit-scrollbar {
+  width: 8px;
+}
+:is(.mixer, .clip)::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.clip {
   display: grid;
   align-content: start;
   --gap: 16px;
   gap: var(--gap);
   /* A long history scrolls; sideways swipes still page (pan-y). */
   height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
 }
 .clip > p {
   margin: 0;
@@ -854,19 +878,16 @@ textarea.input {
   /* Picture tiles are sized like a button of the row height. */
   --cell: var(--row);
   /* Room for the grab ring and the edit badges, which the scroll box would clip; the
-     negative margins keep the rows where they were. Wide screens: centered at 900px. */
+     negative margin keeps the rows where they were. */
   height: calc(100% + 10px);
-  margin: -10px max(-4px, calc((100% - 908px) / 2)) 0;
-  padding: 10px 4px 4px;
+  margin-top: -10px;
+  padding-block: 10px 4px;
   --below: 4px;
   display: flex;
   flex-direction: column;
   --gap: 12px;
   gap: var(--gap);
   /* More apps than fit: the list scrolls; sideways swipes still page (pan-y). */
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
 }
 .mixer-apps {
   display: flex;
