@@ -98,10 +98,10 @@ function useGridSize(page: Page, spacing: number) {
       const cols = portrait ? portraitColumns(page) : page.columns;
       const { width, height, top } = el.getBoundingClientRect();
       if (width === 0) return;
-      // Middle of the page between the top safe area and the page dots bar, relative to this
-      // box: the edge padding differs above (from the safe area) and below (from the screen edge).
-      const pageEl = el.parentElement;
-      const middle = pageEl ? pageEl.getBoundingClientRect().top + pageEl.clientHeight / 2 - top : height / 2;
+      // Middle of the screen relative to this box. Not of the page: only in portrait does the
+      // safe area on top make up for the page dots bar at the bottom.
+      const screen = el.closest('.deck')?.getBoundingClientRect();
+      const middle = screen ? screen.top + screen.height / 2 - top : height / 2;
       const rowsFor = (cell: number) => Math.max(1, Math.floor((height + cell * spacing + 0.5) / (cell * (1 + spacing))));
       // Same formula as --cell in styles.css.
       const full = width / (cols + (cols - 1) * spacing);
@@ -131,7 +131,7 @@ export function GridPage({ page, editing, state, spacing, center, onRun, onEditT
     [page.tiles, grid.cols, grid.rows],
   );
   const hidden = page.tiles.length - visible.length;
-  // Centered on the page middle by the rows the tiles take, so edit mode doesn't move them.
+  // Centered on the screen middle by the rows the tiles take, so edit mode doesn't move them.
   // The edge spacing stays a minimum: tiles never leave this box, and when the edit-mode "+"
   // needs an extra row that would be cut off, they move up just enough.
   const rowsHeight = (n: number) => grid.unit * (n + (n - 1) * spacing);

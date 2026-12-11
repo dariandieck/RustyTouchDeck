@@ -320,10 +320,11 @@ textarea.input {
   --page-bottom: max(0px, calc(var(--edge, 24px) - var(--bar-height) - var(--inset-bottom)));
   padding: var(--page-top) var(--edge, 24px) var(--page-bottom);
 }
-/* "Center vertically" for mixer and clipboard (GridPage does its own): equal space above and
-   below between the top safe area and the page dots bar. The lower spacer starts with what the
-   page has more padding on top, and gives way first when the content needs the space. */
+/* "Center vertically" for mixer and clipboard (GridPage does its own): on the middle of the
+   screen. --lead is how much more lies above the content box than below it; the spacer on the
+   other side starts with that difference and gives way first when the content needs the space. */
 .page.centered > :is(.mixer, .clip) {
+  --lead: calc(env(safe-area-inset-top) + var(--page-top) - var(--page-bottom) - var(--bar-height) - var(--inset-bottom) - var(--below, 0px));
   display: flex;
   flex-direction: column;
 }
@@ -335,11 +336,11 @@ textarea.input {
   content: '';
 }
 .page.centered > :is(.mixer, .clip)::before {
-  flex: 1 1 0px;
+  flex: 1 1 max(0px, calc(-1 * var(--lead)));
   margin-bottom: calc(-1 * var(--gap));
 }
 .page.centered > :is(.mixer, .clip)::after {
-  flex: 1 1 max(0px, calc(var(--page-top) - var(--page-bottom) - var(--below, 0px)));
+  flex: 1 1 max(0px, var(--lead));
   margin-top: calc(-1 * var(--gap));
 }
 
