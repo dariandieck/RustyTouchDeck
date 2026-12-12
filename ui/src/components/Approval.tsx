@@ -4,16 +4,16 @@ import { api, ApiError } from '../api';
 const POLL_MS = 1000;
 const CODE_LENGTH = 6;
 
-interface Props {
-  /** Request ID from the server. */
-  id: string;
-  onDone: () => void;
-  /** Denied, expired, too many wrong codes (with a message) or given up. */
-  onEnd: (error?: string) => void;
-}
+export type Approval = ReturnType<typeof useApproval>;
 
-/** After the right password on a device the PC doesn't know: waits for Allow on the PC, then asks for the code shown there. */
-export function Approval({ id, onDone, onEnd }: Props) {
+/**
+ * After the right password on a device the PC doesn't know: waits for Allow on the PC, then
+ * checks the code shown there. `id` empty = no request. The caller keeps the field the password
+ * was typed into and uses it for the code (`SecretInput`): iOS opens the keyboard only for
+ * focus from a tap and closes it when the focused field goes away, and the code comes seconds
+ * later.
+ */
+export function useApproval(id: string, onDone: () => void, onEnd: (error?: string) => void) {
   const [phase, setPhase] = useState<'asking' | 'code'>('asking');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +24,12 @@ export function Approval({ id, onDone, onEnd }: Props) {
   const checking = useRef(false);
 
   useEffect(() => {
+    setPhase('asking');
+    setCode('');
+    setError('');
+    setBusy(false);
+    checking.current = false;
+    if (!id) return;
     let stopped = false;
     const timer = window.setInterval(async () => {
       const state = await api.approval(id).catch(() => null);
@@ -38,8 +44,10 @@ export function Approval({ id, onDone, onEnd }: Props) {
     };
   }, [id]);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  const complete = phase === 'code' && code.length === CODE_LENGTH;
+
+  async function submit() {
+    if (!complete || checking.current) return;
     checking.current = true;
     setBusy(true);
     setError('');
@@ -61,30 +69,52 @@ export function Approval({ id, onDone, onEnd }: Props) {
     onEnd();
   }
 
-  return (
-    <form className="approval" onSubmit={submit}>
-      {phase === 'asking' ? (
-        <p className="muted">Waiting for approval on the PC …</p>
-      ) : (
-        <input
-          className="input approval-code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          placeholder="Code on the PC"
-          autoFocus
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
-        />
-      )}
-      {error && <p className="error">{error}</p>}
-      {phase === 'code' && (
-        <button className="btn primary" disabled={busy || code.length < CODE_LENGTH}>
-          {busy ? 'Checking …' : 'Confirm'}
-        </button>
-      )}
-      <button type="button" className="btn ghost" onClick={cancel}>
-        Cancel
-      </button>
-    </form>
-  );
+  return {
+    active: !!id,
+    phase,
+    code,
+    setCode: (value: string) => setCode(value.replace(/\D/g, '').slice(0, CODE_LENGTH)),
+    complete,
+    error,
+    busy,
+    submit,
+    cancel,
+  };
+}
+
+interface InputProps {
+  approval: Approval;
+  password: string;
+  onPassword: (value: string) => void;
+}
+
+/** One field for the password and then the code, so it keeps the focus (see useApproval). */
+export function SecretInput({ approval, password, onPassword }: InputProps) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (approval.phase === 'code') input.current?.focus();
+  }, [approval.phase]);
+
+  const props = approval.active
+    ? {
+        type: 'text',
+        inputMode: 'numeric' as const,
+        autoComplete: 'one-time-code',
+        placeholder: 'Code on the PC',
+        value: approval.code,
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => approval.setCode(e.target.value),
+      }
+    : {
+        type: 'password',
+        autoComplete: 'current-password',
+        placeholder: 'Password',
+        value: password,
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => onPassword(e.target.value),
+      };
+  return <input ref={input} className={approval.active ? 'input approval-code' : 'input'} autoFocus {...props} />;
+}
+
+/** Pressing a button would move the focus away from the field and close the phone keyboard. */
+export function keepFocus(e: React.MouseEvent) {
+  e.preventDefault();
 }
