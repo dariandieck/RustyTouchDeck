@@ -93,12 +93,9 @@
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="373" Height="0" />
         <Control Id="Description" Type="Text" X="135" Y="70" Width="220" Height="40" Transparent="yes" NoPrefix="yes" Text="!(loc.ExitDialogDescription)" />
         <Control Id="Title" Type="Text" X="135" Y="20" Width="220" Height="60" Transparent="yes" NoPrefix="yes" Text="!(loc.ExitDialogTitle)" />
-        <!-- A check box paints a gray background over the picture: only the box itself is a check box,
-             the label is transparent text next to it. -->
-        <Control Id="GuideCheckBox" Type="CheckBox" X="135" Y="184" Width="10" Height="10" Hidden="yes" Property="OPENGUIDE" CheckBoxValue="1" ShowCondition="NOT Installed" />
-        <Control Id="GuideLabel" Type="Text" X="148" Y="185" Width="207" Height="10" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="Open setup guide for phones and tablets" ShowCondition="NOT Installed" />
-        <Control Id="ReadmeCheckBox" Type="CheckBox" X="135" Y="200" Width="10" Height="10" Hidden="yes" Property="OPENREADME" CheckBoxValue="1" ShowCondition="NOT Installed" />
-        <Control Id="ReadmeLabel" Type="Text" X="148" Y="201" Width="207" Height="10" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="Open README" ShowCondition="NOT Installed" />
+        <!-- A check box paints a gray band over the picture; accepted, so the whole label stays clickable. -->
+        <Control Id="GuideCheckBox" Type="CheckBox" X="135" Y="180" Width="220" Height="17" Hidden="yes" Property="OPENGUIDE" CheckBoxValue="1" Text="Open setup guide for phones and tablets" ShowCondition="NOT Installed" />
+        <Control Id="ReadmeCheckBox" Type="CheckBox" X="135" Y="202" Width="220" Height="17" Hidden="yes" Property="OPENREADME" CheckBoxValue="1" Text="Open README" ShowCondition="NOT Installed" />
       </Dialog>
       <InstallUISequence>
         <Show Dialog="RtdExitDialog" OnExit="success" />
