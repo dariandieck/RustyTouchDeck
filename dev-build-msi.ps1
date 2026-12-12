@@ -1,0 +1,57 @@
+# Builds the installer locally like CI does: release variant + target\installer\RustyTouchDeck.msi.
+# Installs what is missing first (after asking): .NET SDK (winget) and the WiX tool with its
+# extensions, pinned to WIX_VERSION from the workflow so local and CI builds match.
+# Usage: .\dev-build-msi.ps1            (build only)
+#        .\dev-build-msi.ps1 -Install   (build, then run the installer with its pages)
+# The MSI replaces an installed release and, while installing, closes every rustytouchdeck.exe,
+# the dev server too (start it again with .\dev-rebuild-and-restart.ps1).
+param([switch]$Install)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+
+$wixVersion = (Select-String -Path .github\workflows\build.yml -Pattern '^\s*WIX_VERSION:\s*(\S+)').Matches[0].Groups[1].Value
+$extensions = 'WixToolset.Firewall.wixext', 'WixToolset.Util.wixext', 'WixToolset.UI.wixext'
+
+function Confirm-Step([string]$question) {
+    (Read-Host "$question [y/N]") -match '^(y|yes|j|ja)$'
+}
+
+# .NET SDK: the WiX tool is a dotnet tool. Runtimes alone (often preinstalled) are not enough.
+$sdks = if (Get-Command dotnet -ErrorAction SilentlyContinue) { dotnet --list-sdks } else { @() }
+if (-not $sdks) {
+    if (-not (Confirm-Step 'The .NET SDK is missing. Install it now with winget (Microsoft.DotNet.SDK.10)?')) { exit 1 }
+    winget install --id Microsoft.DotNet.SDK.10 --exact --accept-source-agreements --accept-package-agreements
+    if ($LASTEXITCODE -ne 0) { throw '.NET SDK installation failed' }
+    $env:PATH = "$env:ProgramFiles\dotnet;$env:PATH"
+}
+
+# Global dotnet tools live here; a new install isn't in this window's PATH yet.
+$tools = Join-Path $env:USERPROFILE '.dotnet\tools'
+if ($env:PATH -notlike "*$tools*") { $env:PATH = "$tools;$env:PATH" }
+
+$installed = dotnet tool list --global | Select-String -Pattern '^wix\s+(\S+)'
+if (-not $installed) {
+    Write-Host "Installing WiX $wixVersion ..."
+    dotnet tool install --global wix --version $wixVersion
+} elseif ($installed.Matches[0].Groups[1].Value -ne $wixVersion) {
+    Write-Host "Switching WiX to $wixVersion (as in CI) ..."
+    dotnet tool update --global wix --version $wixVersion --allow-downgrade
+}
+if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed' }
+
+# Adding one that is already there only prints a message; a missing one makes the build fail below.
+$present = wix extension list --global | Out-String
+foreach ($ext in $extensions) {
+    if ($present -notmatch [regex]::Escape("$ext $wixVersion")) { wix extension add --global "$ext/$wixVersion" }
+}
+
+# build.ps1 checks exit codes itself; 'Stop' would end it on cargo's progress output on stderr.
+$ErrorActionPreference = 'Continue'
+& .\build.ps1 -Msi
+if (-not $?) { exit 1 }
+$msi = Resolve-Path target\installer\RustyTouchDeck.msi
+Write-Host "`nInstaller: $msi" -ForegroundColor Green
+
+if ($Install) {
+    Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"" -Wait
+}
