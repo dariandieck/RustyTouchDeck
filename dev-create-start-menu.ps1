@@ -1,8 +1,8 @@
 # Adds the dev variant to the Start menu as "RustyTouchDeck Dev" (findable via Windows search).
 # The shortcut points to target\release\rustytouchdeck.exe, so it always starts the latest local
 # build. The installed release has its own "RustyTouchDeck" entry from the MSI.
-# Usage: .\start-menu.ps1            (create or update)
-#        .\start-menu.ps1 -Remove
+# Usage: .\dev-create-start-menu.ps1            (create or update)
+#        .\dev-create-start-menu.ps1 -Remove
 param([switch]$Remove)
 
 $programs = [Environment]::GetFolderPath('Programs')

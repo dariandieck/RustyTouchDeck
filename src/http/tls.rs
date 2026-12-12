@@ -3,7 +3,7 @@
 //! the PC's current addresses, so IP changes only need a restart. Devices trust the CA once
 //! (GUIDE.md, served at `/rootCA.crt`). The CA only signs local addresses (name constraints),
 //! so a stolen CA key can't impersonate other websites.
-//! A certificate without our CA key next to it (e.g. from mkcert via tls-setup.ps1) is the
+//! A certificate without our CA key next to it (e.g. made with mkcert) is the
 //! user's own and is used as it is.
 
 use std::net::{IpAddr, Ipv4Addr, ToSocketAddrs};

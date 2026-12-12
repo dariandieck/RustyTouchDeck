@@ -5,7 +5,7 @@
       "label": "Rebuild & restart server",
       "type": "process",
       "command": "powershell.exe",
-      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\rebuild_restart.ps1"],
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\dev-rebuild-and-restart.ps1"],
       "group": { "kind": "build", "isDefault": true },
       "presentation": { "reveal": "always", "clear": true },
       "problemMatcher": []
