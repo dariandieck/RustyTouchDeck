@@ -8,11 +8,11 @@ use std::sync::{Arc, OnceLock};
 use anyhow::Result;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::DataExchange::AddClipboardFormatListener;
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows::Win32::System::RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
 use crate::actions::{clipboard, process};
 use crate::app::App;
@@ -76,6 +76,7 @@ pub fn run(app: Arc<App>) -> Result<()> {
             None,
         )?;
         HWND_RAW.store(hwnd.0 as isize, Ordering::Release);
+        menu_theme(true);
         TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::Relaxed);
 
         if let Err(e) = AddClipboardFormatListener(hwnd) {
@@ -194,6 +195,26 @@ unsafe fn restart(hwnd: HWND) -> Result<()> {
     Ok(())
 }
 
+/// Popup menus in dark or light like Windows' app mode. Win32 only offers this through two
+/// undocumented uxtheme exports by ordinal (Windows 10 1809+, used by Explorer, Notepad++ and
+/// others): 135 lets the process use dark menus, 136 makes menus pick up the current mode.
+/// Missing exports leave the menus light. `allow` once at start, then a flush per menu, so a
+/// switch in the Windows settings shows up the next time the menu opens.
+unsafe fn menu_theme(allow: bool) {
+    unsafe {
+        let Ok(uxtheme) = LoadLibraryW(w!("uxtheme.dll")) else { return };
+        if allow && let Some(set_mode) = GetProcAddress(uxtheme, PCSTR(135 as *const u8)) {
+            let set_mode: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(set_mode);
+            // 1 = follow the app mode (on 1809: "allow dark" = true).
+            set_mode(1);
+        }
+        if let Some(flush) = GetProcAddress(uxtheme, PCSTR(136 as *const u8)) {
+            let flush: unsafe extern "system" fn() = std::mem::transmute(flush);
+            flush();
+        }
+    }
+}
+
 /// "5 min ago" for the device list.
 fn ago(unix: u64) -> String {
     if unix == 0 {
@@ -224,7 +245,7 @@ unsafe fn show_menu(hwnd: HWND) {
         let item = |id: usize, text: &str, flags: MENU_ITEM_FLAGS| {
             let _ = AppendMenuW(menu, MF_STRING | flags, id, &HSTRING::from(text));
         };
-        item(ID_OPEN, &format!("Open in browser:  {}", url()), MF_ENABLED);
+        item(ID_OPEN, &format!("Open {}", url()), MF_ENABLED);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         item(ID_CONFIG, "Edit configuration", MF_ENABLED);
         item(ID_FOLDER, "Open data folder", MF_ENABLED);
@@ -264,7 +285,10 @@ unsafe fn show_menu(hwnd: HWND) {
         let _ = GetCursorPos(&mut pt);
         // Without foreground, the menu doesn't close when clicking elsewhere.
         let _ = SetForegroundWindow(hwnd);
-        let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, Some(0), hwnd, None);
+        menu_theme(false);
+        // Bottom right corner at the cursor, so the menu opens up and to the left of it.
+        let flags = TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RIGHTALIGN | TPM_BOTTOMALIGN;
+        let cmd = TrackPopupMenu(menu, flags, pt.x, pt.y, Some(0), hwnd, None);
         let _ = DestroyMenu(menu);
 
         let paths = &app.paths;
