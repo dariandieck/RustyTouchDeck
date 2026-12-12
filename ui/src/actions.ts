@@ -1,7 +1,7 @@
 import type { Action, DeckState } from './types';
 
 /** Lower limit, so the page can't be dimmed into unusable darkness. */
-export const MIN_BRIGHTNESS = 15;
+export const MIN_BRIGHTNESS = 5;
 
 /**
  * Catalog of all action types for the editor.
