@@ -1,0 +1,48 @@
+# Set up a phone or tablet
+
+RustyTouchDeck uses a secure connection (HTTPS). The app makes its own certificate on your PC. Your phone does not know this certificate yet, so it shows a warning. You fix this once per device: install the certificate and trust it. After that, the deck opens without warnings, works as an app on the home screen and can keep the screen on.
+
+## Before you start
+
+- The phone and the PC must be in the same network (the same Wi-Fi or router).
+- Find the address of your PC: right-click the RustyTouchDeck tray icon in the Windows taskbar. The first line shows the URL, for example `https://192.168.178.24:8420`. This URL is referred to as `ADDRESS` later in this guide.
+- When Windows Firewall asks about RustyTouchDeck, allow it on private networks.
+
+## iPhone and iPad
+
+1. Open **Safari** (other browsers can't install certificates on iPhone).
+2. Go to `ADDRESS/rootCA.crt`, for example `https://192.168.178.24:8420/rootCA.crt`.
+3. Safari warns "This Connection Is Not Private". This is expected the first time. Tap **Show Details**, then **visit this website**, then **Visit Website**.
+4. Safari asks to download a configuration profile. Tap **Allow**, then **Close**.
+5. Open the **Settings** app. Tap **Profile Downloaded** near the top. If you don't see it, go to **General > VPN & Device Management** and tap the RustyTouchDeck profile.
+6. Tap **Install**, enter your passcode, and tap **Install** again. Then tap **Done**.
+7. Go to **Settings > General > About > Certificate Trust Settings** (at the very bottom).
+8. Turn on **RustyTouchDeck CA** and tap **Continue**.
+9. Close Safari completely, open it again and go to `ADDRESS`. No warning should appear now.
+10. Optional, for a full-screen app: tap the **Share** button, then **Add to Home Screen**.
+
+## Android
+
+The names of the menus differ a little between phone makers. If you can't find a menu, open **Settings** and search for **CA certificate**.
+
+1. Open **Chrome**.
+2. Go to `ADDRESS/rootCA.crt`, for example `https://192.168.178.24:8420/rootCA.crt`.
+3. Chrome warns "Your connection is not private". This is expected the first time. Tap **Advanced**, then **Proceed**.
+4. The file `RustyTouchDeck-rootCA.crt` is downloaded. If Android says it can't install it from there, that's fine: continue with the next step.
+5. Open the **Settings** app and go to the certificate menu:
+   - **Google Pixel and most phones:** **Security & privacy > More security settings > Encryption & credentials > Install a certificate > CA certificate**
+   - **Samsung:** **Security and privacy > More security settings > Install from device storage > CA certificate**
+6. Tap **Install anyway**. Confirm with your PIN, pattern or password (Android asks you to set one if you have none).
+7. Pick the file `RustyTouchDeck-rootCA.crt` from your **Downloads**.
+8. Close Chrome completely, open it again and go to `ADDRESS`. No warning should appear now.
+9. Optional, for a full-screen app: tap the **⋮** menu, then **Add to Home screen** (or **Install app**).
+
+Firefox on Android does not use certificates you install yourself. Use Chrome.
+
+## Good to know
+
+- **Sign in:** the first time you sign in on a device, the PC shows a window. Click **Allow** there and type the code it shows on your device.
+- **New address:** if the PC gets a new IP address, restart RustyTouchDeck (right-click the tray icon, **Restart**). The certificate is renewed on every start, your devices don't need to do anything.
+- **Home screen app on iPhone:** the app and Safari are separate.
+- **Remove the certificate:** iPhone: **Settings > General > VPN & Device Management**, tap the profile, **Remove Profile**. Android: **Encryption & credentials > User credentials** (Samsung: **View security certificates > User**).
+- **Safety:** the certificate only works for addresses in your home network. It can't be used to fake other websites.

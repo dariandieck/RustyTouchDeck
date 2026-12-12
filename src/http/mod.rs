@@ -7,6 +7,7 @@ pub mod auth;
 pub mod files;
 pub mod layouts;
 mod static_files;
+pub mod tls;
 
 use std::io::Read;
 use std::panic::AssertUnwindSafe;

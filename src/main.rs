@@ -64,7 +64,8 @@ fn run() -> Result<()> {
              Password:  {password}\n\n\
              Change password and actions in:\n{}\n\n\
              Start with Windows is {autostart} (tray menu).\n\
-             If Windows Firewall asks: allow access on private networks.",
+             If Windows Firewall asks: allow access on private networks.\n\n\
+             Set up phones and tablets (certificate): GUIDE.md next to the program.",
             config::APP_NAME,
             app.paths.config.display()
         );

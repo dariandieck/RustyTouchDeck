@@ -21,6 +21,7 @@ impl App {
     pub fn new(paths: Paths) -> Result<Self> {
         crate::http::layouts::migrate(&paths.legacy_layout, &paths.layouts);
         crate::config::restore_files(&paths.data_dir);
+        crate::http::tls::ensure(&paths);
         crate::actions::sound::set_dir(paths.sounds.clone());
         Ok(Self {
             https: paths.cert.exists() && paths.key.exists(),
