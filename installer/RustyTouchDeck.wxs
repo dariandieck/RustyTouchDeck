@@ -113,7 +113,7 @@
     <UIRef Id="WixUI_Common" />
 
     <Property Id="OPENGUIDE" Value="1" />
-    <Property Id="OPENREADME" Value="1" />
+    <!-- OPENREADME has no value, so its box starts unchecked. -->
     <!-- Runs from the finish page, so as the user and not elevated. -->
     <CustomAction Id="OpenReadme" Directory="INSTALLFOLDER" Impersonate="yes" Return="asyncNoWait"
                   ExeCommand="&quot;[System64Folder]notepad.exe&quot; &quot;[#readme]&quot;" />
