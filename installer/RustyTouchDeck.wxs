@@ -1,6 +1,6 @@
 <!--
   Per-machine MSI (WiX v6): program files (exe, README.md, GUIDE.md), Start menu entry, firewall rule for the local subnet,
-  wizard without license page whose finish page can open the README.
+  wizard without license page whose finish page can open the README and the setup guide.
   Built by `build.ps1 -Msi`, which passes Version (from Cargo.toml) and Exe (the release variant).
   Autostart stays with the app (first run enables it, the tray toggles it), so an upgrade keeps
   the user's choice; uninstall removes the entry.
@@ -66,7 +66,6 @@
       <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
 
       <DialogRef Id="ErrorDlg" />
-      <DialogRef Id="ExitDialog" />
       <DialogRef Id="FatalError" />
       <DialogRef Id="FilesInUse" />
       <DialogRef Id="MaintenanceTypeDlg" />
@@ -79,8 +78,28 @@
       <DialogRef Id="VerifyReadyDlg" />
       <DialogRef Id="WelcomeDlg" />
 
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenReadme" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+      <!-- WixUI's ExitDialog has room for one box only; this copy has two and replaces it. -->
+      <Dialog Id="RtdExitDialog" Width="370" Height="270" Title="!(loc.ExitDialog_Title)">
+        <Control Id="Finish" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIFinish)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Disabled="yes" Text="!(loc.WixUICancel)" />
+        <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="!(loc.ExitDialogBitmap)" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Disabled="yes" Text="!(loc.WixUIBack)" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="373" Height="0" />
+        <Control Id="Description" Type="Text" X="135" Y="70" Width="220" Height="40" Transparent="yes" NoPrefix="yes" Text="!(loc.ExitDialogDescription)" />
+        <Control Id="Title" Type="Text" X="135" Y="20" Width="220" Height="60" Transparent="yes" NoPrefix="yes" Text="!(loc.ExitDialogTitle)" />
+        <Control Id="GuideCheckBox" Type="CheckBox" X="135" Y="180" Width="220" Height="17" Hidden="yes" Property="OPENGUIDE" CheckBoxValue="1" Text="Open setup guide for phones and tablets" ShowCondition="NOT Installed" />
+        <Control Id="ReadmeCheckBox" Type="CheckBox" X="135" Y="202" Width="220" Height="17" Hidden="yes" Property="OPENREADME" CheckBoxValue="1" Text="Open README" ShowCondition="NOT Installed" />
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="RtdExitDialog" OnExit="success" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="RtdExitDialog" OnExit="success" />
+      </AdminUISequence>
+
+      <Publish Dialog="RtdExitDialog" Control="Finish" Event="DoAction" Value="OpenGuide" Order="1" Condition="OPENGUIDE = 1 AND NOT Installed" />
+      <Publish Dialog="RtdExitDialog" Control="Finish" Event="DoAction" Value="OpenReadme" Order="2" Condition="OPENREADME = 1 AND NOT Installed" />
+      <Publish Dialog="RtdExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
 
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="1" Condition="NOT Installed OR PATCH" />
@@ -93,11 +112,13 @@
     </UI>
     <UIRef Id="WixUI_Common" />
 
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open README" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="OPENGUIDE" Value="1" />
+    <Property Id="OPENREADME" Value="1" />
     <!-- Runs from the finish page, so as the user and not elevated. -->
     <CustomAction Id="OpenReadme" Directory="INSTALLFOLDER" Impersonate="yes" Return="asyncNoWait"
                   ExeCommand="&quot;[System64Folder]notepad.exe&quot; &quot;[#readme]&quot;" />
+    <CustomAction Id="OpenGuide" Directory="INSTALLFOLDER" Impersonate="yes" Return="asyncNoWait"
+                  ExeCommand="&quot;[System64Folder]notepad.exe&quot; &quot;[#guide]&quot;" />
 
     <InstallExecuteSequence>
       <Custom Action="RemoveAutostart" Before="InstallFinalize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
