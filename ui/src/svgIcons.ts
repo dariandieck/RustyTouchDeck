@@ -49,7 +49,37 @@ const pushButton = (filled: boolean) =>
 const SHIELD = '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>';
 const LOCK_BODY = '<rect x="4" y="11" width="16" height="10" rx="2"/>';
 
-export const SVG_CATEGORIES = ['Media', 'Audio', 'System', 'Files', 'Communication', 'Gaming', 'Productivity', 'Creative', 'Home & weather', 'Arrows', 'Fun'] as const;
+/** Capital letters as single strokes, cap height 3 to 21, so a button shows one big letter. */
+const LETTERS: Record<string, string> = {
+  a: '<path d="M5 21L12 3l7 18M7.8 14.5h8.4"/>',
+  b: '<path d="M7 3v18h6.5a4.5 4.5 0 0 0 0-9H7m0-9h5.5a4.5 4.5 0 0 1 0 9"/>',
+  c: '<path d="M18 5.6A8 9 0 1 0 18 18.4"/>',
+  d: '<path d="M6 3h5a8 9 0 0 1 0 18H6z"/>',
+  e: '<path d="M18 3H7v18h11M7 12h9"/>',
+  f: '<path d="M18 3H7v18M7 12h9"/>',
+  g: '<path d="M18 5.6A8 9 0 1 0 20 12.5h-7"/>',
+  h: '<path d="M6 3v18M18 3v18M6 12h12"/>',
+  i: '<path d="M12 3v18M8 3h8M8 21h8"/>',
+  j: '<path d="M17 3v12a5.5 5.5 0 0 1-11 0"/>',
+  k: '<path d="M7 3v18M18 3L7 14M10.5 10.5L18 21"/>',
+  l: '<path d="M7 3v18h11"/>',
+  m: '<path d="M5 21V3l7 10 7-10v18"/>',
+  n: '<path d="M6 21V3l12 18V3"/>',
+  o: '<ellipse cx="12" cy="12" rx="8" ry="9"/>',
+  p: '<path d="M7 21V3h6a4.75 4.75 0 0 1 0 9.5H7"/>',
+  q: '<ellipse cx="12" cy="12" rx="8" ry="9"/><path d="M14 16l5.5 5.5"/>',
+  r: '<path d="M7 21V3h6a4.75 4.75 0 0 1 0 9.5H7M12.5 12.5L18 21"/>',
+  s: '<path d="M17.5 6.2C16.5 4.3 14.6 3 12 3 8.7 3 6.5 4.9 6.5 7.5c0 5.5 11 3.5 11 9 0 2.7-2.3 4.5-5.5 4.5-2.7 0-4.8-1.3-5.8-3.3"/>',
+  t: '<path d="M5 3h14M12 3v18"/>',
+  u: '<path d="M6 3v12a6 6 0 0 0 12 0V3"/>',
+  v: '<path d="M5 3l7 18 7-18"/>',
+  w: '<path d="M3 3l4 18 5-13 5 13 4-18"/>',
+  x: '<path d="M5 3l14 18M19 3L5 21"/>',
+  y: '<path d="M5 3l7 9 7-9M12 12v9"/>',
+  z: '<path d="M5 3h14L5 21h14"/>',
+};
+
+export const SVG_CATEGORIES = ['Media', 'Audio', 'System', 'Files', 'Communication', 'Gaming', 'Productivity', 'Creative', 'Home & weather', 'Arrows', 'Letters', 'Signs', 'Fun'] as const;
 type Category = (typeof SVG_CATEGORIES)[number];
 
 const LIST: [Category, string, string][] = [
@@ -286,6 +316,44 @@ const LIST: [Category, string, string][] = [
   ['Arrows', 'external-link', '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/>'],
   ['Arrows', 'log-in', '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>'],
   ['Arrows', 'log-out', '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'],
+
+  // Letters
+  ...Object.entries(LETTERS).map(([c, svg]): [Category, string, string] => ['Letters', `letter-${c}`, svg]),
+
+  // Signs
+  ['Signs', 'exclamation', `<path d="M12 3v12"/>${dot(12, 20, 1.6)}`],
+  ['Signs', 'question', `<path d="M7.5 7.5a4.5 4.5 0 1 1 6.6 4c-1.3.8-2.1 1.7-2.1 3.2v.8"/>${dot(12, 20, 1.6)}`],
+  ['Signs', 'section', '<path d="M15.5 5.5C14.7 3.9 13.3 3 11.7 3 9.5 3 8 4.3 8 6c0 4 8 3.5 8 7.5 0 1.4-.9 2.5-2.3 3M8.5 18.5c.8 1.6 2.2 2.5 3.8 2.5 2.2 0 3.7-1.3 3.7-3 0-4-8-3.5-8-7.5 0-1.4.9-2.5 2.3-3"/>'],
+  ['Signs', 'dollar', '<path d="M16.5 8c-.7-1.4-2.3-2.5-4.5-2.5-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9 2.6 9 7.2 0 2-1.9 3.4-4.5 3.4-2.2 0-3.9-1.1-4.7-2.6M12 2.5v19"/>'],
+  ['Signs', 'euro', '<path d="M18 6.2A7.5 8.5 0 1 0 18 17.8M4 10h10M4 14h10"/>'],
+  ['Signs', 'percent', '<path d="M19 4L5 20"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'],
+  ['Signs', 'ampersand', '<path d="M19 21L8.5 10c-1.5-1.6-2-2.6-2-3.8C6.5 4.3 8 3 10 3s3.5 1.3 3.5 3.2c0 2-1.7 3.3-4 4.6l-1.4.8C5.9 12.9 5 14.3 5 16.2 5 19 7.1 21 10.3 21c2.9 0 4.9-1.7 6.7-4.6l1.5-2.4"/>'],
+  ['Signs', 'number-sign', '<path d="M5 9h15M4 15h15M10 3.5l-2 17M16 3.5l-2 17"/>'],
+  ['Signs', 'plus-sign', '<path d="M12 5v14M5 12h14"/>'],
+  ['Signs', 'minus-sign', '<path d="M5 12h14"/>'],
+  ['Signs', 'equals', '<path d="M5 9h14M5 15h14"/>'],
+  ['Signs', 'asterisk', '<path d="M12 5v14M6 8.5l12 7M18 8.5l-12 7"/>'],
+  ['Signs', 'slash', '<path d="M17 3L7 21"/>'],
+  ['Signs', 'backslash', '<path d="M7 3l10 18"/>'],
+  ['Signs', 'pipe', '<path d="M12 2v20"/>'],
+  ['Signs', 'less-than', '<path d="M18 5L6 12l12 7"/>'],
+  ['Signs', 'greater-than', '<path d="M6 5l12 7-12 7"/>'],
+  ['Signs', 'caret', '<path d="M6 13l6-8 6 8"/>'],
+  ['Signs', 'tilde', '<path d="M4 13.5c1.5-2.2 3-3 4.6-3 2.8 0 4 3 6.8 3 1.6 0 3.1-.8 4.6-3"/>'],
+  ['Signs', 'at-sign', '<circle cx="12" cy="12" r="3.5"/><path d="M15.5 8.5v5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.3 6.7"/>'],
+  ['Signs', 'underscore', '<path d="M4 20h16"/>'],
+  ['Signs', 'paren-left', '<path d="M15 2c-3 2.8-4.5 6.2-4.5 10s1.5 7.2 4.5 10"/>'],
+  ['Signs', 'paren-right', '<path d="M9 2c3 2.8 4.5 6.2 4.5 10s-1.5 7.2-4.5 10"/>'],
+  ['Signs', 'bracket-left', '<path d="M15 3h-5v18h5"/>'],
+  ['Signs', 'bracket-right', '<path d="M9 3h5v18H9"/>'],
+  ['Signs', 'brace-left', '<path d="M15 3h-1a2 2 0 0 0-2 2v4.5A2.5 2.5 0 0 1 9.5 12a2.5 2.5 0 0 1 2.5 2.5V19a2 2 0 0 0 2 2h1"/>'],
+  ['Signs', 'brace-right', '<path d="M9 3h1a2 2 0 0 1 2 2v4.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V19a2 2 0 0 1-2 2H9"/>'],
+  ['Signs', 'colon', `${dot(12, 7.5, 1.8)}${dot(12, 16.5, 1.8)}`],
+  ['Signs', 'semicolon', `${dot(12, 7.5, 1.8)}<path d="M12.6 15.5v1.8c0 1.6-.8 2.9-2.1 3.9"/>`],
+  ['Signs', 'period', dot(12, 18, 1.8)],
+  ['Signs', 'comma', '<path d="M12.6 15v2.3c0 1.7-.8 3-2.1 4"/>'],
+  ['Signs', 'quote', '<path d="M12 4v5"/>'],
+  ['Signs', 'double-quote', '<path d="M9 4v5M15 4v5"/>'],
 
   // Fun
   ['Fun', 'coffee', '<path d="M3 8h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M7 2v3M11 2v3M15 2v3"/>'],

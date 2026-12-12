@@ -36,7 +36,7 @@ const ID_RESTART: usize = 8;
 const ID_SIGN_OUT_ALL: usize = 9;
 const ID_TRUST: usize = 10;
 /// Pixels between the cursor and the bottom edge of the tray menu.
-const MENU_LIFT: i32 = 20;
+const MENU_LIFT: i32 = 15;
 /// Entries of the Devices submenu: ID_DEVICE + index.
 const ID_DEVICE: usize = 100;
 
