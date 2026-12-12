@@ -10,16 +10,18 @@ RustyTouchDeck uses a secure connection (HTTPS). The app makes its own certifica
 
 ## iPhone and iPad
 
-1. Open **Safari** (other browsers can't install certificates on iPhone).
-2. Go to `ADDRESS/rootCA.crt`, for example `https://192.168.178.24:8420/rootCA.crt`.
-3. Safari warns "This Connection Is Not Private". This is expected the first time. Tap **Show Details**, then **visit this website**, then **Visit Website**.
-4. Safari asks to download a configuration profile. Tap **Allow**, then **Close**.
-5. Open the **Settings** app. Tap **Profile Downloaded** near the top. If you don't see it, go to **General > VPN & Device Management** and tap the RustyTouchDeck profile.
-6. Tap **Install**, enter your passcode, and tap **Install** again. Then tap **Done**.
-7. Go to **Settings > General > About > Certificate Trust Settings** (at the very bottom).
-8. Turn on **RustyTouchDeck CA** and tap **Continue**.
-9. Close Safari completely, open it again and go to `ADDRESS`. No warning should appear now.
-10. Optional, for a full-screen app: tap the **Share** button, then **Add to Home Screen**.
+1. Open the **Settings** app, go to **Apps > Safari** and turn off **Not Secure Connection Warning** (under Privacy & Security). Otherwise Safari may refuse to open the address before the certificate is installed. You turn it back on in step 10.
+2. Open **Safari** (other browsers can't install certificates on iPhone).
+3. Go to `ADDRESS/rootCA.crt`, for example `https://192.168.178.24:8420/rootCA.crt`.
+4. Safari warns "This Connection Is Not Private". This is expected the first time. Tap **Show Details**, then **visit this website**, then **Visit Website**.
+5. Safari asks to download a configuration profile. Tap **Allow**, then **Close**.
+6. Open the **Settings** app. Tap **Profile Downloaded** near the top. If you don't see it, go to **General > VPN & Device Management** and tap the RustyTouchDeck profile.
+7. Tap **Install**, enter your passcode, and tap **Install** again. Then tap **Done**.
+8. Go to **Settings > General > About > Certificate Trust Settings** (at the very bottom).
+9. Turn on **RustyTouchDeck CA** and tap **Continue**.
+10. Go to **Settings > Apps > Safari** and turn **Not Secure Connection Warning** on again. The deck doesn't need it off anymore.
+11. Close Safari completely, open it again and go to `ADDRESS`. No warning should appear now.
+12. Optional, for a full-screen app: tap the **Share** button, then **Add to Home Screen**.
 
 ## Android
 
@@ -27,7 +29,7 @@ The names of the menus differ a little between phone makers. If you can't find a
 
 1. Open **Chrome**.
 2. Go to `ADDRESS/rootCA.crt`, for example `https://192.168.178.24:8420/rootCA.crt`.
-3. Chrome warns "Your connection is not private". This is expected the first time. Tap **Advanced**, then **Proceed**.
+3. Chrome warns "Your connection is not private". This is expected the first time. Tap **Advanced**, then **Proceed**. No setting needs to be changed for this.
 4. The file `RustyTouchDeck-rootCA.crt` is downloaded. If Android says it can't install it from there, that's fine: continue with the next step.
 5. Open the **Settings** app and go to the certificate menu:
    - **Google Pixel and most phones:** **Security & privacy > More security settings > Encryption & credentials > Install a certificate > CA certificate**
