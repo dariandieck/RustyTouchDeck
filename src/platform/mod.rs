@@ -62,6 +62,25 @@ pub fn wait_for_exit(pid: u32, timeout_ms: u32) {
     }
 }
 
+/// Yes/No question with No as the default button, on top of other windows (an installer's).
+pub fn confirm_no_default(text: &str) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDYES, MB_DEFBUTTON2, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO};
+    let style = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND;
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(crate::config::APP_NAME), style) == IDYES }
+}
+
+/// The roaming AppData folder of the account this process runs as.
+pub fn roaming_app_data() -> Option<std::path::PathBuf> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    unsafe {
+        let path = SHGetKnownFolderPath(&FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, None).ok()?;
+        let result = path.to_string().ok().map(std::path::PathBuf::from);
+        CoTaskMemFree(Some(path.0 as *const _));
+        result
+    }
+}
+
 /// Yes/No question; true for Yes.
 pub fn confirm(text: &str) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONQUESTION, MB_YESNO};

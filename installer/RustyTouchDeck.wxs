@@ -54,6 +54,11 @@
     <CustomAction Id="RemoveAutostart" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
 
+    <!-- Uninstall: the exe asks whether to delete the user's data folder too. Windows' Uninstall button
+         shows no installer pages, so a box on a page would never be seen. Immediate, so it runs as the
+         user and while the exe still exists; not on upgrades, not without UI (/qn). -->
+    <CustomAction Id="RemoveData" FileRef="exe" ExeCommand="--remove-data" Execute="immediate" Return="ignore" />
+
     <Property Id="WixShellExecTarget" Value="[#exe]" />
     <CustomAction Id="LaunchApp" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
 
@@ -122,6 +127,7 @@
 
     <InstallExecuteSequence>
       <Custom Action="RemoveAutostart" Before="InstallFinalize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveData" After="InstallInitialize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2" />
       <!-- First start shows the password; after an upgrade the closed server comes back. -->
       <Custom Action="LaunchApp" After="InstallFinalize" Condition="NOT REMOVE" />
     </InstallExecuteSequence>

@@ -16,7 +16,7 @@ use serde::Deserialize;
 /// next to an installed release without sharing anything. Release builds come from CI.
 pub const DEV: bool = option_env!("RTD_DEV").is_some();
 pub const APP_NAME: &str = if DEV { "RustyTouchDeck Dev" } else { "RustyTouchDeck" };
-const DATA_FOLDER: &str = if DEV { "RustyTouchDeck-dev" } else { "RustyTouchDeck" };
+pub const DATA_FOLDER: &str = if DEV { "RustyTouchDeck-dev" } else { "RustyTouchDeck" };
 /// Port for new configurations and when `bind` has none.
 pub const DEFAULT_PORT: &str = if DEV { "8421" } else { "8420" };
 pub const VERSION: &str = if DEV { concat!(env!("CARGO_PKG_VERSION"), "-dev") } else { env!("CARGO_PKG_VERSION") };

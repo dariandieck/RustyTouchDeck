@@ -35,6 +35,8 @@ const ID_LAYOUTS: usize = 7;
 const ID_RESTART: usize = 8;
 const ID_SIGN_OUT_ALL: usize = 9;
 const ID_TRUST: usize = 10;
+/// Pixels between the cursor and the bottom edge of the tray menu.
+const MENU_LIFT: i32 = 20;
 /// Entries of the Devices submenu: ID_DEVICE + index.
 const ID_DEVICE: usize = 100;
 
@@ -215,6 +217,41 @@ unsafe fn menu_theme(allow: bool) {
     }
 }
 
+/// Asks a server started from this same .exe to quit, like the tray's Quit, and returns at once.
+pub fn close_running() {
+    use windows::Win32::Foundation::{CloseHandle, LPARAM};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+    use windows::core::PWSTR;
+
+    unsafe extern "system" fn each(hwnd: HWND, me: LPARAM) -> windows::core::BOOL {
+        unsafe {
+            let me = &*(me.0 as *const std::path::PathBuf);
+            let mut class = [0u16; 64];
+            let len = GetClassNameW(hwnd, &mut class) as usize;
+            if String::from_utf16_lossy(&class[..len]) != "RustyTouchDeckWindow" {
+                return true.into();
+            }
+            let mut pid = 0;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+                let mut buf = [0u16; 1024];
+                let mut size = buf.len() as u32;
+                let same = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut size).is_ok()
+                    && String::from_utf16_lossy(&buf[..size as usize]).eq_ignore_ascii_case(&me.to_string_lossy());
+                let _ = CloseHandle(process);
+                if same {
+                    let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+            }
+            true.into()
+        }
+    }
+    let Ok(me) = std::env::current_exe() else { return };
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&me as *const _ as isize));
+    }
+}
+
 /// "5 min ago" for the device list.
 fn ago(unix: u64) -> String {
     if unix == 0 {
@@ -286,9 +323,9 @@ unsafe fn show_menu(hwnd: HWND) {
         // Without foreground, the menu doesn't close when clicking elsewhere.
         let _ = SetForegroundWindow(hwnd);
         menu_theme(false);
-        // Bottom right corner at the cursor, so the menu opens up and to the left of it.
+        // Bottom right corner a little above the cursor, so the menu opens up and to the left of it.
         let flags = TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RIGHTALIGN | TPM_BOTTOMALIGN;
-        let cmd = TrackPopupMenu(menu, flags, pt.x, pt.y, Some(0), hwnd, None);
+        let cmd = TrackPopupMenu(menu, flags, pt.x, pt.y - MENU_LIFT, Some(0), hwnd, None);
         let _ = DestroyMenu(menu);
 
         let paths = &app.paths;
