@@ -2,6 +2,7 @@
 
 pub mod approval;
 pub mod autostart;
+pub mod cert_store;
 pub mod window;
 
 use std::hash::{DefaultHasher, Hash, Hasher};

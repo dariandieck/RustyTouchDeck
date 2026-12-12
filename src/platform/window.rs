@@ -34,6 +34,7 @@ const ID_QUIT: usize = 6;
 const ID_LAYOUTS: usize = 7;
 const ID_RESTART: usize = 8;
 const ID_SIGN_OUT_ALL: usize = 9;
+const ID_TRUST: usize = 10;
 /// Entries of the Devices submenu: ID_DEVICE + index.
 const ID_DEVICE: usize = 100;
 
@@ -247,6 +248,15 @@ unsafe fn show_menu(hwnd: HWND) {
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let checked = if super::autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
         item(ID_AUTOSTART, "Start with Windows", checked);
+        let root_ca = &app.paths.root_ca;
+        let trust = if !super::cert_store::available(root_ca) {
+            MF_GRAYED
+        } else if super::cert_store::is_trusted(root_ca) {
+            MF_CHECKED
+        } else {
+            MF_UNCHECKED
+        };
+        item(ID_TRUST, "Trust certificate on this PC", trust);
         item(ID_RESTART, "Restart", MF_ENABLED);
         item(ID_QUIT, "Quit", MF_ENABLED);
 
@@ -269,6 +279,7 @@ unsafe fn show_menu(hwnd: HWND) {
             ID_LOG => std::process::Command::new("notepad.exe").arg(&paths.log).spawn().map(|_| ()).map_err(Into::into),
             ID_AUTOSTART => super::autostart::set(!super::autostart::is_enabled()),
             ID_RESTART => restart(hwnd),
+            ID_TRUST => super::cert_store::set_trusted(&paths.root_ca, !super::cert_store::is_trusted(&paths.root_ca)),
             ID_SIGN_OUT_ALL => {
                 if super::confirm("Sign out all devices?") {
                     app.sessions.remove_all();

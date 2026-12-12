@@ -256,7 +256,7 @@ pub fn name_from_url(url: &str) -> String {
     decode_percent(last, false)
 }
 
-fn decode_base64(s: &str) -> Option<Vec<u8>> {
+pub fn decode_base64(s: &str) -> Option<Vec<u8>> {
     fn val(c: u8) -> Option<u32> {
         Some(match c {
             b'A'..=b'Z' => c - b'A',

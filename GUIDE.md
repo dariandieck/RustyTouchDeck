@@ -41,6 +41,16 @@ The names of the menus differ a little between phone makers. If you can't find a
 
 Firefox on Android does not use certificates you install yourself. Use Chrome.
 
+## This PC (optional)
+
+A browser on the PC itself shows the same warning. You can live with it: click **Advanced**, then **Continue** each time. Or let Windows trust the certificate once:
+
+1. Right-click the RustyTouchDeck icon in the taskbar and click **Trust certificate on this PC**.
+2. Windows asks if you want to install the certificate. Click **Yes**.
+3. Close the browser completely and open it again.
+
+The check mark in the menu shows that it is trusted. Click the entry again to remove the trust. Don't install `rootCA.crt` by double-clicking it: Windows then puts it into the wrong place by itself, and the browser still warns.
+
 ## Good to know
 
 - **Sign in:** the first time you sign in on a device, the PC shows a window. Click **Allow** there and type the code it shows on your device.
