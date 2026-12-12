@@ -3,12 +3,9 @@
 # Afterwards reload the page on the tablet.
 
 $exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck-dev.exe'
-# Older builds ran cargo's output directly.
-$old = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
 
-# The running server locks its .exe, so build.ps1 can't replace it. Only this build, not an
-# installed release.
-$running = Get-Process rustytouchdeck, rustytouchdeck-dev -ErrorAction SilentlyContinue | Where-Object { $_.Path -in $exe, $old }
+# The running server locks its .exe, so build.ps1 can't replace it.
+$running = Get-Process rustytouchdeck-dev -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
 if ($running) {
     Write-Host 'Stopping running server ...'
     $running | Stop-Process -Force
