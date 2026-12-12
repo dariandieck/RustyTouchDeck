@@ -45,7 +45,7 @@ fn run() -> Result<()> {
     };
 
     log::init(paths.log.clone());
-    let first_run_password = config::ensure_default(&paths.config)?;
+    let first_run = config::ensure_default(&paths.config)?;
     if let Err(e) = config::sync_security(&paths.config) {
         log::error(&format!("Could not update [security] in config.toml: {e:#}"));
     }
@@ -54,28 +54,13 @@ fn run() -> Result<()> {
     actions::clipboard::set_max_entries(app.config.get().clipboard_history);
     http::start(app.clone())?;
 
-    if let Some(password) = first_run_password {
-        // On first run, enable autostart and show the credentials. The dev variant doesn't
-        // start with Windows by itself, so a login never starts it next to the release.
-        if !config::DEV {
-            if let Err(e) = platform::autostart::set(true) {
-                log::error(&format!("{e:#}"));
-            }
+    // No window on first run (user's wish): GUIDE.md tells where the address and password are.
+    // The dev variant doesn't start with Windows by itself, so a login never starts it next to
+    // the release.
+    if first_run && !config::DEV {
+        if let Err(e) = platform::autostart::set(true) {
+            log::error(&format!("{e:#}"));
         }
-        let url = platform::tablet_url(&app.config.get().bind, app.https);
-        let autostart = if config::DEV { "off" } else { "enabled" };
-        let info = format!(
-            "{} is running in the background (tray icon).\n\n\
-             Open on your tablet:  {url}\n\
-             Password:  {password}\n\n\
-             Change password and actions in:\n{}\n\n\
-             Start with Windows is {autostart} (tray menu).\n\
-             If Windows Firewall asks: allow access on private networks.\n\n\
-             Set up phones and tablets (certificate): GUIDE.md next to the program.",
-            config::APP_NAME,
-            app.paths.config.display()
-        );
-        std::thread::spawn(move || platform::message_box(config::APP_NAME, &info));
     }
 
     platform::window::run(app)

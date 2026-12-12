@@ -125,7 +125,7 @@ unsafe fn add_tray_icon(hwnd: HWND) {
     data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
     data.hIcon = unsafe { app_icon() };
-    let tip: Vec<u16> = format!("{} – {}", crate::config::APP_NAME, url()).encode_utf16().collect();
+    let tip: Vec<u16> = crate::config::APP_NAME.encode_utf16().collect();
     let len = tip.len().min(data.szTip.len() - 1);
     data.szTip[..len].copy_from_slice(&tip[..len]);
     unsafe {

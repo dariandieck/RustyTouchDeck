@@ -270,15 +270,13 @@ pub fn restore_files(data_dir: &Path) {
 }
 
 /// On first run, creates a commented example configuration with a random password.
-/// Returns the password if the file was newly created.
-pub fn ensure_default(path: &PathBuf) -> Result<Option<String>> {
+/// Returns whether the file was newly created.
+pub fn ensure_default(path: &PathBuf) -> Result<bool> {
     if path.exists() {
-        return Ok(None);
+        return Ok(false);
     }
-    let password = random_password();
-    std::fs::write(path, DEFAULT_CONFIG.replace("{PASSWORD}", &password).replace("{PORT}", DEFAULT_PORT))?;
-    // The template may hold a fixed password instead of the placeholder.
-    Ok(Some(read(path)?.password))
+    std::fs::write(path, DEFAULT_CONFIG.replace("{PASSWORD}", &random_password()).replace("{PORT}", DEFAULT_PORT))?;
+    Ok(true)
 }
 
 const LIST_START: &str = "# All action types (this list is rewritten on every start):";

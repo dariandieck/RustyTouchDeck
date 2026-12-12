@@ -22,7 +22,7 @@
         { $_ -in 0, 3010 } {
             Write-Host 'RustyTouchDeck is installed and running (tray icon).' -ForegroundColor Green
             # /passive skips the finish page with its "open" boxes.
-            Write-Host "Set up phones and tablets: $env:ProgramFiles\RustyTouchDeck\GUIDE.md"
+            Write-Host "Setup guide: $env:ProgramFiles\RustyTouchDeck\GUIDE.md"
         }
         1602 { Write-Warning 'Installation cancelled.' }
         default { throw "Installation failed (msiexec exit code $_)." }

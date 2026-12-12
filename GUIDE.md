@@ -1,14 +1,26 @@
-# Set up a phone or tablet
+# Getting started
+
+## On the PC
+
+After installing, RustyTouchDeck runs in the background. It has no window, only a tray icon in the Windows taskbar. Right-click the icon for its menu:
+
+- **Open `address`:** the first line shows the URL of the deck, for example `https://192.168.178.24:8420`. Click it to open the URL in your default browser. You can also double-click the tray icon. This URL is referred to as `ADDRESS` later in this guide.
+- **Edit configuration:** opens the settings file `config.toml` in Notepad. It holds the password, the port, the SignalRGB effects, the programs, files and scripts your buttons may start, and which actions and web addresses devices are allowed to use at all. Comments in the file explain each setting. Changes apply as soon as you save the file, only a new port needs a restart.
+  - **Password:** the line `password = "..."` at the top. It is generated on the first start. You can change it there; all signed-in devices are signed out then.
+- **Open data folder:** opens `%APPDATA%\RustyTouchDeck` with the settings, layouts, images, sounds, certificates and the log file.
+- **Devices:** lists every signed-in device, with its name, browser and when it was last used. Click a device to sign it out. **Sign out all devices** does this for every device at once.
+- **Start with Windows:** with the check mark, RustyTouchDeck starts when you sign in to Windows. This is enabled by default. Click to turn it off.
+- **Trust certificate on this PC:** lets a browser on this PC open the deck without a warning, see [Browser on the PC](#browser-on-the-pc-optional).
+- **Restart:** starts RustyTouchDeck again, for example after the PC got a new IP address or after changing the port.
+- **Quit:** ends RustyTouchDeck. Devices can't reach the deck anymore.
+
+## Phones and tablets
+
+The phone and the PC must be in the same network (the same Wi-Fi or router).
 
 RustyTouchDeck uses a secure connection (HTTPS). The app makes its own certificate on your PC. Your phone does not know this certificate yet, so it shows a warning. You fix this once per device: install the certificate and trust it. After that, the deck opens without warnings, works as an app on the home screen and can keep the screen on.
 
-## Before you start
-
-- The phone and the PC must be in the same network (the same Wi-Fi or router).
-- Find the address of your PC: right-click the RustyTouchDeck tray icon in the Windows taskbar. The first line shows the URL, for example `https://192.168.178.24:8420`. This URL is referred to as `ADDRESS` later in this guide.
-- When Windows Firewall asks about RustyTouchDeck, allow it on private networks.
-
-## iPhone and iPad
+### iPhone and iPad
 
 1. Open the **Settings** app, go to **Apps > Safari** and turn off **Not Secure Connection Warning** (under Privacy & Security). Otherwise Safari may refuse to open the address before the certificate is installed. You turn it back on in step 10.
 2. Open **Safari** (other browsers can't install certificates on iPhone).
@@ -23,7 +35,7 @@ RustyTouchDeck uses a secure connection (HTTPS). The app makes its own certifica
 11. Close Safari completely, open it again and go to `ADDRESS`. No warning should appear now.
 12. Optional, for a full-screen app: tap the **Share** button, then **Add to Home Screen**.
 
-## Android
+### Android
 
 The names of the menus differ a little between phone makers. If you can't find a menu, open **Settings** and search for **CA certificate**.
 
@@ -41,7 +53,7 @@ The names of the menus differ a little between phone makers. If you can't find a
 
 Firefox on Android does not use certificates you install yourself. Use Chrome.
 
-## This PC (optional)
+## Browser on the PC (optional)
 
 A browser on the PC itself shows the same warning. You can live with it: click **Advanced**, then **Continue** each time. Or let Windows trust the certificate once:
 
@@ -49,11 +61,11 @@ A browser on the PC itself shows the same warning. You can live with it: click *
 2. Windows asks if you want to install the certificate. Click **Yes**.
 3. Close the browser completely and open it again.
 
-The check mark in the menu shows that it is trusted. Click the entry again to remove the trust. Don't install `rootCA.crt` by double-clicking it: Windows then puts it into the wrong place by itself, and the browser still warns.
+The check mark in the menu shows that it is trusted. Click the entry again to remove the trust.
 
 ## Good to know
 
-- **Sign in:** the first time you sign in on a device, the PC shows a window. Click **Allow** there and type the code it shows on your device.
+- **Sign in:** open `ADDRESS` and enter the password. The first time you sign in on a device, the PC shows a window. Click **Allow** there and type the code it shows on your device.
 - **New address:** if the PC gets a new IP address, restart RustyTouchDeck (right-click the tray icon, **Restart**). The certificate is renewed on every start, your devices don't need to do anything.
 - **Home screen app on iPhone:** the app and Safari are separate.
 - **Remove the certificate:** iPhone: **Settings > General > VPN & Device Management**, tap the profile, **Remove Profile**. Android: **Encryption & credentials > User credentials** (Samsung: **View security certificates > User**).

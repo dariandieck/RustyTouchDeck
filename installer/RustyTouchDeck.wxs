@@ -96,7 +96,7 @@
         <Control Id="Description" Type="Text" X="135" Y="70" Width="220" Height="40" Transparent="yes" NoPrefix="yes" Text="!(loc.ExitDialogDescription)" />
         <Control Id="Title" Type="Text" X="135" Y="20" Width="220" Height="60" Transparent="yes" NoPrefix="yes" Text="!(loc.ExitDialogTitle)" />
         <!-- A check box paints a gray band over the picture; accepted, so the whole label stays clickable. -->
-        <Control Id="GuideCheckBox" Type="CheckBox" X="135" Y="180" Width="220" Height="17" Hidden="yes" Property="OPENGUIDE" CheckBoxValue="1" Text="Open setup guide for phones and tablets" ShowCondition="NOT Installed" />
+        <Control Id="GuideCheckBox" Type="CheckBox" X="135" Y="180" Width="220" Height="17" Hidden="yes" Property="OPENGUIDE" CheckBoxValue="1" Text="Open setup guide" ShowCondition="NOT Installed" />
         <Control Id="ReadmeCheckBox" Type="CheckBox" X="135" Y="202" Width="220" Height="17" Hidden="yes" Property="OPENREADME" CheckBoxValue="1" Text="Open README" ShowCondition="NOT Installed" />
       </Dialog>
       <InstallUISequence>
@@ -132,7 +132,7 @@
     <InstallExecuteSequence>
       <Custom Action="RemoveAutostart" Before="InstallFinalize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RemoveData" After="InstallInitialize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2" />
-      <!-- First start shows the password; after an upgrade the closed server comes back. -->
+      <!-- First start creates the data folder; after an upgrade the closed server comes back. -->
       <Custom Action="LaunchApp" After="InstallFinalize" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
   </Package>
