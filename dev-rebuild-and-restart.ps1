@@ -2,11 +2,13 @@
 # Usage: .\dev-rebuild-and-restart.ps1   (or in VS Code: Ctrl+Shift+B)
 # Afterwards reload the page on the tablet.
 
-$exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
+$exe = Join-Path $PSScriptRoot 'target\release\rustytouchdeck-dev.exe'
+# Older builds ran cargo's output directly.
+$old = Join-Path $PSScriptRoot 'target\release\rustytouchdeck.exe'
 
-# The running server locks the .exe, so cargo can't replace it. Only this build: an installed
-# release has the same process name.
-$running = Get-Process rustytouchdeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
+# The running server locks its .exe, so build.ps1 can't replace it. Only this build, not an
+# installed release.
+$running = Get-Process rustytouchdeck, rustytouchdeck-dev -ErrorAction SilentlyContinue | Where-Object { $_.Path -in $exe, $old }
 if ($running) {
     Write-Host 'Stopping running server ...'
     $running | Stop-Process -Force
@@ -21,7 +23,7 @@ try {
     Write-Host "`nBUILD FAILED: $_" -ForegroundColor Red
 }
 
-# On a compile error cargo leaves the old .exe untouched, so the tablet keeps working with it.
+# On a compile error the old .exe stays, so the tablet keeps working with it.
 if (Test-Path $exe) {
     # Started through explorer.exe, so a packaged parent app (e.g. an AI desktop app) can't
     # redirect the server's %APPDATA% writes into its own package folder.

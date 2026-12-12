@@ -1,5 +1,5 @@
 # Builds UI and server. Local builds are the dev variant (own data folder, port 8421).
-# Usage: .\build.ps1            (release build of the dev variant: target\release\rustytouchdeck.exe)
+# Usage: .\build.ps1            (release build of the dev variant: target\release\rustytouchdeck-dev.exe)
 #        .\build.ps1 -Debug     (with console window and log output)
 #        .\build.ps1 -Msi       (release variant like CI: target\msi\release\rustytouchdeck.exe
 #                                and target\installer\RustyTouchDeck.msi)
@@ -37,5 +37,8 @@ try {
     } else {
         if ($Debug) { cargo build } else { cargo build --release }
         if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
+        # Own file name: the MSI closes every running rustytouchdeck.exe (it matches the name only),
+        # and cargo can replace its output while the dev server runs.
+        if (-not $Debug) { Copy-Item target\release\rustytouchdeck.exe target\release\rustytouchdeck-dev.exe -Force }
     }
 } finally { Pop-Location }

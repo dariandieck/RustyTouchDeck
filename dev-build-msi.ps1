@@ -2,9 +2,9 @@
 # Installs what is missing first (after asking): .NET SDK (winget) and the WiX tool with its
 # extensions, pinned to WIX_VERSION from the workflow so local and CI builds match.
 # Usage: .\dev-build-msi.ps1            (build only)
-#        .\dev-build-msi.ps1 -Install   (build, then run the installer with its pages)
-# The MSI replaces an installed release and, while installing, closes every rustytouchdeck.exe,
-# the dev server too (start it again with .\dev-rebuild-and-restart.ps1).
+#        .\dev-build-msi.ps1 -Install   (build, then run the installer with its pages; log in target\installer\install.log)
+# The MSI replaces an installed release. The dev server keeps running: it is rustytouchdeck-dev.exe,
+# and the MSI only closes rustytouchdeck.exe.
 param([switch]$Install)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -53,5 +53,9 @@ $msi = Resolve-Path target\installer\RustyTouchDeck.msi
 Write-Host "`nInstaller: $msi" -ForegroundColor Green
 
 if ($Install) {
-    Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"" -Wait
+    # Verbose log next to the MSI, to find the cause when it fails (e.g. error 1603).
+    $log = Join-Path (Split-Path $msi) 'install.log'
+    $process = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/l*v', "`"$log`"" -Wait -PassThru
+    $color = if ($process.ExitCode -in 0, 3010) { 'Green' } else { 'Red' }
+    Write-Host "msiexec exit code $($process.ExitCode), log: $log" -ForegroundColor $color
 }
