@@ -28,9 +28,10 @@
     <Component Directory="INSTALLFOLDER">
       <File Id="exe" Source="$(var.Exe)" KeyPath="yes">
         <!-- Without it Windows asks on the first start; a dismissed prompt leaves a block rule. TCP only
-             (HTTP); without a protocol WiX fails updating a rule of that name left by an earlier install
-             ("failed to reset exception protocol to ANY", error 1603). -->
-        <fire:FirewallException Id="LanAccess" Name="RustyTouchDeck" Protocol="tcp" Profile="private" Scope="localSubnet" />
+             (HTTP). WiX finds rules by name ignoring case, and Windows names the rules from its own prompt
+             "rustytouchdeck": with that name WiX updated (and on rollback or uninstall removed) Windows'
+             rule instead of its own, so every other install failed with 1603. -->
+        <fire:FirewallException Id="LanAccess" Name="RustyTouchDeck LAN" Protocol="tcp" Profile="private" Scope="localSubnet" />
       </File>
     </Component>
     <Component Directory="INSTALLFOLDER">
