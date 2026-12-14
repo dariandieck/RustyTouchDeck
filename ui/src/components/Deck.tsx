@@ -118,6 +118,12 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
 
   const pillRef = useRef<HTMLSpanElement>(null);
   const pageIdxRef = useRef(0);
+  // Stable, so it only places the pill when it mounts: on every render it would jump back
+  // to the committed page while the pager is still moving to the next one.
+  const attachPill = useCallback((el: HTMLSpanElement | null) => {
+    pillRef.current = el;
+    movePill(el, pageIdxRef.current);
+  }, []);
   const saveTimer = useRef<number | undefined>(undefined);
   const layoutNameRef = useRef(DEFAULT_LAYOUT);
   /** Save waiting for the debounce; keeps its layout name so a switch can't misdirect it. */
@@ -625,7 +631,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             {layout.pages.map((p, i) => (
               <button key={p.id} className="dot" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === pageIdx} />
             ))}
-            <span className="dot-pill" ref={(el) => { pillRef.current = el; movePill(el, pageIdxRef.current); }} />
+            <span className="dot-pill" ref={attachPill} />
           </nav>
           <div className="bar-side right">
             {editing && current && (

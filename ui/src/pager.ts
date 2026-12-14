@@ -1,15 +1,23 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** Movement before a gesture counts as swipe or vertical scroll. */
 const LOCK_PX = 8;
-/** A swipe changes the page after this share of the width ... */
-const DISTANCE_SHARE = 0.1;
-const MAX_DISTANCE_PX = 60;
-/** ... or when the finger is this fast (px/ms) at release. */
-const FLICK_SPEED = 0.25;
-const VELOCITY_WINDOW_MS = 100;
-/** Resistance when pulling past the first/last page. */
-const EDGE_RESISTANCE = 0.3;
+/** A release this fast (px/ms) towards the next page always turns it, like a flick on iOS ... */
+const FLICK_SPEED = 0.3;
+const FLICK_MIN_PX = 12;
+/** ... otherwise the page where the movement would coast to wins: iOS' normal deceleration
+    rate per ms. A slow release needs more than half a page to turn it. */
+const DECELERATION = 0.998;
+const VELOCITY_WINDOW_MS = 80;
+/** Fastest speed (px/ms) handed to the settle animation. */
+const MAX_SPEED = 5;
+/** Critically damped spring that settles the page, by its response time (ms). */
+const SPRING_RESPONSE_MS = 330;
+const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
+const MAX_SETTLE_MS = 1200;
+const FRAME_MS = 1000 / 60;
+/** Rubber band past the first/last page (UIScrollView's constant). */
+const RUBBER = 0.55;
 /** Elements that handle horizontal drags themselves. */
 const IGNORE = 'input, textarea, select, .grab-range';
 
@@ -23,6 +31,14 @@ interface Gesture {
   samples: [number, number][];
 }
 
+interface Settle {
+  animation: Animation;
+  target: number;
+  x0: number;
+  v0: number;
+  duration: number;
+}
+
 interface Options {
   count: number;
   index: number;
@@ -31,99 +47,208 @@ interface Options {
   onProgress: (pos: number) => void;
 }
 
+/** Offset from the target (px) and speed (px/ms) of the spring after `t` ms. */
+function spring(x0: number, v0: number, t: number) {
+  const c = v0 + OMEGA * x0;
+  const e = Math.exp(-OMEGA * t);
+  const x = (x0 + c * t) * e;
+  return { x, v: c * e - OMEGA * x };
+}
+
+function settleTime(x0: number, v0: number) {
+  let t = 0;
+  for (; t < MAX_SETTLE_MS; t += FRAME_MS) {
+    const s = spring(x0, v0, t);
+    if (Math.abs(s.x) < 0.3 && Math.abs(s.v) < 0.02) break;
+  }
+  return Math.max(FRAME_MS, t);
+}
+
+const translate = (px: number) => `translate3d(${px}px, 0, 0)`;
+
 /**
- * Horizontal paging driven by pointer events instead of native scroll snapping:
- * short swipes are enough, and a new swipe continues from wherever the running
- * animation is, so several quick swipes skip several pages.
+ * Horizontal paging driven by pointer events instead of native scroll snapping. The page
+ * follows the finger 1:1 and settles with a spring that starts at the finger's speed. The
+ * settle runs as a Web Animation (transform only), so the browser can run it off the main
+ * thread and React work can't make it stutter; the new index is reported when it has
+ * settled for the same reason. A new swipe catches the page wherever it is, so several
+ * quick swipes skip several pages.
  */
 export function usePager({ count, index, onIndex, onProgress }: Options) {
   const trackRef = useRef<HTMLDivElement>(null);
-  const indexRef = useRef(index);
-  indexRef.current = index;
   const progressRef = useRef(onProgress);
   progressRef.current = onProgress;
+  const onIndexRef = useRef(onIndex);
+  onIndexRef.current = onIndex;
+  const countRef = useRef(count);
+  countRef.current = count;
+  /** Page the pager is at or heading to; the `index` prop follows it once settled. */
+  const target = useRef(index);
+  const propIndex = useRef<number | null>(null);
+  /** Track position (px) while no settle animation runs. */
+  const pos = useRef(0);
+  const widthRef = useRef(1);
+  const settle = useRef<Settle | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const lastSwipe = useRef(0);
   const frame = useRef(0);
-  const placed = useRef(false);
 
-  const width = () => trackRef.current?.clientWidth || 1;
-
-  const current = () => {
-    const el = trackRef.current;
-    return el ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m41 : 0;
+  const measure = () => {
+    widthRef.current = trackRef.current?.clientWidth || 1;
+    return widthRef.current;
   };
 
-  const place = useCallback((px: number, animate: boolean) => {
+  const report = (px: number) => progressRef.current(-px / widthRef.current);
+
+  const setPx = (px: number) => {
+    pos.current = px;
     const el = trackRef.current;
-    if (!el) return;
+    if (el) el.style.transform = translate(px);
+    report(px);
+  };
+
+  const settlePx = (s: Settle) => {
+    const t = Number(s.animation.currentTime ?? 0);
+    return t >= s.duration ? s.target : s.target + spring(s.x0, s.v0, t).x;
+  };
+
+  /** Stops a running settle where it is now. Returns its speed (px/ms) or 0. */
+  const stop = () => {
+    const s = settle.current;
     cancelAnimationFrame(frame.current);
-    el.style.transition = animate ? '' : 'none';
-    el.style.transform = `translate3d(${px}px, 0, 0)`;
-    if (!animate) {
-      progressRef.current(-px / width());
+    if (!s) return 0;
+    settle.current = null;
+    const t = Number(s.animation.currentTime ?? 0);
+    const now = t >= s.duration ? { x: 0, v: 0 } : spring(s.x0, s.v0, t);
+    s.animation.cancel();
+    setPx(s.target + now.x);
+    return now.v;
+  };
+
+  const commit = () => {
+    if (propIndex.current !== target.current) onIndexRef.current(target.current);
+  };
+
+  const animateTo = (page: number, v0: number) => {
+    stop();
+    const el = trackRef.current;
+    const to = -page * widthRef.current;
+    const x0 = pos.current - to;
+    if (!el || (Math.abs(x0) < 0.5 && Math.abs(v0) < 0.02)) {
+      setPx(to);
+      commit();
       return;
     }
-    // Let the indicator follow the CSS transition frame by frame.
-    const end = performance.now() + 600;
+    const duration = settleTime(x0, v0);
+    const frames: Keyframe[] = [];
+    for (let t = 0; t < duration; t += FRAME_MS) {
+      frames.push({ transform: translate(to + spring(x0, v0, t).x), offset: t / duration });
+    }
+    frames.push({ transform: translate(to), offset: 1 });
+    // The end state stays as inline style once the animation is gone.
+    el.style.transform = translate(to);
+    pos.current = to;
+    const animation = el.animate(frames, { duration, easing: 'linear' });
+    const s: Settle = { animation, target: to, x0, v0, duration };
+    settle.current = s;
     const follow = () => {
-      const now = current();
-      progressRef.current(-now / width());
-      if (Math.abs(now - px) > 0.5 && performance.now() < end) frame.current = requestAnimationFrame(follow);
+      if (settle.current !== s) return;
+      report(settlePx(s));
+      frame.current = requestAnimationFrame(follow);
     };
     frame.current = requestAnimationFrame(follow);
-  }, []);
+    animation.onfinish = () => {
+      if (settle.current !== s) return;
+      settle.current = null;
+      cancelAnimationFrame(frame.current);
+      report(to);
+      commit();
+    };
+  };
 
   // Follow index changes from outside (dots, new page, restored page). The first
   // placement happens without animation.
   useLayoutEffect(() => {
+    // The track appears only once the layout has loaded.
+    if (!trackRef.current) return;
+    const first = propIndex.current === null;
+    const changed = propIndex.current !== index;
+    propIndex.current = index;
+    measure();
+    if (first) {
+      target.current = index;
+      setPx(-index * widthRef.current);
+      return;
+    }
     if (gesture.current) return;
-    place(-index * width(), placed.current);
-    placed.current = true;
-  }, [index, count, place]);
+    if (changed && index !== target.current) {
+      target.current = index;
+      animateTo(index, 0);
+    } else if (!settle.current) {
+      target.current = Math.max(0, Math.min(count - 1, target.current));
+      animateTo(target.current, 0);
+    }
+  }, [index, count]);
 
   useEffect(() => {
-    const onResize = () => place(-indexRef.current * width(), false);
+    const onResize = () => {
+      stop();
+      setPx(-target.current * measure());
+      commit();
+    };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [place]);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(frame.current);
+    };
+  }, []);
 
-  const settle = () => place(-indexRef.current * width(), true);
+  const rubber = (over: number) => {
+    const w = widthRef.current;
+    return (1 - 1 / ((Math.abs(over) * RUBBER) / w + 1)) * w * Math.sign(over);
+  };
 
   function finish(e: React.PointerEvent, completed: boolean) {
     const g = gesture.current;
     if (!g || e.pointerId !== g.id) return;
     gesture.current = null;
     if (g.axis !== 'x') {
-      settle();
+      animateTo(target.current, 0);
       return;
     }
-    const w = width();
-    const pos = -current() / w;
+    lastSwipe.current = Date.now();
+    const w = widthRef.current;
+    const page = -pos.current / w;
     const now = performance.now();
     const first = g.samples.find(([t]) => now - t <= VELOCITY_WINDOW_MS) ?? g.samples[g.samples.length - 1];
     const last = g.samples[g.samples.length - 1];
-    const speed = (last[1] - first[1]) / Math.max(1, last[0] - first[0]);
-    const far = Math.abs(g.dx) > Math.min(MAX_DISTANCE_PX, w * DISTANCE_SHARE);
-    const flick = Math.abs(speed) > FLICK_SPEED && Math.sign(speed) === Math.sign(g.dx);
-    let target = Math.round(pos);
-    if (completed && (far || flick)) {
+    const speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (last[1] - first[1]) / Math.max(1, last[0] - first[0])));
+    const lastPage = countRef.current - 1;
+    let next: number;
+    if (!completed) {
+      next = Math.round(page);
+    } else if (Math.abs(speed) > FLICK_SPEED && Math.abs(g.dx) > FLICK_MIN_PX && Math.sign(speed) === Math.sign(g.dx)) {
       // Relative to the latest target, so quick repeated swipes keep advancing.
-      target = g.dx < 0 ? Math.max(indexRef.current, Math.floor(pos)) + 1 : Math.min(indexRef.current, Math.ceil(pos)) - 1;
+      next = g.dx < 0 ? Math.max(target.current, Math.floor(page)) + 1 : Math.min(target.current, Math.ceil(page)) - 1;
+    } else {
+      const coast = (speed * DECELERATION) / (1 - DECELERATION);
+      next = Math.round(-(pos.current + coast) / w);
+      next = Math.max(Math.floor(page), Math.min(Math.ceil(page), next));
     }
-    target = Math.min(count - 1, Math.max(0, target));
-    lastSwipe.current = Date.now();
-    indexRef.current = target;
-    onIndex(target);
-    place(-target * w, true);
+    next = Math.max(0, Math.min(lastPage, next));
+    target.current = next;
+    // Pulled past the ends: the rubber band springs back without the finger's speed.
+    const inside = pos.current <= 0 && pos.current >= -lastPage * w;
+    animateTo(next, completed && inside ? speed : 0);
   }
 
   const handlers = {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button > 0 || (e.target as Element).closest(IGNORE)) return;
-      const px = current();
-      place(px, false);
-      gesture.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, base: px, dx: 0, axis: null, samples: [[performance.now(), e.clientX]] };
+      // A touch on a moving page only stops it, like on iOS.
+      if (Math.abs(stop()) > 0.05) lastSwipe.current = Date.now();
+      measure();
+      gesture.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, base: pos.current, dx: 0, axis: null, samples: [[performance.now(), e.clientX]] };
     },
     onPointerMove: (e: React.PointerEvent) => {
       const g = gesture.current;
@@ -135,18 +260,18 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
         g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
         if (g.axis === 'y') {
           gesture.current = null;
-          settle();
+          animateTo(target.current, 0);
           return;
         }
       }
       g.dx = dx;
-      g.samples.push([performance.now(), e.clientX]);
-      if (g.samples.length > 8) g.samples.shift();
-      const min = -(count - 1) * width();
+      g.samples.push([e.timeStamp || performance.now(), e.clientX]);
+      if (g.samples.length > 10) g.samples.shift();
+      const min = -(countRef.current - 1) * widthRef.current;
       let px = g.base + dx;
-      if (px > 0) px *= EDGE_RESISTANCE;
-      if (px < min) px = min + (px - min) * EDGE_RESISTANCE;
-      place(px, false);
+      if (px > 0) px = rubber(px);
+      else if (px < min) px = min + rubber(px - min);
+      setPx(px);
     },
     onPointerUp: (e: React.PointerEvent) => finish(e, true),
     onPointerCancel: (e: React.PointerEvent) => finish(e, false),
