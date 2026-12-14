@@ -12,6 +12,8 @@ const FLICK_MIN_PX = 3;
     rate per ms, the one paging scroll views use. A slow release needs more than half a page. */
 const DECELERATION = 0.99;
 const VELOCITY_WINDOW_MS = 80;
+/** Share of a page around each page that counts as on it when a swipe catches the page. */
+const CATCH_SNAP = 0.05;
 const MAX_SPEED = 4;
 /** Spring that settles the page, by its response time (ms); a damping ratio below 1 lets it
     swing a little past the page and back (~5 px), and it is still after ~0.5 s (a slower,
@@ -253,20 +255,23 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     const last = g.samples[g.samples.length - 1];
     const speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (last[1] - first[1]) / Math.max(1, last[0] - first[0])));
     const lastPage = countRef.current - 1;
-    // One page per swipe at most, counted from the page nearest to where it started (instead
-    // of from the latest target, which turned two pages when a swipe caught the page still
-    // settling).
-    const start = Math.round(-g.base / w);
+    // A swipe reaches at most the next page in each direction from where it caught the page:
+    // caught between two pages, those two (like iOS). Counting from the nearest page instead
+    // sent a page caught at 0.76 on its way back to 0 on to page 2 with a left swipe. Within
+    // CATCH_SNAP of a page counts as on it, so a page still bouncing there isn't "between".
+    const from = -g.base / w;
+    const lo = Math.ceil(from - CATCH_SNAP) - 1;
+    const hi = Math.floor(from + CATCH_SNAP) + 1;
     let next: number;
     if (!completed) {
       next = Math.round(page);
     } else if (Math.abs(speed) > FLICK_SPEED && Math.abs(g.dx) > FLICK_MIN_PX && Math.abs(last[1] - first[1]) >= FLICK_MIN_PX && Math.sign(speed) === Math.sign(g.dx)) {
-      next = start - Math.sign(g.dx);
+      next = g.dx < 0 ? hi : lo;
     } else {
       const coast = (speed * DECELERATION) / (1 - DECELERATION);
       next = Math.round(-(pos.current + coast) / w);
     }
-    next = Math.max(0, start - 1, Math.min(lastPage, start + 1, next));
+    next = Math.max(0, lo, Math.min(lastPage, hi, next));
     target.current = next;
     animateTo(next, completed ? speed : 0);
   }

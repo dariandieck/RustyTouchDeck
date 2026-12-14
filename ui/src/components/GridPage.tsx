@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { haptic } from '../haptic';
 import { portraitColumns } from '../layout';
 import type { Action, DeckState, Page, Tile } from '../types';
@@ -121,7 +121,18 @@ function useGridSize(page: Page, spacing: number) {
 }
 
 /** Tile grid of a page. In edit mode: tap = editor, rest briefly then drag = reorder. */
-export function GridPage({ page, editing, state, spacing, center, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
+/**
+ * Skips rendering when only the deck's other state changed, above all the page index at the
+ * end of every swipe, which re-rendered every tile of every page right when the next swipe
+ * may start. The edit callbacks are new closures on every deck render but only call stable
+ * functions with this page's id, so they are left out of the comparison.
+ */
+export const GridPage = memo(
+  GridPageView,
+  (a, b) => a.page === b.page && a.editing === b.editing && a.state === b.state && a.spacing === b.spacing && a.center === b.center && a.onRun === b.onRun,
+);
+
+function GridPageView({ page, editing, state, spacing, center, onRun, onEditTile, onAddTile, onMoveTile, onDeleteTile }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const liftTimer = useRef(0);
