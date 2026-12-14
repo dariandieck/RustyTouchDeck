@@ -11,16 +11,21 @@ const DECELERATION = 0.99;
 const VELOCITY_WINDOW_MS = 80;
 const MAX_SPEED = 4;
 /** Spring that settles the page, by its response time (ms); a damping ratio below 1 lets it
-    swing a little past the page and back. Its start speed is a share of the way left per ms,
-    not the finger's speed, so every page change looks the same, flick or slow (user's wish;
-    the finger's speed made flicks abrupt). */
-const SPRING_RESPONSE_MS = 1000;
-const DAMPING = 0.76;
-const START_SPEED = 0.0015;
+    swing a little past the page and back (~5 px), and it is still after ~0.5 s (a slower,
+    softer one kept creeping back for a second, which looked like the page got stuck). */
+const SPRING_RESPONSE_MS = 450;
+const DAMPING = 0.8;
+/** Start speed as a share of the way left per ms, so every page change looks about the same,
+    flick or slow (user's wish). A faster finger towards the page adds up to HANDOFF_SPEED,
+    a finger moving away hands over up to AWAY_SPEED, so the page never jerks around at the
+    moment the finger lets go. */
+const START_SPEED = 0.003;
+const HANDOFF_SPEED = 1.5;
+const AWAY_SPEED = 0.4;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
 const DECAY = DAMPING * OMEGA;
 const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
-const MAX_SETTLE_MS = 1600;
+const MAX_SETTLE_MS = 1200;
 /** Keyframe spacing: 120 per second, so 120 Hz screens (ProMotion) get no visible steps. */
 const FRAME_MS = 1000 / 120;
 /** Rubber band past the first/last page (UIScrollView's constant). */
@@ -117,34 +122,45 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     report(px);
   };
 
+  /** Time into a settle now. The animation's own currentTime is the start of the current
+      frame, while the screen (120 Hz, off the main thread) may already show a later one. */
+  const elapsed = (s: Settle) => {
+    const start = s.animation.startTime;
+    return start === null ? 0 : performance.now() - Number(start);
+  };
+
   const settlePx = (s: Settle) => {
-    const t = Number(s.animation.currentTime ?? 0);
+    const t = elapsed(s);
     return t >= s.duration ? s.target : s.target + spring(s.x0, s.v0, t).x;
   };
 
-  /** Stops a running settle where it is now. Returns its speed (px/ms) or 0. */
+  /** Stops a running settle where it is now. */
   const stop = () => {
     const s = settle.current;
     cancelAnimationFrame(frame.current);
-    if (!s) return 0;
+    if (!s) return;
     settle.current = null;
-    const t = Number(s.animation.currentTime ?? 0);
+    const t = elapsed(s);
     const now = t >= s.duration ? { x: 0, v: 0 } : spring(s.x0, s.v0, t);
     s.animation.cancel();
     setPx(s.target + now.x);
-    return now.v;
   };
 
   const commit = () => {
     if (propIndex.current !== target.current) onIndexRef.current(target.current);
   };
 
-  const animateTo = (page: number) => {
+  /** `finger`: the finger's speed (px/ms) when it let go, 0 when no finger moved the page. */
+  const animateTo = (page: number, finger = 0) => {
     stop();
     const el = trackRef.current;
     const to = -page * widthRef.current;
     const x0 = pos.current - to;
-    const v0 = -START_SPEED * x0;
+    const own = -START_SPEED * x0;
+    const v0 =
+      finger * own > 0
+        ? Math.sign(own) * Math.max(Math.abs(own), Math.min(Math.abs(finger), HANDOFF_SPEED))
+        : Math.max(-AWAY_SPEED, Math.min(AWAY_SPEED, finger)) || own;
     if (!el || Math.abs(x0) < 0.5) {
       setPx(to);
       commit();
@@ -249,7 +265,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     }
     next = Math.max(0, start - 1, Math.min(lastPage, start + 1, next));
     target.current = next;
-    animateTo(next);
+    animateTo(next, completed ? speed : 0);
   }
 
   const handlers = {
