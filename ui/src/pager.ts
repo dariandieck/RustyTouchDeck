@@ -9,12 +9,14 @@ const FLICK_MIN_PX = 25;
     rate per ms, the one paging scroll views use. A slow release needs more than half a page. */
 const DECELERATION = 0.99;
 const VELOCITY_WINDOW_MS = 80;
-/** Fastest speed (px/ms) handed to the settle animation. */
 const MAX_SPEED = 4;
 /** Spring that settles the page, by its response time (ms); a damping ratio below 1 lets it
-    swing a little past the page and back. */
-const SPRING_RESPONSE_MS = 380;
-const DAMPING = 0.78;
+    swing a little past the page and back. Its start speed is a share of the way left per ms,
+    not the finger's speed, so every page change looks the same, flick or slow (user's wish;
+    the finger's speed made flicks abrupt). */
+const SPRING_RESPONSE_MS = 650;
+const DAMPING = 0.82;
+const START_SPEED = 0.0025;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
 const DECAY = DAMPING * OMEGA;
 const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
@@ -75,7 +77,7 @@ const translate = (px: number) => `translate3d(${px}px, 0, 0)`;
 
 /**
  * Horizontal paging driven by pointer events instead of native scroll snapping. The page
- * follows the finger 1:1 and settles with a spring that starts at the finger's speed. The
+ * follows the finger 1:1 and settles with a spring, the same for every page change. The
  * settle runs as a Web Animation (transform only), so the browser can run it off the main
  * thread and React work can't make it stutter; the new index is reported when it has
  * settled for the same reason. A new swipe catches the page wherever it is, so several
@@ -136,12 +138,13 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     if (propIndex.current !== target.current) onIndexRef.current(target.current);
   };
 
-  const animateTo = (page: number, v0: number) => {
+  const animateTo = (page: number) => {
     stop();
     const el = trackRef.current;
     const to = -page * widthRef.current;
     const x0 = pos.current - to;
-    if (!el || (Math.abs(x0) < 0.5 && Math.abs(v0) < 0.02)) {
+    const v0 = -START_SPEED * x0;
+    if (!el || Math.abs(x0) < 0.5) {
       setPx(to);
       commit();
       return;
@@ -190,10 +193,10 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     if (gesture.current) return;
     if (changed && index !== target.current) {
       target.current = index;
-      animateTo(index, 0);
+      animateTo(index);
     } else if (!settle.current) {
       target.current = Math.max(0, Math.min(count - 1, target.current));
-      animateTo(target.current, 0);
+      animateTo(target.current);
     }
   }, [index, count]);
 
@@ -220,7 +223,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     if (!g || e.pointerId !== g.id) return;
     gesture.current = null;
     if (g.axis !== 'x') {
-      animateTo(target.current, 0);
+      animateTo(target.current);
       return;
     }
     lastSwipe.current = Date.now();
@@ -246,9 +249,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     }
     next = Math.max(0, start - 1, Math.min(lastPage, start + 1, next));
     target.current = next;
-    // Pulled past the ends: the rubber band springs back without the finger's speed.
-    const inside = pos.current <= 0 && pos.current >= -lastPage * w;
-    animateTo(next, completed && inside ? speed : 0);
+    animateTo(next);
   }
 
   const handlers = {
@@ -272,7 +273,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
         g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
         if (g.axis === 'y') {
           gesture.current = null;
-          animateTo(target.current, 0);
+          animateTo(target.current);
           return;
         }
       }
