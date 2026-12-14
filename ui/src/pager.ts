@@ -255,13 +255,16 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     const last = g.samples[g.samples.length - 1];
     const speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (last[1] - first[1]) / Math.max(1, last[0] - first[0])));
     const lastPage = countRef.current - 1;
-    // A swipe reaches at most the next page in each direction from where it caught the page:
-    // caught between two pages, those two (like iOS). Counting from the nearest page instead
-    // sent a page caught at 0.76 on its way back to 0 on to page 2 with a left swipe. Within
-    // CATCH_SNAP of a page counts as on it, so a page still bouncing there isn't "between".
+    // A swipe goes one page on in its direction, like iOS: from the page the caught page was
+    // heading to when that lies ahead in the swipe direction (two quick swipes the same way
+    // turn two pages), otherwise from where it was caught (between two pages, the one in the
+    // swipe direction; counting from the nearest page instead sent a page caught at 0.76 on
+    // its way back to 0 on to page 2 with a left swipe). Within CATCH_SNAP of a page counts
+    // as on it, so a page still bouncing there isn't "between".
     const from = -g.base / w;
-    const lo = Math.ceil(from - CATCH_SNAP) - 1;
-    const hi = Math.floor(from + CATCH_SNAP) + 1;
+    const heading = target.current;
+    const lo = (heading <= from + CATCH_SNAP ? heading : Math.ceil(from - CATCH_SNAP)) - 1;
+    const hi = (heading >= from - CATCH_SNAP ? heading : Math.floor(from + CATCH_SNAP)) + 1;
     let next: number;
     if (!completed) {
       next = Math.round(page);
