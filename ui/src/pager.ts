@@ -25,12 +25,14 @@ const DAMPING = 0.8;
     a finger moving away hands over up to AWAY_SPEED, so the page never jerks around at the
     moment the finger lets go. */
 const START_SPEED = 0.003;
-const HANDOFF_SPEED = 1.5;
+const HANDOFF_SPEED = 2;
 const AWAY_SPEED = 0.4;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
 const DECAY = DAMPING * OMEGA;
 const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
 const MAX_SETTLE_MS = 1200;
+/** Most a settle over several pages is slowed down (dots far apart would take too long). */
+const MAX_STRETCH = 2;
 /** Keyframe spacing: 120 per second, so 120 Hz screens (ProMotion) get no visible steps. */
 const FRAME_MS = 1000 / 120;
 /** Rubber band past the first/last page (UIScrollView's constant). */
@@ -48,11 +50,13 @@ interface Gesture {
   samples: [number, number][];
 }
 
+/** Offset from the target (px) and speed (px/ms) after `t` ms of a settle. */
+type Motion = (t: number) => { x: number; v: number };
+
 interface Settle {
   animation: Animation;
   target: number;
-  x0: number;
-  v0: number;
+  at: Motion;
   duration: number;
 }
 
@@ -82,6 +86,24 @@ function settleTime(x0: number, v0: number) {
     if (Math.abs(s.x) < 0.3 && Math.abs(s.v) < 0.02) break;
   }
   return Math.max(FRAME_MS, t);
+}
+
+/**
+ * The settle from offset `x0` with speed `v0` to the page: the spring, slowed down in time by
+ * how many pages it has to go (up to MAX_STRETCH), so a second swipe that caught the page on
+ * its way, or a dot farther away, moves exactly like a single swipe, only longer. The spring
+ * alone gets faster the farther it has to go, which flashed the page in between past in a
+ * few big steps; an even glide before the last page instead sped up again for the landing.
+ */
+function motion(x0: number, v0: number, page: number): { at: Motion; duration: number } {
+  const k = Math.max(1, Math.min(MAX_STRETCH, Math.abs(x0) / page));
+  return {
+    at: (t) => {
+      const s = spring(x0, v0 * k, t / k);
+      return { x: s.x, v: s.v / k };
+    },
+    duration: settleTime(x0, v0 * k) * k,
+  };
 }
 
 const translate = (px: number) => `translate3d(${px}px, 0, 0)`;
@@ -136,7 +158,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
 
   const settlePx = (s: Settle) => {
     const t = elapsed(s);
-    return t >= s.duration ? s.target : s.target + spring(s.x0, s.v0, t).x;
+    return t >= s.duration ? s.target : s.target + s.at(t).x;
   };
 
   /** Stops a running settle where it is now. */
@@ -145,10 +167,9 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     cancelAnimationFrame(frame.current);
     if (!s) return;
     settle.current = null;
-    const t = elapsed(s);
-    const now = t >= s.duration ? { x: 0, v: 0 } : spring(s.x0, s.v0, t);
+    const px = settlePx(s);
     s.animation.cancel();
-    setPx(s.target + now.x);
+    setPx(px);
   };
 
   const commit = () => {
@@ -159,9 +180,12 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
   const animateTo = (page: number, finger = 0) => {
     stop();
     const el = trackRef.current;
-    const to = -page * widthRef.current;
+    const w = widthRef.current;
+    const to = -page * w;
     const x0 = pos.current - to;
-    const own = -START_SPEED * x0;
+    // A single page's start speed also when the target is farther: motion() slows such a
+    // settle down in time, so it starts like a single swipe.
+    const own = -START_SPEED * Math.max(-w, Math.min(w, x0));
     const v0 =
       finger * own > 0
         ? Math.sign(own) * Math.max(Math.abs(own), Math.min(Math.abs(finger), HANDOFF_SPEED))
@@ -171,17 +195,17 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
       commit();
       return;
     }
-    const duration = settleTime(x0, v0);
+    const { at, duration } = motion(x0, v0, w);
     const frames: Keyframe[] = [];
     for (let t = 0; t < duration; t += FRAME_MS) {
-      frames.push({ transform: translate(to + spring(x0, v0, t).x), offset: t / duration });
+      frames.push({ transform: translate(to + at(t).x), offset: t / duration });
     }
     frames.push({ transform: translate(to), offset: 1 });
     // The end state stays as inline style once the animation is gone.
     el.style.transform = translate(to);
     pos.current = to;
     const animation = el.animate(frames, { duration, easing: 'linear' });
-    const s: Settle = { animation, target: to, x0, v0, duration };
+    const s: Settle = { animation, target: to, at, duration };
     settle.current = s;
     const follow = () => {
       if (settle.current !== s) return;
