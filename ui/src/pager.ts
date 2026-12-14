@@ -2,9 +2,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** Movement before a gesture counts as swipe or vertical scroll. */
 const LOCK_PX = 8;
-/** A release this fast (px/ms) towards the next page always turns it, like a flick on iOS ... */
-const FLICK_SPEED = 0.45;
-const FLICK_MIN_PX = 25;
+/** A release still moving towards the next page turns it, however short the swipe was, like
+    on iOS (user's wish; 0.45 px/ms and 25 px after the lock let small swipes spring back).
+    Only a finger that came (almost) to rest decides by distance below; it must also have
+    moved FLICK_MIN_PX in the last VELOCITY_WINDOW_MS, so a jitter while lifting is no flick. */
+const FLICK_SPEED = 0.05;
+const FLICK_MIN_PX = 3;
 /** ... otherwise the page where the movement would coast to wins: iOS' fast deceleration
     rate per ms, the one paging scroll views use. A slow release needs more than half a page. */
 const DECELERATION = 0.99;
@@ -257,7 +260,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     let next: number;
     if (!completed) {
       next = Math.round(page);
-    } else if (Math.abs(speed) > FLICK_SPEED && Math.abs(g.dx) > FLICK_MIN_PX && Math.sign(speed) === Math.sign(g.dx)) {
+    } else if (Math.abs(speed) > FLICK_SPEED && Math.abs(g.dx) > FLICK_MIN_PX && Math.abs(last[1] - first[1]) >= FLICK_MIN_PX && Math.sign(speed) === Math.sign(g.dx)) {
       next = start - Math.sign(g.dx);
     } else {
       const coast = (speed * DECELERATION) / (1 - DECELERATION);
