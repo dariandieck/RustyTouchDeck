@@ -15,11 +15,11 @@ const VELOCITY_WINDOW_MS = 80;
 /** Share of a page around each page that counts as on it when a swipe catches the page. */
 const CATCH_SNAP = 0.05;
 const MAX_SPEED = 4;
-/** Spring that settles the page, by its response time (ms); a damping ratio below 1 lets it
-    swing a little past the page and back (~5 px), and it is still after ~0.5 s (a slower,
-    softer one kept creeping back for a second, which looked like the page got stuck). */
-const SPRING_RESPONSE_MS = 450;
-const DAMPING = 0.8;
+/** Critically damped spring that settles the page, by its response time (ms): it slows down
+    onto the page without swinging past it, like iOS, and is still after ~0.45 s. A bounce
+    past the page (user's earlier wish) swung back right before a second quick swipe went on;
+    a slower, softer spring kept creeping for a second, which looked like the page got stuck. */
+const SPRING_RESPONSE_MS = 360;
 /** Start speed as a share of the way left per ms, so every page change looks about the same,
     flick or slow (user's wish). A faster finger towards the page adds up to HANDOFF_SPEED,
     a finger moving away hands over up to AWAY_SPEED, so the page never jerks around at the
@@ -28,8 +28,6 @@ const START_SPEED = 0.003;
 const HANDOFF_SPEED = 2;
 const AWAY_SPEED = 0.4;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
-const DECAY = DAMPING * OMEGA;
-const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
 const MAX_SETTLE_MS = 1200;
 /** Most a settle over several pages is slowed down (dots far apart would take too long). */
 const MAX_STRETCH = 2;
@@ -70,13 +68,10 @@ interface Options {
 
 /** Offset from the target (px) and speed (px/ms) of the spring after `t` ms. */
 function spring(x0: number, v0: number, t: number) {
-  const e = Math.exp(-DECAY * t);
-  const cos = Math.cos(OMEGA_D * t);
-  const sin = Math.sin(OMEGA_D * t);
-  return {
-    x: e * (x0 * cos + ((v0 + DECAY * x0) / OMEGA_D) * sin),
-    v: e * (v0 * cos - ((DECAY * v0 + OMEGA * OMEGA * x0) / OMEGA_D) * sin),
-  };
+  const c = v0 + OMEGA * x0;
+  const e = Math.exp(-OMEGA * t);
+  const x = (x0 + c * t) * e;
+  return { x, v: c * e - OMEGA * x };
 }
 
 function settleTime(x0: number, v0: number) {
@@ -97,12 +92,15 @@ function settleTime(x0: number, v0: number) {
  */
 function motion(x0: number, v0: number, page: number): { at: Motion; duration: number } {
   const k = Math.max(1, Math.min(MAX_STRETCH, Math.abs(x0) / page));
+  // Faster than OMEGA * x0 towards the page, even a critically damped spring swings past it.
+  const towards = -Math.sign(x0) * v0 * k;
+  const v = towards > OMEGA * Math.abs(x0) ? -Math.sign(x0) * OMEGA * Math.abs(x0) : v0 * k;
   return {
     at: (t) => {
-      const s = spring(x0, v0 * k, t / k);
+      const s = spring(x0, v, t / k);
       return { x: s.x, v: s.v / k };
     },
-    duration: settleTime(x0, v0 * k) * k,
+    duration: settleTime(x0, v) * k,
   };
 }
 
