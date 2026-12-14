@@ -14,14 +14,15 @@ const MAX_SPEED = 4;
     swing a little past the page and back. Its start speed is a share of the way left per ms,
     not the finger's speed, so every page change looks the same, flick or slow (user's wish;
     the finger's speed made flicks abrupt). */
-const SPRING_RESPONSE_MS = 650;
-const DAMPING = 0.82;
-const START_SPEED = 0.0025;
+const SPRING_RESPONSE_MS = 880;
+const DAMPING = 0.76;
+const START_SPEED = 0.0017;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
 const DECAY = DAMPING * OMEGA;
 const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
-const MAX_SETTLE_MS = 1200;
-const FRAME_MS = 1000 / 60;
+const MAX_SETTLE_MS = 1600;
+/** Keyframe spacing: 120 per second, so 120 Hz screens (ProMotion) get no visible steps. */
+const FRAME_MS = 1000 / 120;
 /** Rubber band past the first/last page (UIScrollView's constant). */
 const RUBBER = 0.55;
 /** Elements that handle horizontal drags themselves. */
@@ -222,10 +223,8 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     const g = gesture.current;
     if (!g || e.pointerId !== g.id) return;
     gesture.current = null;
-    if (g.axis !== 'x') {
-      animateTo(target.current);
-      return;
-    }
+    // A tap or vertical move leaves a running settle alone.
+    if (g.axis !== 'x') return;
     lastSwipe.current = Date.now();
     const w = widthRef.current;
     const page = -pos.current / w;
@@ -258,25 +257,31 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
       // release got lost (mouse let go outside), so that one starts over.
       if (gesture.current && gesture.current.id !== e.pointerId) return;
       if (e.button > 0 || (e.target as Element).closest(IGNORE)) return;
-      // A touch on a moving page only stops it, like on iOS.
-      if (Math.abs(stop()) > 0.05) lastSwipe.current = Date.now();
+      // A tap on a moving page doesn't press a tile. It doesn't stop the page either: only a
+      // horizontal drag takes it over (stopping and restarting on every tap made it judder).
+      if (settle.current) lastSwipe.current = Date.now();
       measure();
       gesture.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, base: pos.current, dx: 0, axis: null, samples: [[performance.now(), e.clientX]] };
     },
     onPointerMove: (e: React.PointerEvent) => {
       const g = gesture.current;
       if (!g || e.pointerId !== g.id) return;
-      const dx = e.clientX - g.x0;
-      const dy = e.clientY - g.y0;
       if (!g.axis) {
-        if (Math.hypot(dx, dy) < LOCK_PX) return;
-        g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        const mx = e.clientX - g.x0;
+        const my = e.clientY - g.y0;
+        if (Math.hypot(mx, my) < LOCK_PX) return;
+        g.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
         if (g.axis === 'y') {
           gesture.current = null;
-          animateTo(target.current);
           return;
         }
+        // Catch the page where it is now and follow the finger from here, without a jump.
+        stop();
+        g.base = pos.current;
+        g.x0 = e.clientX;
+        g.samples = [[performance.now(), e.clientX]];
       }
+      const dx = e.clientX - g.x0;
       g.dx = dx;
       g.samples.push([performance.now(), e.clientX]);
       if (g.samples.length > 10) g.samples.shift();
