@@ -111,7 +111,20 @@ export function SecretInput({ approval, password, onPassword }: InputProps) {
         value: password,
         onChange: (e: React.ChangeEvent<HTMLInputElement>) => onPassword(e.target.value),
       };
-  return <input ref={input} className={approval.active ? 'input approval-code' : 'input'} autoFocus {...props} />;
+  return (
+    <input
+      ref={input}
+      className={approval.active ? 'input approval-code' : 'input'}
+      autoFocus
+      // The prompt mostly opens right after the long press into edit mode, and iOS then delays
+      // or drops the click that would focus the field for a moment. Focusing on release works
+      // at once (and still opens the keyboard, it's a touch).
+      onPointerUp={(e) => {
+        if (e.pointerType !== 'mouse' && document.activeElement !== e.currentTarget) e.currentTarget.focus();
+      }}
+      {...props}
+    />
+  );
 }
 
 /** Pressing a button would move the focus away from the field and close the phone keyboard. */
