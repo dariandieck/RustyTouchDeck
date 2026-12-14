@@ -3,17 +3,21 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 /** Movement before a gesture counts as swipe or vertical scroll. */
 const LOCK_PX = 8;
 /** A release this fast (px/ms) towards the next page always turns it, like a flick on iOS ... */
-const FLICK_SPEED = 0.3;
-const FLICK_MIN_PX = 12;
-/** ... otherwise the page where the movement would coast to wins: iOS' normal deceleration
-    rate per ms. A slow release needs more than half a page to turn it. */
-const DECELERATION = 0.998;
+const FLICK_SPEED = 0.45;
+const FLICK_MIN_PX = 25;
+/** ... otherwise the page where the movement would coast to wins: iOS' fast deceleration
+    rate per ms, the one paging scroll views use. A slow release needs more than half a page. */
+const DECELERATION = 0.99;
 const VELOCITY_WINDOW_MS = 80;
 /** Fastest speed (px/ms) handed to the settle animation. */
-const MAX_SPEED = 5;
-/** Critically damped spring that settles the page, by its response time (ms). */
-const SPRING_RESPONSE_MS = 330;
+const MAX_SPEED = 4;
+/** Spring that settles the page, by its response time (ms); a damping ratio below 1 lets it
+    swing a little past the page and back. */
+const SPRING_RESPONSE_MS = 380;
+const DAMPING = 0.78;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
+const DECAY = DAMPING * OMEGA;
+const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
 const MAX_SETTLE_MS = 1200;
 const FRAME_MS = 1000 / 60;
 /** Rubber band past the first/last page (UIScrollView's constant). */
@@ -49,10 +53,13 @@ interface Options {
 
 /** Offset from the target (px) and speed (px/ms) of the spring after `t` ms. */
 function spring(x0: number, v0: number, t: number) {
-  const c = v0 + OMEGA * x0;
-  const e = Math.exp(-OMEGA * t);
-  const x = (x0 + c * t) * e;
-  return { x, v: c * e - OMEGA * x };
+  const e = Math.exp(-DECAY * t);
+  const cos = Math.cos(OMEGA_D * t);
+  const sin = Math.sin(OMEGA_D * t);
+  return {
+    x: e * (x0 * cos + ((v0 + DECAY * x0) / OMEGA_D) * sin),
+    v: e * (v0 * cos - ((DECAY * v0 + OMEGA * OMEGA * x0) / OMEGA_D) * sin),
+  };
 }
 
 function settleTime(x0: number, v0: number) {
@@ -224,18 +231,20 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     const last = g.samples[g.samples.length - 1];
     const speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (last[1] - first[1]) / Math.max(1, last[0] - first[0])));
     const lastPage = countRef.current - 1;
+    // One page per swipe at most, counted from the page nearest to where it started (instead
+    // of from the latest target, which turned two pages when a swipe caught the page still
+    // settling).
+    const start = Math.round(-g.base / w);
     let next: number;
     if (!completed) {
       next = Math.round(page);
     } else if (Math.abs(speed) > FLICK_SPEED && Math.abs(g.dx) > FLICK_MIN_PX && Math.sign(speed) === Math.sign(g.dx)) {
-      // Relative to the latest target, so quick repeated swipes keep advancing.
-      next = g.dx < 0 ? Math.max(target.current, Math.floor(page)) + 1 : Math.min(target.current, Math.ceil(page)) - 1;
+      next = start - Math.sign(g.dx);
     } else {
       const coast = (speed * DECELERATION) / (1 - DECELERATION);
       next = Math.round(-(pos.current + coast) / w);
-      next = Math.max(Math.floor(page), Math.min(Math.ceil(page), next));
     }
-    next = Math.max(0, Math.min(lastPage, next));
+    next = Math.max(0, start - 1, Math.min(lastPage, start + 1, next));
     target.current = next;
     // Pulled past the ends: the rubber band springs back without the finger's speed.
     const inside = pos.current <= 0 && pos.current >= -lastPage * w;
@@ -244,6 +253,9 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
 
   const handlers = {
     onPointerDown: (e: React.PointerEvent) => {
+      // A second finger doesn't take over the swipe. The same pointer id again means its
+      // release got lost (mouse let go outside), so that one starts over.
+      if (gesture.current && gesture.current.id !== e.pointerId) return;
       if (e.button > 0 || (e.target as Element).closest(IGNORE)) return;
       // A touch on a moving page only stops it, like on iOS.
       if (Math.abs(stop()) > 0.05) lastSwipe.current = Date.now();
@@ -265,7 +277,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
         }
       }
       g.dx = dx;
-      g.samples.push([e.timeStamp || performance.now(), e.clientX]);
+      g.samples.push([performance.now(), e.clientX]);
       if (g.samples.length > 10) g.samples.shift();
       const min = -(countRef.current - 1) * widthRef.current;
       let px = g.base + dx;
