@@ -37,11 +37,15 @@ const SAVE_DELAY_MS = 400;
 type Toast = { id: number; text: string; kind: 'error' | 'info' };
 
 const DOT_SPACING = 18;
+/** Same sizes as .dot-pill in styles.css. */
 const PILL_WIDTH = 16;
+const PILL_HEIGHT = 7;
 
 /**
  * Page indicator follows the scroll position continuously ("worm"): the leading edge
  * runs ahead in the first half of a swipe, the trailing edge catches up in the second.
+ * It stretches by transforms only (round end + middle part scaled), since changing its
+ * width made the browser redo layout and the layer every frame between two pages.
  */
 function movePill(el: HTMLElement | null, pos: number) {
   if (!el) return;
@@ -49,8 +53,11 @@ function movePill(el: HTMLElement | null, pos: number) {
   const f = pos - i;
   const lead = i + Math.min(1, f * 2);
   const trail = i + Math.max(0, f * 2 - 1);
+  const stretch = (lead - trail) * DOT_SPACING;
   el.style.transform = `translateX(${trail * DOT_SPACING + (DOT_SPACING - PILL_WIDTH) / 2}px)`;
-  el.style.width = `${(lead - trail) * DOT_SPACING + PILL_WIDTH}px`;
+  const [middle, end] = el.children as HTMLCollectionOf<HTMLElement>;
+  if (middle) middle.style.transform = `scaleX(${(PILL_WIDTH - PILL_HEIGHT + stretch) / (PILL_WIDTH - PILL_HEIGHT)})`;
+  if (end) end.style.transform = `translateX(${stretch}px)`;
 }
 
 const BRIGHTNESS_KEY = 'rtd.brightness';
@@ -631,7 +638,10 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
             {layout.pages.map((p, i) => (
               <button key={p.id} className="dot" onClick={() => goTo(i)} aria-label={p.name} aria-current={i === pageIdx} />
             ))}
-            <span className="dot-pill" ref={attachPill} />
+            <span className="dot-pill" ref={attachPill}>
+              <span className="dot-pill-middle" />
+              <span className="dot-pill-end" />
+            </span>
           </nav>
           <div className="bar-side right">
             {editing && current && (

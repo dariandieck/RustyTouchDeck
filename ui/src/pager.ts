@@ -14,9 +14,9 @@ const MAX_SPEED = 4;
     swing a little past the page and back. Its start speed is a share of the way left per ms,
     not the finger's speed, so every page change looks the same, flick or slow (user's wish;
     the finger's speed made flicks abrupt). */
-const SPRING_RESPONSE_MS = 880;
+const SPRING_RESPONSE_MS = 1000;
 const DAMPING = 0.76;
-const START_SPEED = 0.0017;
+const START_SPEED = 0.0015;
 const OMEGA = (2 * Math.PI) / SPRING_RESPONSE_MS;
 const DECAY = DAMPING * OMEGA;
 const OMEGA_D = OMEGA * Math.sqrt(1 - DAMPING * DAMPING);
@@ -225,6 +225,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
     gesture.current = null;
     // A tap or vertical move leaves a running settle alone.
     if (g.axis !== 'x') return;
+    trackRef.current?.parentElement?.classList.remove('swiping');
     lastSwipe.current = Date.now();
     const w = widthRef.current;
     const page = -pos.current / w;
@@ -277,6 +278,7 @@ export function usePager({ count, index, onIndex, onProgress }: Options) {
         }
         // Catch the page where it is now and follow the finger from here, without a jump.
         stop();
+        trackRef.current?.parentElement?.classList.add('swiping');
         g.base = pos.current;
         g.x0 = e.clientX;
         g.samples = [[performance.now(), e.clientX]];

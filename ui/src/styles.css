@@ -280,17 +280,45 @@ textarea.input {
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.25);
 }
-/* Active indicator, positioned from the scroll position by movePill(). */
+/* Active indicator, positioned and stretched from the scroll position by movePill() with
+   transforms only: start cap (::before), middle part scaled from its left edge, end cap
+   moved. Sizes match PILL_WIDTH and PILL_HEIGHT in Deck.tsx. */
 .dot-pill {
   position: absolute;
   left: 0;
   top: 50%;
+  width: 16px;
   height: 7px;
   margin-top: -3.5px;
-  border-radius: 99px;
-  background: var(--accent);
   pointer-events: none;
-  will-change: transform, width;
+  will-change: transform;
+}
+.dot-pill::before,
+.dot-pill-end {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.dot-pill::before {
+  left: 0;
+}
+.dot-pill-end {
+  left: 9px;
+  will-change: transform;
+}
+.dot-pill-middle {
+  position: absolute;
+  top: 0;
+  left: 3.5px;
+  width: 9px;
+  height: 7px;
+  background: var(--accent);
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 /* Paging is done by usePager (pointer events + transform). pan-y: the browser only
@@ -1161,6 +1189,15 @@ textarea.input {
 }
 .tile-ring:has(+ .tile:active:not(.tile-editing)) {
   transform: scale(0.94);
+}
+/* A swipe that started on a tile doesn't press it, so it doesn't look pressed either (and
+   isn't repainted with the brightness filter while the pages move). */
+.pages.swiping .tile:active:not(.tile-editing) {
+  transform: none;
+  filter: none;
+}
+.pages.swiping .tile-ring:has(+ .tile:active:not(.tile-editing)) {
+  transform: none;
 }
 .tile-ringed:not(.tile-err) {
   border-color: transparent;
