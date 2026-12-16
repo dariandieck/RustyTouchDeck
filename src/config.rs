@@ -77,6 +77,9 @@ pub struct Config {
     pub bind: String,
     #[serde(default = "default_clipboard_history")]
     pub clipboard_history: usize,
+    /// Devices signed in at the same time; a new login signs out the one unused the longest.
+    #[serde(default = "default_max_devices")]
+    pub max_devices: usize,
     #[serde(default)]
     pub signalrgb: SignalRgbConfig,
     #[serde(default)]
@@ -95,6 +98,9 @@ fn default_bind() -> String {
 }
 fn default_clipboard_history() -> usize {
     30
+}
+fn default_max_devices() -> usize {
+    3
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

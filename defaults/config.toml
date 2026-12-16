@@ -8,6 +8,9 @@ bind = "0.0.0.0:{PORT}"
 # Number of remembered clipboard entries (RAM only).
 clipboard_history = 10
 
+# Devices signed in at the same time. A new login signs out the oldest device.
+max_devices = 3
+
 [signalrgb]
 # Effects the device can apply, by name as shown in SignalRGB. Next, previous and random
 # effect buttons go through this list in its order.

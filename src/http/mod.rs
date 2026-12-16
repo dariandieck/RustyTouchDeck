@@ -217,7 +217,7 @@ fn cookie(app: &App, name: &str, value: &str, max_age: Duration) -> String {
 /// New session for an approved device.
 fn sign_in(app: &Arc<App>, client: &str, agent: String, device: &str) -> Reply {
     app.login_guard.succeeded(client);
-    let token = app.sessions.create(client, agent, device);
+    let token = app.sessions.create(client, agent, device, app.config.get().max_devices);
     // The password was just typed, so editing right away needs no second prompt.
     app.sessions.elevate(&token);
     lookup_host(app, &token, client);

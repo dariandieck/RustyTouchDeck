@@ -5,7 +5,7 @@
 After installing, RustyTouchDeck runs in the background. It has no window, only a tray icon in the Windows taskbar. Right-click the icon for its menu:
 
 - **Open `address`:** the first line shows the URL of the deck, for example `https://192.168.178.24:8420`. Click it to open the URL in your default browser. You can also double-click the tray icon. This URL is referred to as `ADDRESS` later in this guide.
-- **Edit configuration:** opens the settings file `config.toml` in Notepad. It holds the password, the port, the SignalRGB effects, the programs, files and scripts your buttons may start, and which actions and web addresses devices are allowed to use at all. Comments in the file explain each setting. Changes apply as soon as you save the file, only a new port needs a restart.
+- **Edit configuration:** opens the settings file `config.toml` in Notepad. It holds the password, the port, how many devices may be signed in at once, the SignalRGB effects, the programs, files and scripts your buttons may start, and which actions and web addresses devices are allowed to use at all. Comments in the file explain each setting. Changes apply as soon as you save the file, only a new port needs a restart.
   - **Password:** the line `password = "..."` at the top. It is generated on the first start. You can change it there; all signed-in devices are signed out then.
 - **Open data folder:** opens `%APPDATA%\RustyTouchDeck` with the settings, layouts, images, sounds, certificates and the log file.
 - **Devices:** lists every signed-in device, with its name, browser and when it was last used. Click a device to sign it out. **Sign out all devices** does this for every device at once.

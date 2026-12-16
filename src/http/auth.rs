@@ -12,8 +12,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-/// The oldest session goes when a new one exceeds this (iOS home-screen apps count separately).
-const MAX_SESSIONS: usize = 10;
 pub const COOKIE_NAME: &str = "rtd_session";
 pub const DEVICE_COOKIE: &str = "rtd_device";
 /// After this long, the next password entry needs the approval on the PC again. Signed-in
@@ -167,12 +165,17 @@ impl Sessions {
         inner.sessions.iter().find(|s| s.token == token).map(|s| s.agent.clone())
     }
 
-    pub fn create(&self, ip: &str, agent: String, device: &str) -> String {
+    /// Beyond `max` sessions (`max_devices` in config.toml, at least 1), the ones unused the
+    /// longest are signed out. Their device keeps its approval.
+    pub fn create(&self, ip: &str, agent: String, device: &str, max: usize) -> String {
         let token = random_token();
         let mut inner = self.inner.lock().unwrap();
         inner.sessions.push(Session { token: token.clone(), host: None, agent, ip: ip.to_string(), last_seen: now(), device: device.to_string() });
-        let excess = inner.sessions.len().saturating_sub(MAX_SESSIONS);
-        inner.sessions.drain(..excess);
+        let excess = inner.sessions.len().saturating_sub(max.max(1));
+        if excess > 0 {
+            inner.sessions.sort_by_key(|s| s.last_seen);
+            inner.sessions.drain(..excess);
+        }
         self.save(&inner);
         token
     }
@@ -398,15 +401,31 @@ mod tests {
         let device = s.approve(None);
         assert!(s.is_approved(&device));
         // Signing out on the device keeps the approval, on the PC it ends it.
-        s.remove(&s.create("1.1.1.1", "iPhone".into(), &device));
+        s.remove(&s.create("1.1.1.1", "iPhone".into(), &device, 3));
         assert!(Sessions::load(path.clone()).is_approved(&device));
-        s.revoke(&s.create("1.1.1.1", "iPhone".into(), &device));
+        s.revoke(&s.create("1.1.1.1", "iPhone".into(), &device, 3));
         assert!(!s.is_approved(&device));
         // Expired: the session stays.
-        let token = s.create("1.1.1.1", "iPhone".into(), "");
+        let token = s.create("1.1.1.1", "iPhone".into(), "", 3);
         let device = s.approve(Some(&token));
         s.inner.lock().unwrap().approved[0].until = now();
         assert!(!s.is_approved(&device) && s.touch(&token, "1.1.1.1"));
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn device_limit_signs_out_the_one_unused_longest() {
+        let path = std::env::temp_dir().join(format!("rtd-test-{}.json", random_token()));
+        let s = Sessions::load(path.clone());
+        let a = s.create("1.1.1.1", "A".into(), "", 2);
+        let b = s.create("1.1.1.2", "B".into(), "", 2);
+        // A was used after B, so B goes.
+        s.inner.lock().unwrap().sessions[1].last_seen -= 100;
+        let c = s.create("1.1.1.3", "C".into(), "", 2);
+        assert!(s.touch(&a, "1.1.1.1") && !s.touch(&b, "1.1.1.2") && s.touch(&c, "1.1.1.3"));
+        // At least one device, the new one.
+        let d = s.create("1.1.1.4", "D".into(), "", 0);
+        assert!(s.touch(&d, "1.1.1.4") && !s.touch(&a, "1.1.1.1"));
         let _ = std::fs::remove_file(path);
     }
 
