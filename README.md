@@ -5,7 +5,6 @@
 <p align="center">
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest"><img src="https://img.shields.io/github/v/release/dariandieck/RustyTouchDeck?style=flat-square&label=version&color=1a9fff" alt="Latest version"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases"><img src="https://img.shields.io/github/downloads/dariandieck/RustyTouchDeck/total?style=flat-square&color=1a9fff" alt="Downloads"></a>
-  <a href="https://github.com/dariandieck/RustyTouchDeck/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/dariandieck/RustyTouchDeck/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/stargazers"><img src="https://img.shields.io/github/stars/dariandieck/RustyTouchDeck?style=flat-square&color=f74c00" alt="Stars"></a>
   <br>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square" alt="Windows 10 and 11">
@@ -17,13 +16,9 @@
 
 **Got an old phone or tablet in a drawer? Turn it into a stream deck for your PC.**
 
-RustyTouchDeck is a small program that runs in the background on your Windows PC. Open its address in the browser of any phone or tablet on the same Wi-Fi, and you get a grid of big buttons. Tap one, and the PC does something: skips the song, mutes your mic, starts a game, plays a sound effect, changes the RGB lighting.
+RustyTouchDeck is a small program that runs in the background on your Windows PC. Open its address in the browser of any phone or tablet on the same Wi-Fi (iPhone, iPad and Android all work), and you get a grid of big buttons that you design right on the device. Tap one, and the PC does something: skips the song, mutes your mic, starts a game, plays a sound effect, changes the RGB lighting.
 
-There's no app to install on the phone, no account and no cloud service. Everything stays on your own network. The server on the PC is written in Rust and needs about 3 MB of RAM, and while nobody touches the deck it uses no CPU at all.
-
-## Why?
-
-Hardware stream decks cost money, and you probably already own a touchscreen that sits around unused. The phone only needs a browser, so iPhone, iPad and Android all work. You design the buttons right on the device: colors, icons, sizes, pages.
+There's no hardware to buy, no app to install on the phone, no account and no cloud service. Everything stays on your own network. The server on the PC is written in Rust and needs about 3 MB of RAM, and while nobody touches the deck it uses no CPU at all.
 
 ## What it can do
 
@@ -60,7 +55,7 @@ The installer puts the program into `Program Files`, adds a Start menu entry and
 
 ## Getting started
 
-Everything starts from the RustyTouchDeck icon in the taskbar. [GUIDE.md](GUIDE.md) walks you through the rest: where to find the address and the password, the one-time setup on iPhone or Android, and what each entry of the tray menu does. The installer offers to open it when it's done.
+Everything starts from the RustyTouchDeck icon in the taskbar. [GUIDE.md](GUIDE.md) walks you through the rest: where to find the address and the password, the one-time setup on iPhone or Android, and what each entry of the tray menu does.
 
 ## Using the deck
 
@@ -90,12 +85,10 @@ RustyTouchDeck is made for your home network. Don't forward its port to the inte
 ```
   Phone / tablet (browser)                     Windows PC
  ┌────────────────────────┐   HTTPS + JSON   ┌──────────────────────────────┐
- │ React app              │ ───────────────▶ │ rustytouchdeck.exe (tray)    │
- │ layout, editor, swipes │ ◀─────────────── │ web server + Windows APIs    │
- └────────────────────────┘    your Wi-Fi    └──────────────────────────────┘
+ │ React web app          │ ───────────────▶ │ rustytouchdeck.exe          │
+ │ layout, editor, swipes │ ◀─────────────── │ web server + Windows APIs   │
+ └────────────────────────┘    local Wi-Fi   └──────────────────────────────┘
 ```
-
-One `.exe` does everything. The web interface is built into it, so there's nothing else to install or keep running.
 
 The server is written in Rust. It's a plain HTTP server ([tiny_http](https://crates.io/crates/tiny_http) with three worker threads, no async runtime) with HTTPS through [rustls](https://crates.io/crates/rustls). On first start it creates its own small certificate authority with [rcgen](https://crates.io/crates/rcgen). It talks to Windows directly through Microsoft's [windows](https://crates.io/crates/windows) crate, without helper tools:
 
@@ -140,8 +133,9 @@ RustyTouchDeck/
 
 Your own data isn't in the program folder. It's in `%APPDATA%\RustyTouchDeck`: settings, layouts, images, sounds, the log and the certificates.
 
-## Roadmap
+## TODO
 
+- The mixer page takes too long to load.
 - Separate layouts for portrait and landscape, so each orientation gets its own arrangement of buttons.
 - Smoother swiping on phones. It's better than it was, but still not as smooth as iOS itself.
 - A big editor on the PC, with a larger view and more tools to build buttons and layouts. For example, you drag a shortcut from your desktop into the layout and get a button that starts that program.
@@ -153,14 +147,11 @@ You only need this if you want to change the code. To use RustyTouchDeck, take t
 
 ### Requirements
 
-- [Git](https://git-scm.com/)
 - [Rust](https://rustup.rs/) (the default MSVC toolchain on Windows)
 - [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop development with C++** workload (Rust uses its linker)
 - [Node.js](https://nodejs.org/) 22 or newer
 
 ### Clone and build
-
-In PowerShell:
 
 ```powershell
 git clone https://github.com/dariandieck/RustyTouchDeck.git
@@ -172,7 +163,7 @@ On the first run, `build.ps1` installs the web app's packages (`npm install` in 
 
 Builds from source are a dev variant with their own data folder (`%APPDATA%\RustyTouchDeck-dev`) and port 8421, so they run next to an installed copy without getting in its way.
 
-### Everyday commands
+### Commands
 
 | Command | What it does |
 |---|---|
