@@ -58,14 +58,14 @@ pub fn state() -> Result<AudioState> {
     }
 }
 
+/// Below half a percent counts as 0, which mutes (user's wish: the volume icon then shows
+/// muted and the mute button lights up); any other value unmutes, like Windows' own slider.
 pub fn set_volume(percent: f32) -> Result<()> {
-    let level = (percent / 100.0).clamp(0.0, 1.0);
+    let level = if percent < 0.5 { 0.0 } else { (percent / 100.0).min(1.0) };
     unsafe {
         let ep = endpoint_volume(eRender)?;
         ep.SetMasterVolumeLevelScalar(level, std::ptr::null())?;
-        if level > 0.0 {
-            ep.SetMute(false, std::ptr::null())?;
-        }
+        ep.SetMute(level == 0.0, std::ptr::null())?;
     }
     Ok(())
 }

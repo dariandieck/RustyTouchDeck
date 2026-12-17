@@ -117,8 +117,9 @@ const level = (levels: { icon: string; from: number }[], value: number) => (leve
  * Without it the picture never changes.
  */
 /** Speaker SVG for a volume (0–100). */
+// 0 shows as muted at once while a slider is dragged there; the server mutes at 0 too.
 export function volumeSvg(volume: number, muted: boolean): string {
-  return muted ? 'volume-mute' : level(VOLUME_SVGS, volume);
+  return muted || volume <= 0 ? 'volume-mute' : level(VOLUME_SVGS, volume);
 }
 
 export function systemIcon(tile: Tile, s: Pick<DeckState, 'volume' | 'muted' | 'mic_muted' | 'brightness' | 'keepAwake'>): Tile {
@@ -134,6 +135,6 @@ export function systemIcon(tile: Tile, s: Pick<DeckState, 'volume' | 'muted' | '
       return svg ? { ...tile, svg: level(BRIGHTNESS_SVGS, s.brightness) } : { ...tile, icon: level(BRIGHTNESS_EMOJIS, s.brightness) };
     default:
       if (svg) return { ...tile, svg: volumeSvg(s.volume, s.muted) };
-      return { ...tile, icon: s.muted ? '🔇' : level(VOLUME_EMOJIS, s.volume) };
+      return { ...tile, icon: s.muted || s.volume <= 0 ? '🔇' : level(VOLUME_EMOJIS, s.volume) };
   }
 }

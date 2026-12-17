@@ -59,14 +59,12 @@ pub fn apps() -> Result<Vec<App>> {
 }
 
 pub fn set_volume(app: &str, percent: f32) -> Result<()> {
-    let level = (percent / 100.0).clamp(0.0, 1.0);
+    // Same rule as the master volume (audio::set_volume): 0 mutes, anything else unmutes.
+    let level = if percent < 0.5 { 0.0 } else { (percent / 100.0).min(1.0) };
     for s in app_sessions(app)? {
         unsafe {
             s.volume.SetMasterVolume(level, std::ptr::null())?;
-            // Like the Windows mixer: moving the slider of a muted app unmutes it.
-            if level > 0.0 {
-                s.volume.SetMute(false, std::ptr::null())?;
-            }
+            s.volume.SetMute(level == 0.0, std::ptr::null())?;
         }
     }
     Ok(())
