@@ -2,6 +2,17 @@
   <img src="docs/banner.svg" alt="RustyTouchDeck: a tablet showing a grid of colorful buttons that control a Windows PC" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest"><img src="https://img.shields.io/github/v/release/dariandieck/RustyTouchDeck?style=flat-square&label=version&color=1a9fff" alt="Latest version"></a>
+  <a href="https://github.com/dariandieck/RustyTouchDeck/releases"><img src="https://img.shields.io/github/downloads/dariandieck/RustyTouchDeck/total?style=flat-square&color=1a9fff" alt="Downloads"></a>
+  <a href="https://github.com/dariandieck/RustyTouchDeck/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/dariandieck/RustyTouchDeck/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
+  <a href="https://github.com/dariandieck/RustyTouchDeck/stargazers"><img src="https://img.shields.io/github/stars/dariandieck/RustyTouchDeck?style=flat-square&color=f74c00" alt="Stars"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Rust-f74c00?style=flat-square&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb" alt="React">
+</p>
+
 # RustyTouchDeck
 
 **Got an old phone or tablet in a drawer? Turn it into a stream deck for your PC.**
@@ -179,4 +190,4 @@ GitHub Actions builds the releases. Raise `version` in `Cargo.toml`, commit, and
 
 ## Disclaimer
 
-RustyTouchDeck is not affiliated with Elgato or its Stream Deck.
+RustyTouchDeck is not affiliated with Elgato or its Stream Deck, nor with the Rust Project or the Rust Foundation.
