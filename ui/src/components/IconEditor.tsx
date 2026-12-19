@@ -25,6 +25,9 @@ const SLIDER_MODES = MODES.filter((m) => m.mode === 'emoji' || m.mode === 'svg')
 /** Mixer rows default to the icon the PC reports for the app. */
 const MIXER_MODES: { mode: IconMode; label: string }[] = [{ mode: 'app', label: 'App' }, ...MODES];
 
+/** Extensions instead of MIME types, which Windows expands to rare ones such as .jfif and .svgz. */
+const IMAGE_FILES = '.png,.jpg,.jpeg,.webp,.svg';
+
 interface Props {
   tile: Tile;
   set: (patch: Partial<Tile>) => void;
@@ -113,7 +116,7 @@ export function IconEditor({ tile, set }: Props) {
             <input
               ref={fileInput}
               type="file"
-              accept="image/*"
+              accept={IMAGE_FILES}
               hidden
               onChange={(e) => {
                 const file = e.target.files?.[0];

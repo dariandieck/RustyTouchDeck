@@ -30,6 +30,9 @@ function load(src: string): Promise<HTMLImageElement> {
 
 /** Returns a data URL (WebP if the browser can encode it, otherwise PNG). */
 export async function normalizeImage(blob: Blob): Promise<string> {
+  const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
+  // Drawing one on the canvas would silently keep only its first frame.
+  if (head === 'GIF8') throw new Error('GIFs are not supported');
   const url = URL.createObjectURL(blob);
   try {
     const img = await load(url);

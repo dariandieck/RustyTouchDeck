@@ -26,7 +26,7 @@ pub const IMAGES: Kind = Kind {
     max_upload: 1536 * 1024,
     max_download: "20M",
     sniff: sniff_image,
-    types: &[("png", "image/png"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("gif", "image/gif"), ("webp", "image/webp")],
+    types: &[("png", "image/png"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("webp", "image/webp")],
 };
 
 pub const SOUNDS: Kind = Kind {
@@ -60,8 +60,6 @@ fn sniff_image(b: &[u8]) -> Option<&'static str> {
         Some("png")
     } else if b.starts_with(b"\xFF\xD8\xFF") {
         Some("jpg")
-    } else if b.starts_with(b"GIF8") {
-        Some("gif")
     } else if b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
         Some("webp")
     } else {
@@ -235,7 +233,7 @@ pub fn download_image(dir: &Path, url: &str) -> Result<(Vec<u8>, &'static str)> 
     } else if is_svg(&bytes) {
         Ok((bytes, "image/svg+xml"))
     } else {
-        bail!("The URL does not point to an image")
+        bail!("The URL does not point to a supported image")
     }
 }
 
@@ -368,6 +366,13 @@ mod tests {
         assert_eq!(clean_stem("C:\\x\\Air: Horn?.MP3", "sound"), "Air_ Horn_");
         assert_eq!(clean_stem("", "sound"), "sound");
         assert_eq!(name_from_url("https://x.y/a/Air%20Horn.mp3?v=1"), "Air Horn.mp3");
+    }
+
+    #[test]
+    fn image_types() {
+        assert_eq!(sniff_image(b"\x89PNG\r\n"), Some("png"));
+        assert_eq!(sniff_image(b"GIF89a"), None);
+        assert!(mime(&IMAGES, "x.gif").is_none());
     }
 
     #[test]

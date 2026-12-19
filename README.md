@@ -141,6 +141,7 @@ Your own data isn't in the program folder. It's in `%APPDATA%\RustyTouchDeck`: s
 - Smoother swiping on phones. It's better than it was, but still not as smooth as iOS itself.
 - A big editor on the PC, with a larger view and more tools to build buttons and layouts. For example, you drag a shortcut from your desktop into the layout and get a button that starts that program.
 - Integration with streaming software like OBS, for example to switch scenes.
+- Appropriate handling of GIFs for button icons. They are refused for now.
 
 ## Building from source
 
