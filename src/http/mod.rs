@@ -69,10 +69,7 @@ pub fn start(app: Arc<App>) -> Result<()> {
     let bind = app.config.get().bind.clone();
     let server = if app.https {
         let ssl = SslConfig { certificate: std::fs::read(&app.paths.cert)?, private_key: std::fs::read(&app.paths.key)? };
-        // tiny_http panics on an unreadable key instead of returning an error.
-        std::panic::catch_unwind(|| Server::https(&bind, ssl))
-            .map_err(|_| anyhow!("{} is not a valid PEM private key", app.paths.key.display()))?
-            .map_err(|e| anyhow!("HTTPS on {bind} failed: {e}"))?
+        Server::https(&bind, ssl).map_err(|e| anyhow!("HTTPS on {bind} failed: {e}"))?
     } else {
         Server::http(&bind).map_err(|e| anyhow!("Port {bind} unavailable: {e}"))?
     };

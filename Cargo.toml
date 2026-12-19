@@ -15,7 +15,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = "0.3"
 # HTTPS when cert.pem/key.pem exist in the data folder (needed for iOS home-screen app and wake lock).
-tiny_http = { version = "0.12", features = ["ssl-rustls"] }
+# A copy in the repo of a maintained fork: tiny_http itself is stuck on rustls 0.20 with ring 0.16 (old OpenSSL license).
+tiny_http = { package = "tiny_http_dh", path = "vendor/tiny_http_dh", default-features = false, features = ["ssl-rustls"] }
 toml = "1"
 # Referenced directly by the #[interface] macro (custom COM interface in audio.rs).
 windows-core = "0.62"

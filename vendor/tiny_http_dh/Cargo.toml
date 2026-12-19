@@ -1,0 +1,46 @@
+# Copy of https://crates.io/crates/tiny_http_dh 0.12.4 (fork of tiny_http), used under its MIT license.
+# Changed here, everything else is as published:
+# - rustls uses ring 0.17 only. The published crate always pulls in aws-lc as well (+1.1 MB .exe).
+# - src/ssl/rustls.rs names ring as the crypto provider.
+# - src/connection.rs: an import only Unix needs is only made there.
+# - No tests, benches, examples and dev-dependencies.
+# To update: copy the new release over it and repeat these changes.
+[package]
+name = "tiny_http_dh"
+version = "0.12.4"
+authors = [
+    "pierre.krieger1708@gmail.com",
+    "Corey Farwell <coreyf@rwell.org>",
+    "Danny Heijl <danny.heijl@telenet.be>",
+]
+description = "Low level HTTP server library, maintained fork of tiny-http with CVE fixes and a configurable worker thread pool"
+documentation = "https://docs.rs/tiny_http_dh"
+keywords = ["http", "server", "web"]
+categories = ["network-programming", "web-programming::http-server"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dheijl/tiny-http-dh"
+edition = "2024"
+rust-version = "1.98.1"
+
+[features]
+default = ["log"]
+ssl = ["ssl-openssl"]
+ssl-openssl = ["openssl", "zeroize"]
+ssl-rustls = ["rustls", "rustls-pemfile", "zeroize"]
+ssl-native-tls = ["native-tls", "zeroize"]
+
+[dependencies]
+ascii = "1.1"
+chunked_transfer = "1"
+httpdate = "1.0.3"
+
+log = { version = "0.4.34", optional = true }
+openssl = { version = "0.10", optional = true }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = { version = "2.2", optional = true }
+zeroize = { version = "1", optional = true }
+native-tls = { version = "0.2", optional = true }
+
+[package.metadata.docs.rs]
+# Enable just one SSL implementation
+features = ["ssl-openssl"]
