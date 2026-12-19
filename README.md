@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest/download/RustyTouchDeck.msi"><img src="https://img.shields.io/badge/install-MSI-1a9fff?style=flat-square" alt="Install with the MSI"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest"><img src="https://img.shields.io/github/v/release/dariandieck/RustyTouchDeck?style=flat-square&label=version&color=1a9fff" alt="Latest version"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases"><img src="https://img.shields.io/github/downloads/dariandieck/RustyTouchDeck/total?style=flat-square&color=1a9fff" alt="Downloads"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/stargazers"><img src="https://img.shields.io/github/stars/dariandieck/RustyTouchDeck?style=flat-square&color=f74c00" alt="Stars"></a>
@@ -33,20 +34,20 @@ There's no hardware to buy, no app to install on the phone, no account and no cl
 | **RGB** | Switch [SignalRGB](https://signalrgb.com/) effects, go to the next or a random one. |
 | **The deck itself** | Pages you swipe through, tiles up to 4×4 in size, almost 300 built-in icons, emojis, your own images or text, rainbow colors, dimming, keep the screen on. Several saved layouts. Runs full screen as a home-screen app. |
 
-## Install
+## Install on Windows
 
 You need Windows 10 or 11 (64-bit) on the PC, and a phone or tablet on the same network.
 
-### Installer
+### Installer (MSI)
 
 Download `RustyTouchDeck.msi` from the [latest release](https://github.com/dariandieck/RustyTouchDeck/releases/latest) and run it.
 
-### One line in PowerShell
+### In PowerShell
 
 This downloads the same installer and runs it:
 
 ```powershell
-irm https://github.com/dariandieck/RustyTouchDeck/releases/latest/download/install.ps1 | iex
+irm https://rtd.dariandieck.com | iex
 ```
 
 The releases are not code-signed yet, so Windows SmartScreen may warn about an unknown publisher. Click **More info**, then **Run anyway**.
