@@ -30,6 +30,9 @@ use approval::{Outcome, Phase, Purpose};
 const WORKERS: usize = 3;
 const MAX_BODY: u64 = 2 * 1024 * 1024;
 const IMAGE_PREFIX: &str = "/api/images/";
+/// An SVG may contain scripts. They never run in an <img>, but would with the device's session
+/// when the file's address is opened directly; this blocks them and everything loaded from outside.
+const SVG_POLICY: &str = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; sandbox";
 const SESSION_COOKIE_AGE: Duration = Duration::from_secs(365 * 24 * 3600);
 
 pub struct Reply {
@@ -98,6 +101,9 @@ fn handle(mut req: Request, app: &Arc<App>) {
         ("X-Content-Type-Options".to_string(), "nosniff".to_string()),
         ("X-Frame-Options".to_string(), "DENY".to_string()),
     ];
+    if reply.content_type == "image/svg+xml" {
+        headers.push(("Content-Security-Policy".to_string(), SVG_POLICY.to_string()));
+    }
     headers.extend(reply.headers);
     for (name, value) in headers {
         if let Ok(h) = Header::from_bytes(name.as_bytes(), value.as_bytes()) {

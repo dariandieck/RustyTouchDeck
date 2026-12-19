@@ -22,11 +22,11 @@ pub struct Kind {
 
 pub const IMAGES: Kind = Kind {
     label: "image",
-    // The UI scales images down before uploading.
+    // The UI scales images down before uploading, except SVGs and small PNGs.
     max_upload: 1536 * 1024,
     max_download: "20M",
     sniff: sniff_image,
-    types: &[("png", "image/png"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("webp", "image/webp")],
+    types: &[("png", "image/png"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("webp", "image/webp"), ("svg", "image/svg+xml")],
 };
 
 pub const SOUNDS: Kind = Kind {
@@ -62,6 +62,8 @@ fn sniff_image(b: &[u8]) -> Option<&'static str> {
         Some("jpg")
     } else if b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
         Some("webp")
+    } else if is_svg(b) {
+        Some("svg")
     } else {
         None
     }
@@ -89,8 +91,9 @@ fn sniff_sound(b: &[u8]) -> Option<&'static str> {
 }
 
 fn is_svg(bytes: &[u8]) -> bool {
-    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]).to_ascii_lowercase();
-    head.trim_start().starts_with('<') && head.contains("<svg")
+    // Editors put a byte order mark, comments and a doctype in front of the <svg> tag.
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).to_ascii_lowercase();
+    head.trim_start_matches('\u{feff}').trim_start().starts_with('<') && head.contains("<svg")
 }
 
 fn bad_char(c: char) -> bool {
@@ -228,13 +231,8 @@ pub fn image_mime(bytes: &[u8]) -> Option<&'static str> {
 /// A web image for the UI, with its MIME type.
 pub fn download_image(dir: &Path, url: &str) -> Result<(Vec<u8>, &'static str)> {
     let bytes = download(dir, &IMAGES, url)?;
-    if let Some(ext) = sniff_image(&bytes) {
-        Ok((bytes, mime(&IMAGES, &format!("x.{ext}")).unwrap_or("application/octet-stream")))
-    } else if is_svg(&bytes) {
-        Ok((bytes, "image/svg+xml"))
-    } else {
-        bail!("The URL does not point to a supported image")
-    }
+    let mime = image_mime(&bytes).ok_or_else(|| anyhow!("The URL does not point to a supported image"))?;
+    Ok((bytes, mime))
 }
 
 /// Downloads a sound and stores it under the name from the URL (or `wanted`).
@@ -372,6 +370,9 @@ mod tests {
     fn image_types() {
         assert_eq!(sniff_image(b"\x89PNG\r\n"), Some("png"));
         assert_eq!(sniff_image(b"GIF89a"), None);
+        assert_eq!(sniff_image(b"\xEF\xBB\xBF<?xml version=\"1.0\"?>\n<!-- x -->\n<SVG xmlns=\"a\"/>"), Some("svg"));
+        assert_eq!(sniff_image(b"plain text with <svg"), None);
+        assert_eq!(mime(&IMAGES, "x.SVG"), Some("image/svg+xml"));
         assert!(mime(&IMAGES, "x.gif").is_none());
     }
 

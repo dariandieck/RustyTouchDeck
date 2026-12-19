@@ -1,11 +1,13 @@
 /**
  * Images are scaled down in the browser before upload, so the PC only stores and
- * serves small files and the tablet doesn't decode huge photos.
+ * serves small files and the tablet doesn't decode huge photos. SVGs and small PNGs stay
+ * as they are: they are small already, and converting them only costs sharpness.
  */
 
 import { api } from './api';
 
 const MAX_SIDE = 512;
+const KEEP_PNG_BYTES = 100 * 1024;
 
 /** Path prefix of images stored on the PC. */
 export const LOCAL_IMAGE = '/api/images/';
@@ -28,18 +30,19 @@ function load(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Returns a data URL (WebP if the browser can encode it, otherwise PNG). */
+/** Returns a data URL: the original SVG or small PNG, otherwise WebP (PNG if the browser can't encode it). */
 export async function normalizeImage(blob: Blob): Promise<string> {
   const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
   // Drawing one on the canvas would silently keep only its first frame.
   if (head === 'GIF8') throw new Error('GIFs are not supported');
   const url = URL.createObjectURL(blob);
   try {
+    // Also proves that the browser can show the file.
     const img = await load(url);
-    const w = img.naturalWidth || MAX_SIDE;
-    const h = img.naturalHeight || MAX_SIDE;
-    // Vector graphics have no real pixel size, so render them at full resolution.
-    const scale = blob.type === 'image/svg+xml' ? MAX_SIDE / Math.max(w, h) : Math.min(1, MAX_SIDE / Math.max(w, h));
+    if (blob.type === 'image/svg+xml' || (head === '\x89PNG' && blob.size <= KEEP_PNG_BYTES)) return await toDataUrl(blob);
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));
