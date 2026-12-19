@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest/download/RustyTouchDeck.msi"><img src="https://img.shields.io/badge/install-MSI-1a9fff?style=flat-square" alt="Install with the MSI"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest"><img src="https://img.shields.io/github/v/release/dariandieck/RustyTouchDeck?style=flat-square&label=version&color=1a9fff" alt="Latest version"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases"><img src="https://img.shields.io/github/downloads/dariandieck/RustyTouchDeck/total?style=flat-square&color=1a9fff" alt="Downloads"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/stargazers"><img src="https://img.shields.io/github/stars/dariandieck/RustyTouchDeck?style=flat-square&color=f74c00" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-1a9fff?style=flat-square" alt="License: GPL-3.0-or-later"></a>
   <br>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square" alt="Windows 10 and 11">
+  <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest/download/RustyTouchDeck.msi"><img src="https://img.shields.io/badge/install-MSI-1a9fff?style=flat-square" alt="Install with the MSI"></a>
   <img src="https://img.shields.io/badge/Rust-f74c00?style=flat-square&logo=rust&logoColor=white" alt="Rust">
   <img src="https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb" alt="React">
 </p>
