@@ -6,6 +6,7 @@
 // The part about Rust's standard library follows the installed toolchain, so --check skips it.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -24,7 +25,9 @@ const problems = [];
 /** A part of the file: packages that refer to numbered license texts, each text only once. */
 function part(title, intro, groups) {
   const texts = [];
-  const number = (text) => {
+  const number = (raw) => {
+    // Git checks out the vendored license files with CRLF on Windows, also in CI.
+    const text = raw.replace(/\r\n?/g, '\n');
     const key = text.replace(/\s+/g, ' ').trim();
     let i = texts.findIndex((t) => t.key === key);
     if (i < 0) i = texts.push({ key, text: text.replace(/[ \t]+$/gm, '').replace(/^\n+|\s+$/g, ''), used: [] }) - 1;
@@ -58,7 +61,16 @@ function licenseFile(dir, id) {
 }
 
 function crates() {
-  const about = JSON.parse(run('cargo', ['about', '-L', 'error', 'generate', '-c', 'licenses/about.toml', '--fail', '--locked', '--format', 'json']));
+  // Through a file: started from PowerShell (as in CI), cargo-about refuses to write to stdout.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'licenses-'));
+  const file = path.join(tmp, 'about.json');
+  let about;
+  try {
+    run('cargo', ['about', '-L', 'error', 'generate', '-c', 'licenses/about.toml', '--fail', '--locked', '--format', 'json', '-o', file]);
+    about = JSON.parse(read(file));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
   const texts = new Map(about.crates.map((c) => [c.package.id, []]));
   for (const l of about.licenses) {
     for (const { crate } of l.used_by) {
