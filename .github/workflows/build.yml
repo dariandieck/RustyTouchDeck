@@ -41,6 +41,18 @@ jobs:
         working-directory: ui
         run: npm ci
 
+      - name: License tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3,cargo-deny@0.22.3
+
+      # Also writes the file again for the MSI, with the notices of this very Rust version.
+      - name: Licenses
+        run: |
+          cargo deny --config licenses/deny.toml check licenses bans sources
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node licenses/generate.mjs --check
+
       - name: Type check
         working-directory: ui
         run: npx tsc --noEmit -p .
@@ -63,6 +75,8 @@ jobs:
           path: |
             target/installer/RustyTouchDeck.msi
             target/msi/release/rustytouchdeck.exe
+            LICENSE
+            THIRD-PARTY-LICENSES.txt
           if-no-files-found: error
 
       - name: Tag matches Cargo.toml

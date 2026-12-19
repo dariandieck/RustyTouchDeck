@@ -1,6 +1,8 @@
 /**
  * Built-in line icons for buttons (24×24, stroke = currentColor). The layout stores only
  * the name, so names must stay stable; the markup is trusted, bundled content.
+ * Some shapes are taken from or based on Feather (MIT, Cole Bemis) and Lucide (ISC); their
+ * notices are in licenses/texts and THIRD-PARTY-LICENSES.txt.
  */
 
 const dot = (cx: number, cy: number, r = 1.5) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;

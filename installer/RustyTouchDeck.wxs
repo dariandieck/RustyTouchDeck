@@ -1,6 +1,12 @@
 <!--
-  Per-machine MSI (WiX v6): program files (exe, README.md, GUIDE.md), Start menu entry, firewall rule for the local subnet,
-  wizard without license page whose finish page can open the README and the setup guide.
+  SPDX-License-Identifier: MS-RL
+  Copyright (c) .NET Foundation and contributors (RtdExitDialog, from WixToolset.UI)
+  Copyright (c) 2026 Darian Dieck
+  This file is under the Microsoft Reciprocal License (licenses/texts/wix.txt) instead of the GPL,
+  because it contains a changed WiX dialog. The program it installs is GPL-3.0-or-later.
+
+  Per-machine MSI (WiX v6): program files (exe, README.md, GUIDE.md, licenses), Start menu entry, firewall rule for the
+  local subnet, wizard without license page whose finish page can open the README and the setup guide.
   Built by `build.ps1 -Msi`, which passes Version (from Cargo.toml) and Exe (the release variant).
   Autostart stays with the app (first run enables it, the tray toggles it), so an upgrade keeps
   the user's choice; uninstall removes the entry.
@@ -40,6 +46,13 @@
     <Component Directory="INSTALLFOLDER">
       <File Id="guide" Source="GUIDE.md" KeyPath="yes" />
     </Component>
+    <!-- Both must come with the program. .txt, so they open with a double-click. -->
+    <Component Directory="INSTALLFOLDER">
+      <File Id="license" Source="LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+    </Component>
+    <Component Directory="INSTALLFOLDER">
+      <File Id="thirdParty" Source="THIRD-PARTY-LICENSES.txt" KeyPath="yes" />
+    </Component>
 
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut">
@@ -66,7 +79,7 @@
     <Property Id="WixShellExecTarget" Value="[#exe]" />
     <CustomAction Id="LaunchApp" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
 
-    <!-- WixUI_Minimal without its license page (there is no license yet): welcome, ready,
+    <!-- WixUI_Minimal without its license page (the GPL needs no consent to run the program): welcome, ready,
          progress, finish. Maintenance mode (repair/remove) as in the built-in sets. -->
     <UI Id="RtdUI">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />

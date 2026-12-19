@@ -7,6 +7,7 @@
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases/latest"><img src="https://img.shields.io/github/v/release/dariandieck/RustyTouchDeck?style=flat-square&label=version&color=1a9fff" alt="Latest version"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/releases"><img src="https://img.shields.io/github/downloads/dariandieck/RustyTouchDeck/total?style=flat-square&color=1a9fff" alt="Downloads"></a>
   <a href="https://github.com/dariandieck/RustyTouchDeck/stargazers"><img src="https://img.shields.io/github/stars/dariandieck/RustyTouchDeck?style=flat-square&color=f74c00" alt="Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-1a9fff?style=flat-square" alt="License: GPL-3.0-or-later"></a>
   <br>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Rust-f74c00?style=flat-square&logo=rust&logoColor=white" alt="Rust">
@@ -126,6 +127,7 @@ RustyTouchDeck/
 ├── vendor/tiny_http_dh/     HTTP server library, a copy with small changes
 │                            (listed in its Cargo.toml)
 ├── installer/               MSI definition (WiX) and install.ps1
+├── licenses/                texts and settings for THIRD-PARTY-LICENSES.txt
 ├── docs/                    images for this README
 ├── .github/workflows/       build, test and release on GitHub Actions
 ├── build.ps1                builds the web app and the .exe (and the MSI)
@@ -177,12 +179,19 @@ Builds from source are a dev variant with their own data folder (`%APPDATA%\Rust
 | `cd ui; npm run typecheck` | TypeScript check |
 | `.\build.ps1 -Debug` | Debug build with a console window for log output |
 | `.\dev-create-start-menu.ps1` | Start menu entry "RustyTouchDeck Dev" for the dev build |
+| `node licenses/generate.mjs` | Writes `THIRD-PARTY-LICENSES.txt` again after a dependency changed (needs `cargo install --locked cargo-about`) |
 | `.\dev-build-msi.ps1` | Builds the installer locally (sets up the .NET SDK and WiX first if needed), `-Install` runs it |
 
 ### Releases
 
 GitHub Actions builds the releases. Raise `version` in `Cargo.toml`, commit, and push a tag like `v0.8.0`. The workflow builds, tests and publishes the MSI and `install.ps1`.
 
-## Disclaimer
+## License
+
+Copyright (C) 2026 Darian Dieck
+
+RustyTouchDeck is free software. You can use, share and change it under the terms of the GNU General Public License, version 3 or any later version. It comes without any warranty. The full text is in [LICENSE](LICENSE).
+
+The libraries and icons it contains keep their own licenses, listed in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). `installer/RustyTouchDeck.wxs` contains a dialog from the WiX Toolset and is under the Microsoft Reciprocal License like the original.
 
 RustyTouchDeck is not affiliated with Elgato or its Stream Deck, nor with the Rust Project or the Rust Foundation.
