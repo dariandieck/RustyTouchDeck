@@ -1,6 +1,6 @@
 //! Several layouts as `layouts/<name>.json`; the file name is the layout's name. Every device
 //! can list, read, create, rename and overwrite them; deleting is only possible on the PC
-//! (delete the file). The layout `default` always exists: the UI recreates it when its file is
+//! (delete the file). The layout `default` always exists: the server restores it when its file is
 //! missing, so it keeps its name.
 
 use std::io::{Error, ErrorKind};
@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::files;
 
 pub const URL_PREFIX: &str = "/api/layouts/";
-const DEFAULT_NAME: &str = "default";
+pub const DEFAULT_NAME: &str = "default";
 const MAX_NAME_CHARS: usize = 40;
 
 fn valid_name(name: &str) -> bool {

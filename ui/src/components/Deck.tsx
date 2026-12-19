@@ -178,7 +178,7 @@ export function Deck({ onLogout }: { onLogout: () => void }) {
     [goTo],
   );
 
-  /** Shows a layout from the PC; the default layout is recreated if its file is gone. */
+  /** Shows a layout from the PC; the built-in one if the file of the default layout is broken. */
   const openLayout = useCallback(
     async (name: string, page = 0) => {
       flushSave();

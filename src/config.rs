@@ -262,13 +262,15 @@ static DEFAULTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/defaults");
 const DEFAULT_CONFIG: &str = include_str!("../defaults/config.toml");
 
 /// Writes the default layout, images and sounds that are missing; existing files stay as they are.
+/// Runs on every start and when a device asks for the default layout and it is gone.
 pub fn restore_files(data_dir: &Path) {
     for file in DEFAULTS.dirs().flat_map(Dir::files) {
         let path = data_dir.join(file.path());
         if path.exists() {
             continue;
         }
-        match std::fs::write(&path, file.contents()) {
+        let folder = path.parent().unwrap_or(data_dir);
+        match std::fs::create_dir_all(folder).and_then(|_| std::fs::write(&path, file.contents())) {
             Ok(()) => crate::log::info(&format!("Created {}", file.path().display())),
             Err(e) => crate::log::error(&format!("Cannot create {}: {e}", path.display())),
         }
@@ -481,9 +483,7 @@ mod tests {
     #[test]
     fn restores_only_missing_files() {
         let dir = std::env::temp_dir().join(format!("rtd-defaults-{}", std::process::id()));
-        for folder in DEFAULTS.dirs() {
-            std::fs::create_dir_all(dir.join(folder.path())).unwrap();
-        }
+        std::fs::create_dir_all(dir.join("layouts")).unwrap();
         std::fs::write(dir.join("layouts/default.json"), "mine").unwrap();
         restore_files(&dir);
         assert_eq!(std::fs::read(dir.join("layouts/default.json")).unwrap(), b"mine");

@@ -427,7 +427,13 @@ fn route(req: &mut Request, app: &Arc<App>) -> Reply {
         (Method::Get, "/api/layouts") => Reply::json(200, json!(layouts::list(&app.paths.layouts))),
         (Method::Get, p) if p.starts_with(layouts::URL_PREFIX) => {
             let name = layouts::name_from_path(p);
-            match layouts::load(&app.paths.layouts, &name) {
+            let mut layout = layouts::load(&app.paths.layouts, &name);
+            if layout.is_none() && name == layouts::DEFAULT_NAME {
+                // Deleted while running. Not left to the UI: saving a layout needs the password.
+                crate::config::restore_files(&app.paths.data_dir);
+                layout = layouts::load(&app.paths.layouts, &name);
+            }
+            match layout {
                 Some(bytes) => {
                     log::info(&format!("Layout '{name}' loaded by {client}"));
                     Reply::bytes(bytes, "application/json")

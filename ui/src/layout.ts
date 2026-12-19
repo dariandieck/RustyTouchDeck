@@ -8,7 +8,7 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
-/** This layout always exists and keeps its name; the UI recreates it from `defaultLayout()` when its file is missing. */
+/** This layout always exists and keeps its name; the server restores its file when it is missing. */
 export const DEFAULT_LAYOUT = 'default';
 
 /** Must match `MAX_NAME_CHARS` in src/http/layouts.rs. */
