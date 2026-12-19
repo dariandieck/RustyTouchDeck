@@ -623,7 +623,7 @@
         {
           "action": {
             "device": "Lautsprecher (BlackShark V3 X)",
-            "file": "vine boom.mp3",
+            "file": "boom.mp3",
             "repeat": "restart",
             "type": "sound.play",
             "volume": 100
@@ -635,14 +635,14 @@
           "iconMode": "svg",
           "id": "mr9iyed6t6fl",
           "kind": "button",
-          "label": "vine boom",
+          "label": "Boom",
           "svg": "push-button-outline",
           "w": 1
         },
         {
           "action": {
             "device": "Lautsprecher (BlackShark V3 X)",
-            "file": "discord join.mp3",
+            "file": "chime.mp3",
             "repeat": "restart",
             "type": "sound.play",
             "volume": 100
@@ -654,7 +654,7 @@
           "iconMode": "svg",
           "id": "mm7l2sdjyktk",
           "kind": "button",
-          "label": "Discord",
+          "label": "Chime",
           "svg": "push-button-outline",
           "w": 1
         }
