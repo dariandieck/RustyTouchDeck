@@ -549,13 +549,12 @@
           "color": "#1f2937",
           "h": 1,
           "icon": "",
-          "iconMode": "image",
-          "iconScale": 0.95,
+          "iconColor": "#22c55e",
+          "iconMode": "svg",
           "id": "2yuke9kqkhtx",
-          "image": "/api/images/Spotify.png",
           "kind": "button",
           "label": "Spotify",
-          "svg": "rocket",
+          "svg": "music",
           "w": 1
         },
         {
