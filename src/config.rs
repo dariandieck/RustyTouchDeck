@@ -487,7 +487,7 @@ mod tests {
         std::fs::write(dir.join("layouts/default.json"), "mine").unwrap();
         restore_files(&dir);
         assert_eq!(std::fs::read(dir.join("layouts/default.json")).unwrap(), b"mine");
-        assert!(dir.join("images/Notepad.png").exists() && !dir.join("config.toml").exists());
+        assert!(dir.join("images/Notepad.svg").exists() && !dir.join("config.toml").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
