@@ -454,7 +454,8 @@ mod tests {
         assert!(!cfg.security.allowed_actions.is_empty());
     }
 
-    /// The default layout only uses entries, pictures and sounds that come with it.
+    /// The default layout only uses entries, pictures and sounds that come with it, and no
+    /// audio device by name, since those differ on every PC.
     #[test]
     fn default_layout_is_complete() {
         let cfg = template();
@@ -464,6 +465,7 @@ mod tests {
         for tile in layout["pages"].as_array().unwrap().iter().flat_map(|p| p["tiles"].as_array().unwrap()) {
             let action = &tile["action"];
             let ty = action["type"].as_str().unwrap_or_default();
+            assert!(action["device"].as_str().unwrap_or_default().is_empty() && action["devices"].as_array().is_none_or(Vec::is_empty), "{action}");
             if ENTRY_KINDS.contains(&ty) {
                 let key = format!("{ty}.{}", action["id"].as_str().unwrap());
                 assert!(keys.contains(&key), "{key}");

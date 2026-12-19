@@ -125,7 +125,11 @@ fn find<'a>(devices: &'a [Device], query: &str) -> Option<&'a Device> {
         .or_else(|| devices.iter().find(|d| d.name.to_lowercase().contains(&q)))
 }
 
+/// Empty = "Default output": whatever Windows uses stays, so there is nothing to switch.
 pub fn set_output(query: &str) -> Result<()> {
+    if query.trim().is_empty() {
+        return Ok(());
+    }
     let devices = outputs()?;
     let dev = find(&devices, query).ok_or_else(|| anyhow!("Output device '{query}' not found"))?;
     set_default(&dev.id)

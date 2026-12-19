@@ -119,7 +119,7 @@ export const ACTIONS: ActionDef[] = [
     group: 'Audio',
     label: 'Set output device',
     svg: 'headphones',
-    fields: [{ key: 'device', label: 'Device', type: 'output' }],
+    fields: [{ key: 'device', label: 'Device', type: 'output', optional: true }],
     active: (s, a) => outputMatches(s.output, a.device),
   },
   {

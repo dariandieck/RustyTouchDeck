@@ -273,7 +273,7 @@
         },
         {
           "action": {
-            "device": "Lautsprecher (Realtek(R) Audio)",
+            "device": "",
             "type": "audio.output_set"
           },
           "activeColor": "rainbow-spin",
@@ -305,7 +305,7 @@
         },
         {
           "action": {
-            "device": "Lautsprecher (7.1 Surround Sound)",
+            "device": "",
             "type": "audio.output_set"
           },
           "activeColor": "rainbow-spin",
@@ -621,7 +621,6 @@
         },
         {
           "action": {
-            "device": "Lautsprecher (BlackShark V3 X)",
             "file": "boom.mp3",
             "repeat": "restart",
             "type": "sound.play",
@@ -640,7 +639,6 @@
         },
         {
           "action": {
-            "device": "Lautsprecher (BlackShark V3 X)",
             "file": "chime.mp3",
             "repeat": "restart",
             "type": "sound.play",

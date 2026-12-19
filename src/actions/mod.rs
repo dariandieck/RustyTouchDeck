@@ -82,9 +82,12 @@ pub enum Action {
     MuteToggle,
     #[serde(rename = "audio.mic_toggle")]
     MicToggle,
-    /// Sets the output device by (partial) name or ID.
+    /// Sets the output device by (partial) name or ID. Empty = the default output, no change.
     #[serde(rename = "audio.output_set")]
-    OutputSet { device: String },
+    OutputSet {
+        #[serde(default)]
+        device: String,
+    },
     /// Cycles through output devices. Empty list = all active devices.
     #[serde(rename = "audio.output_cycle")]
     OutputCycle {
@@ -237,6 +240,15 @@ mod tests {
             assert!(all.iter().any(|a| a == t), "{t} missing in {all:?}");
         }
         assert!(!all.iter().any(|a| a == "sequence"));
+    }
+
+    /// An empty or missing device is "Default output", not the first device whose name contains "".
+    #[test]
+    fn default_output_changes_nothing() {
+        for a in [json!({ "type": "audio.output_set" }), json!({ "type": "audio.output_set", "device": " " })] {
+            let Action::OutputSet { device } = serde_json::from_value(a).unwrap() else { panic!() };
+            assert!(device.trim().is_empty() && audio::set_output(&device).is_ok());
+        }
     }
 
     #[test]
