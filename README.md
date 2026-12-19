@@ -91,7 +91,7 @@ RustyTouchDeck is made for your home network. Don't forward its port to the inte
  └────────────────────────┘    local Wi-Fi   └──────────────────────────────┘
 ```
 
-The server is written in Rust. It's a plain HTTP server ([tiny_http](https://crates.io/crates/tiny_http) with three worker threads, no async runtime) with HTTPS through [rustls](https://crates.io/crates/rustls). On first start it creates its own small certificate authority with [rcgen](https://crates.io/crates/rcgen). It talks to Windows directly through Microsoft's [windows](https://crates.io/crates/windows) crate, without helper tools:
+The server is written in Rust. It's a plain HTTP server with three worker threads and no async runtime. HTTPS comes from [rustls](https://crates.io/crates/rustls). The HTTP part is [tiny_http_dh](https://crates.io/crates/tiny_http_dh), a maintained fork of [tiny_http](https://crates.io/crates/tiny_http) with security fixes and a current rustls. A slightly changed copy of it is in `vendor/`. On first start it creates its own small certificate authority with [rcgen](https://crates.io/crates/rcgen). It talks to Windows directly through Microsoft's [windows](https://crates.io/crates/windows) crate, without helper tools:
 
 - Volume, mute, output devices and the mixer use the Core Audio APIs, with one audio session per app.
 - Media control and "now playing" use the Global System Media Transport Controls. That's the same interface behind the overlay Windows shows when you press a media key, so any player that appears there works.
@@ -123,6 +123,8 @@ RustyTouchDeck/
 │   └── public/              app icons for the home screen
 ├── defaults/                built into the .exe: starter layout, config
 │                            template, example images and sounds
+├── vendor/tiny_http_dh/     HTTP server library, a copy with small changes
+│                            (listed in its Cargo.toml)
 ├── installer/               MSI definition (WiX) and install.ps1
 ├── docs/                    images for this README
 ├── .github/workflows/       build, test and release on GitHub Actions
